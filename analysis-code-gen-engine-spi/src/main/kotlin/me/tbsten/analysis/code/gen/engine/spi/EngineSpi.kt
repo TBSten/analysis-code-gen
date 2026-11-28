@@ -76,7 +76,7 @@ public interface EngineProcessor {
 
     /**
      * 宣言された依存（[Dependencies]）で Level 2 の増分処理を任せてよいか（ADR-015・075）。false の Processor が 1 つでもある実行単位は、
-     * 毎回全件処理する。Native は true。Bridge は Lookup の追跡（BINC）が入るまで false。
+     * 毎回全件処理する。Native と Bridge は true（Bridge は [incremental] で名前の参照を追う。ADR-088）。
      */
     public val supportsLevel2: Boolean get() = false
 
@@ -163,16 +163,36 @@ public interface AnalysisAccess {
     ): R
 }
 
-/** 増分処理への参加口（KSP の Lookup 追跡の移植先）。 */
+/** 増分処理に参加する Processor が、今回の入力のソースを読むための口。パスはすべて rootDir からの相対パス。 */
+@InternalAnalysisCodegenApi
+public interface IncrementalInputs {
+    /** 今回の Processing Scope のソース。 */
+    public val sources: Set<String>
+
+    /** [path] の中身。Scope に無い・読めないときは null。 */
+    public fun read(path: String): String?
+}
+
+/**
+ * 増分処理への参加口（KSP の Lookup 追跡の移植先。ADR-017・088）。
+ *
+ * エンジンは実行の頭で [load]、増分のときだけ [expandDirtyFiles]、ビルドが成功したあと（出力の入れ替えのあと、journal を消す前）に [save] を呼ぶ。
+ * 例外を投げたら追跡できないものとして全件処理にする。
+ */
 @InternalAnalysisCodegenApi
 public interface IncrementalParticipant {
-    /** 変わった・消えたファイルから、追加で dirty にすべきソースを返す。全件処理が必要なら null。 */
+    /** 前回の状態を [stateDir] から読む（無ければ空）。[inputs] は今回の入力。 */
+    public fun load(
+        stateDir: File,
+        inputs: IncrementalInputs,
+    )
+
+    /** 変わった・増えた・消えたファイルから、追加で dirty にすべきソースを返す。全件処理が必要なら null。 */
     public fun expandDirtyFiles(
         changed: Set<String>,
         removed: Set<String>,
     ): Set<String>?
 
-    public fun load(stateDir: File)
-
+    /** 今回の入力から作った状態を [stateDir] へ書く。 */
     public fun save(stateDir: File)
 }

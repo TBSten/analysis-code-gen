@@ -297,7 +297,7 @@ internal class UnitRun(
                 add("ksp.incremental.log=${config.incrementalLog}")
                 add(
                     if (config.incremental) {
-                        "plan: 増分の判断は M2（ADR-054）まで全件処理"
+                        "plan: 増分の判断は Level 2 の依存と名前の参照の追跡（ADR-075・088）で決める"
                     } else {
                         "plan: Full（理由: ksp.incremental=false）"
                     },
