@@ -163,8 +163,9 @@ class PerformanceBenchTest : BenchSpec({
         val filter =
             mapOf(
                 SampleEngine.Ksp2 to "ksp(CommonMainKotlinMetadata|KotlinJvm|KotlinJs|KotlinLinuxX64)",
-                // CommonMain の実行単位は SourceSet 単位なので名前が SourceSet で終わる（ADR-049）
-                SampleEngine.Bridge to "analysisCodeGen(CommonMain|JvmMain|JsMain|LinuxX64Main)(SourceSet|Compilation)",
+                // CommonMain の実行単位は SourceSet 単位、プラットフォームは Compilation 単位（ADR-049）。
+                // プラットフォームの main にも SourceSet 単位のタスク（入力は空）があるので、名前で 4 つに絞る
+                SampleEngine.Bridge to "analysisCodeGen(CommonMainSourceSet|(JvmMain|JsMain|LinuxX64Main)Compilation)",
             )
         bridgeShouldNotBeSlowerThanKsp2("PERF-07") { engine ->
             measure("F-KMP common+3/$engine") {
