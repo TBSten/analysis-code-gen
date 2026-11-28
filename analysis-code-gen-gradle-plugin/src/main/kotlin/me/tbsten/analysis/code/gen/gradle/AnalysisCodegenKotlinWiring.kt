@@ -366,6 +366,19 @@ internal class AnalysisCodegenKotlinWiring(
         t.unresolvedDeferred.set(extension.unresolvedDeferred)
         t.kspProcessingMode.set(extension.kspBridge.processingMode)
         t.kspVersionCheck.set(extension.kspBridge.kspVersionCheck)
+        t.kspIncremental.set(
+            project.providers
+                .gradleProperty("ksp.incremental")
+                .map { it.toBoolean() }
+                .orElse(true),
+        )
+        t.kspIncrementalLog.set(
+            project.providers
+                .gradleProperty("ksp.incremental.log")
+                .map { it.toBoolean() }
+                .orElse(false),
+        )
+        t.kspProperties.set(project.providers.gradlePropertiesPrefixedBy("ksp."))
         t.workerIsolation.set(extension.worker.isolation)
         t.workerMaxHeapSize.set(extension.worker.maxHeapSize)
         t.workerJvmArgs.set(extension.worker.jvmArgs)
@@ -383,8 +396,11 @@ internal class AnalysisCodegenKotlinWiring(
         androidVariantSources[compilation.name]?.takeIf { compilation.platformType == KotlinPlatformType.androidJvm }?.let { android ->
             t.sources.from(project.files(android.all).asFileTree.matching { it.include("**/*.kt", "**/*.java") })
         }
+        // SourceSet 単位は上流（dependsOn の閉包）の生成物だけを入力にする。Compilation 全体の SourceSet を入れると、
+        // webMain ← jsMain のように下流の SourceSet のタスクを入力にして循環する（BKMP-02）
+        val upstreamOnly: Set<String>? = ownSourceSet?.let { own -> closure.firstOrNull { it.name == own }?.let(::dependsOnClosure) }
         closure
-            .filter { it.name != ownSourceSet }
+            .filter { it.name != ownSourceSet && (upstreamOnly == null || it.name in upstreamOnly) }
             .mapNotNull { sourceSetUnits[it.name] }
             .forEach { upstream ->
                 t.upstreamGenerated.from(upstream.flatMap { it.kotlinOutputDir }, upstream.flatMap { it.javaOutputDir })
@@ -393,6 +409,17 @@ internal class AnalysisCodegenKotlinWiring(
         t.compileClasspath.from(androidBootClasspath(compilation))
         t.friendPaths.from(compilation.associatedCompilations.map { it.output.classesDirs })
         jvmLauncher(compilation)?.let(t.javaLauncher::convention)
+    }
+
+    /** [sourceSet] が（直接・間接に）dependsOn している SourceSet の名前。自分は含まない。 */
+    private fun dependsOnClosure(sourceSet: KotlinSourceSet): Set<String> {
+        val result = linkedSetOf<String>()
+        val queue = ArrayDeque(sourceSet.dependsOn)
+        while (queue.isNotEmpty()) {
+            val next = queue.removeFirst()
+            if (result.add(next.name)) queue.addAll(next.dependsOn)
+        }
+        return result
     }
 
     /**
@@ -495,8 +522,9 @@ internal class AnalysisCodegenKotlinWiring(
                         java = "$GENERATED/$outputRel/java",
                         resources = "$GENERATED/$outputRel/resources",
                     ),
-                stagingDir = "$buildDirRel/analysisCodeGen/$workRel/staging",
-                cacheDir = "$buildDirRel/analysisCodeGen/$workRel/caches",
+                // ADR-016: build/analysisCodeGen/{staging,caches}/<unit>/（Compilation は compilations/<名前>。SourceSet と名前が重なるため）
+                stagingDir = "$buildDirRel/analysisCodeGen/staging/${workRel.removePrefix("sourceSets/")}",
+                cacheDir = "$buildDirRel/analysisCodeGen/caches/${workRel.removePrefix("sourceSets/")}",
             )
         val model =
             ProjectModel(

@@ -275,7 +275,7 @@ class AnalysisCapabilityIntegrationTest : IntegrationSpec({
         seen shouldBe mapOf("twice" to "kotlin.Int", "name" to "kotlin.String")
     }
 
-    case("ANA-08", "対応する各 Kotlin バージョンの言語機能（context parameters、value class、sealed interface、data object など）を含むソースを解析できる", M2) {
+    case("ANA-08", "対応する各 Kotlin バージョンの言語機能（context parameters、value class、sealed interface、data object など）を含むソースを解析できる") {
         // context parameters はコンパイラフラグが要るため GRD-06（Gradle のフラグが解析に反映される）で見る
         val seen =
             analyzeRound1({
@@ -310,7 +310,7 @@ class AnalysisCapabilityIntegrationTest : IntegrationSpec({
         seen shouldBe listOf(true, true, true, true, true)
     }
 
-    case("ANA-10", "KDoc とコメントを取得できる", M2) {
+    case("ANA-10", "KDoc とコメントを取得できる") {
         val seen =
             analyzeRound1({
                 kotlin(
@@ -343,9 +343,10 @@ class AnalysisCapabilityIntegrationTest : IntegrationSpec({
                         }.map { it.text }
                 listOf(
                     kdoc.getDefaultSection().getContent().trim(),
+                    // ⭐️ @property は新しい section を始めるので、全 section から探す
                     kdoc
-                        .getDefaultSection()
-                        .findTagByName("property")
+                        .getAllSections()
+                        .firstNotNullOfOrNull { it.findTagByName("property") }
                         ?.getContent()
                         ?.trim(),
                     comments,

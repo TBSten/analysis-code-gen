@@ -122,4 +122,8 @@ public enum class KspProcessingModeModel { Compatible, SourceSet }
 public data class KspBridgeConfig(
     val processingMode: KspProcessingModeModel,
     val kspVersionCheck: Boolean,
+    /** KSP の Gradle プロパティ `ksp.incremental`（既定 true。ADR-035）。false なら Bridge の実行単位は毎回全件処理する。 */
+    val incremental: Boolean = true,
+    /** KSP の Gradle プロパティ `ksp.incremental.log`（既定 false。ADR-035）。true なら増分の判断を incremental.log に書く。 */
+    val incrementalLog: Boolean = false,
 )

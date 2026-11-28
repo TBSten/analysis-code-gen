@@ -149,17 +149,29 @@ dependencyResolutionManagement {
             version("moshi", processorVersion("MSH"))
             version("koin", processorVersion("KOI"))
             version("kotlinInject", processorVersion("KIN"))
+            version("dagger", processorVersion("DAG"))
+            version("room", processorVersion("ROM"))
             library("cream-runtime", "me.tbsten.cream", "cream-runtime").versionRef("cream")
             library("cream-ksp", "me.tbsten.cream", "cream-ksp").versionRef("cream")
             library("cream-native", "me.tbsten.analysis.code.gen", "real-world-ports-cream").versionRef("acg")
+            library("moshi-native", "me.tbsten.analysis.code.gen", "real-world-ports-moshi").versionRef("acg")
             library("moshi-runtime", "com.squareup.moshi", "moshi").versionRef("moshi")
             library("moshi-codegen", "com.squareup.moshi", "moshi-kotlin-codegen").versionRef("moshi")
+            library("koin-native", "me.tbsten.analysis.code.gen", "real-world-ports-koin").versionRef("acg")
             library("koin-annotations", "io.insert-koin", "koin-annotations").versionRef("koin")
             library("koin-compiler", "io.insert-koin", "koin-ksp-compiler").versionRef("koin")
             // koin-ksp-compiler 2.3.1 の pom が依存する koin-core の版。Processor ではないので processors.toml には持たない
             library("koin-core", "io.insert-koin", "koin-core").version("4.1.0")
             library("kotlinInject-runtime", "me.tatarka.inject", "kotlin-inject-runtime").versionRef("kotlinInject")
             library("kotlinInject-compiler", "me.tatarka.inject", "kotlin-inject-compiler-ksp").versionRef("kotlinInject")
+            library("dagger-runtime", "com.google.dagger", "dagger").versionRef("dagger")
+            library("dagger-compiler", "com.google.dagger", "dagger-compiler").versionRef("dagger")
+            library("room-runtime", "androidx.room", "room-runtime").versionRef("room")
+            library("room-compiler", "androidx.room", "room-compiler").versionRef("room")
+            // Room の DAO を instrumented ではなく JVM で動かす Robolectric（Processor ではないので processors.toml には持たない）
+            library("junit", "junit", "junit").version("4.13.2")
+            library("robolectric", "org.robolectric", "robolectric").version("4.16")
+            library("androidx-test-core", "androidx.test", "core").version("1.6.1")
         }
     }
 }

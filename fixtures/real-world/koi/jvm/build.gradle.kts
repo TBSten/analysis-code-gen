@@ -1,2 +1,21 @@
-// N: Koin Annotations の Native 書き直し版はまだ無い（RW-KOI-N1、M2）。B は build.bridge.gradle.kts、K は build.ksp.gradle.kts（ADR-037）
-throw GradleException("Koin Annotations の Native 書き直し版はまだ無い（RW-KOI-N1、M2）。-Pacg.fixture.engine=bridge か ksp で動かす")
+// N: analysisCodeGen + Koin Annotations の Native 書き直し版（real-world-ports:koin、ADR-037・079）
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    id("me.tbsten.analysis.code.gen")
+}
+
+analysisCodeGen {
+    sourceSets {
+        main { processor(rw.koin.native) }
+    }
+}
+
+dependencies {
+    implementation(rw.koin.core)
+    implementation(rw.koin.annotations)
+    testImplementation(kotlin("test"))
+}
+
+tasks.test {
+    useJUnitPlatform()
+}

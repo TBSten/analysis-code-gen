@@ -30,8 +30,6 @@ import me.tbsten.analysis.code.gen.processor.Dependencies
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
 import me.tbsten.analysis.code.gen.testfoundation.DiffSpec
 import me.tbsten.analysis.code.gen.testfoundation.IntegrationSpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import org.jetbrains.kotlin.analysis.api.analyze
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaLibraryModule
 import org.jetbrains.kotlin.psi.KtClass
@@ -106,7 +104,7 @@ private fun genClass(name: String) =
     }
 
 class CacheReuseIntegrationTest : IntegrationSpec({
-    case("CCH-01", "ラウンド間で IntelliJ Project・Module Graph・Library Index を作り直さない（構築回数が 1 回）", pending = PendingCase(Milestone.M2)) {
+    case("CCH-01", "ラウンド間で IntelliJ Project・Module Graph・Library Index を作り直さない（構築回数が 1 回）") {
         val project =
             EngineProject().apply {
                 kotlin("com/example/A.kt", genClass("A"))
@@ -120,7 +118,7 @@ class CacheReuseIntegrationTest : IntegrationSpec({
         project.generated().keys.map { it.substringAfterLast('/') } shouldContainAll listOf("AGen1.kt", "AGen2.kt")
     }
 
-    case("CCH-02", "ラウンド間でライブラリ / バイナリのキャッシュを捨てない（KSP のコミット 958d32f 相当）", pending = PendingCase(Milestone.M2)) {
+    case("CCH-02", "ラウンド間でライブラリ / バイナリのキャッシュを捨てない（KSP のコミット 958d32f 相当）") {
         LibraryProbeProvider.libraryIdentities.clear()
         val project =
             EngineProject().apply {
@@ -134,7 +132,7 @@ class CacheReuseIntegrationTest : IntegrationSpec({
         LibraryProbeProvider.libraryIdentities[1] shouldBe LibraryProbeProvider.libraryIdentities[0]
     }
 
-    case("CCH-03", "生成ファイルが増えたとき、ソースインデックスを差分更新し全体を再構築しない", pending = PendingCase(Milestone.M2)) {
+    case("CCH-03", "生成ファイルが増えたとき、ソースインデックスを差分更新し全体を再構築しない") {
         val project =
             EngineProject().apply {
                 kotlin("com/example/A.kt", genClass("A"))
@@ -157,7 +155,7 @@ class CacheReuseIntegrationTest : IntegrationSpec({
         }
     }
 
-    case("MOD-01", "KMP で iosMain に生成したとき、jvmMain / androidMain のセッションは保たれ、iosArm64Main 等は無効化される", pending = PendingCase(Milestone.M2)) {
+    case("MOD-01", "KMP で iosMain に生成したとき、jvmMain / androidMain のセッションは保たれ、iosArm64Main 等は無効化される") {
         val kmp =
             EngineProject(
                 listOf(
@@ -192,7 +190,7 @@ class CacheReuseIntegrationTest : IntegrationSpec({
         affected shouldNotContain "commonMain"
     }
 
-    case("MOD-02", "無効化のあと、影響を受けたモジュールで新しい宣言が解決できる（無効化漏れが無い）", pending = PendingCase(Milestone.M2)) {
+    case("MOD-02", "無効化のあと、影響を受けたモジュールで新しい宣言が解決できる（無効化漏れが無い）") {
         // jvmMain に生成した宣言を、jvmMain のソースと次のラウンドの生成物から参照できる（ChainGen の Gen2 は Gen1 を参照する）
         val kmp =
             EngineProject(
@@ -210,7 +208,7 @@ class CacheReuseIntegrationTest : IntegrationSpec({
         kmp.generated("commonMain").keys.map { it.substringAfterLast('/') } shouldContain "AGen2.kt"
     }
 
-    case("MOD-03", "friend / regular / expect-actual の関係を通じた影響も無効化される", pending = PendingCase(Milestone.M2)) {
+    case("MOD-03", "friend / regular / expect-actual の関係を通じた影響も無効化される") {
         val kmp =
             EngineProject(
                 listOf(
@@ -243,7 +241,7 @@ class CacheReuseIntegrationTest : IntegrationSpec({
 })
 
 class CacheReuseDiffTest : DiffSpec({
-    case("CCH-05", "差分無効化した環境と、毎ラウンド作り直す Reference Engine で、ランダムなシナリオの解析・生成結果が一致する", pending = PendingCase(Milestone.M2)) {
+    case("CCH-05", "差分無効化した環境と、毎ラウンド作り直す Reference Engine で、ランダムなシナリオの解析・生成結果が一致する") {
         // シナリオ: @Gen 付き / 無しのクラスを n 個置き、ラウンドを連鎖させる。ランダムに選んだクラスが前の生成物を参照する
         checkAll(PropTestConfig(iterations = 30), Arb.list(Arb.int(0..3), 1..8)) { kinds ->
             fun build(factoryEngine: me.tbsten.analysis.code.gen.engine.AnalysisCodegenEngine): Pair<Boolean, Map<String, String>> {

@@ -129,7 +129,7 @@ class DeferredLifetimeIntegrationTest : IntegrationSpec({
         restored shouldBe listOf("d.Keep", "f")
     }
 
-    case("DEF-03", "復元できない Pointer（元の宣言が消えた）は落とし、Processor 名付きの警告を出してビルドを続ける（ADR-014）", M2) {
+    case("DEF-03", "復元できない Pointer（元の宣言が消えた）は落とし、Processor 名付きの警告を出してビルドを続ける（ADR-014）") {
         // メモリ上だけのファイル（KtPsiFactory）の宣言はラウンドをまたぐと消える。ADR-014: 落として warning を出し、ビルドは続ける
         var deferredInRound2: Int? = null
         val result =
@@ -226,7 +226,7 @@ class DeferredLifetimeIntegrationTest : IntegrationSpec({
         caught!!::class.java.name shouldContain "Lifetime"
     }
 
-    case("LIF-02", "analyze スコープの外に持ち出した KaType の利用が検出される", M2) {
+    case("LIF-02", "analyze スコープの外に持ち出した KaType の利用が検出される") {
         var caught: Throwable? = null
         runNative {
             kotlin("d/A.kt", "package d\nval x: Int = 1")

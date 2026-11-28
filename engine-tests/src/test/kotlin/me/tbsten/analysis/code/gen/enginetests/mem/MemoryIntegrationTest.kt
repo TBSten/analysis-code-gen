@@ -25,8 +25,6 @@ import me.tbsten.analysis.code.gen.model.SourceSetModel
 import me.tbsten.analysis.code.gen.model.UnitKind
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
 import me.tbsten.analysis.code.gen.testfoundation.IntegrationSpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testing.TestEngine
 import me.tbsten.analysis.code.gen.testing.runCodegenTest
 import java.io.File
@@ -169,7 +167,7 @@ class MemoryIntegrationTest : IntegrationSpec({
         }
     }
 
-    case("MEM-04", "ビルド終了後に Processor の ClassLoader が解放される", pending = PendingCase(Milestone.M2)) {
+    case("MEM-04", "ビルド終了後に Processor の ClassLoader が解放される") {
         val jar = processorJar(compileToClasses(LOADER_PROBE), mapOf(NATIVE_SERVICE to listOf(MEM04_PROVIDER)))
         val refs =
             (1..3).map { run ->
