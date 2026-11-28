@@ -77,11 +77,7 @@ class RealWorldE2ETest : E2ESpec({
         RealWorldSample.open("CRM", "jvm").shouldPassSameTestsAs(SampleEngine.Native)
     }
 
-    case(
-        "RW-CRM-N2",
-        "cream.kt（Native）: KMP の commonMain とプラットフォームで生成でき、共通部分は 1 回だけ作られる",
-        pending = PendingCase(Milestone.M2),
-    ) {
+    case("RW-CRM-N2", "cream.kt（Native）: KMP の commonMain とプラットフォームで生成でき、共通部分は 1 回だけ作られる") {
         // kmp サンプルは commonMain に @CopyTo などを置き、jvm と js でテストする（Apple は mac ランナーが要るので入れない）
         val sample = RealWorldSample.open("CRM", "kmp")
         sample.shouldPassRuntimeTests(SampleEngine.Native, testTask = "allTests")
@@ -106,7 +102,7 @@ class RealWorldE2ETest : E2ESpec({
         upstreamSuiteShouldPassOnBridge("MSH", ":moshi-kotlin-tests:test", ":moshi-kotlin-codegen:test")
     }
 
-    case("RW-MSH-N1", "Moshi（Native）: 書き直し版が元と同じ JSON 往復テストを通る", pending = PendingCase(Milestone.M2)) {
+    case("RW-MSH-N1", "Moshi（Native）: 書き直し版が元と同じ JSON 往復テストを通る") {
         RealWorldSample.open("MSH", "jvm").shouldPassSameTestsAs(SampleEngine.Native)
     }
 
@@ -149,11 +145,11 @@ class RealWorldE2ETest : E2ESpec({
         upstreamSuiteShouldPassOnBridge("KOI", "jvmTest")
     }
 
-    case("RW-KOI-N1", "Koin Annotations（Native）: 書き直し版が元と同じ DI の実行時テストを通る", pending = PendingCase(Milestone.M2)) {
+    case("RW-KOI-N1", "Koin Annotations（Native）: 書き直し版が元と同じ DI の実行時テストを通る") {
         RealWorldSample.open("KOI", "jvm").shouldPassSameTestsAs(SampleEngine.Native)
     }
 
-    case("RW-KOI-N2", "Koin Annotations（Native）: KMP でモジュールをまたぐ定義を生成できる", pending = PendingCase(Milestone.M2)) {
+    case("RW-KOI-N2", "Koin Annotations（Native）: KMP でモジュールをまたぐ定義を生成できる") {
         // kmp-multi サンプル: :data の @Module を :app の @Module(includes = ...) が取り込み、:app のテストで両方の定義を解決する
         val sample = RealWorldSample.open("KOI", "kmp-multi")
         sample.shouldPassRuntimeTests(SampleEngine.Native, module = "app", testTask = "jvmTest")
@@ -174,11 +170,7 @@ class RealWorldE2ETest : E2ESpec({
         generated.values.any { it.contains("me.tbsten.cream") || it.contains("copyTo") || it.contains("copyFrom") } shouldBe true
     }
 
-    case(
-        "RW-CMB-02",
-        "複数適用: Koin + cream.kt の Native 版どうし、および Native と Bridge を混ぜた構成で同じ結果になる",
-        pending = PendingCase(Milestone.M2),
-    ) {
+    case("RW-CMB-02", "複数適用: Koin + cream.kt の Native 版どうし、および Native と Bridge を混ぜた構成で同じ結果になる") {
         val sample = RealWorldSample.open("CMB", "koin-cream")
         sample.shouldPassRuntimeTests(SampleEngine.Bridge)
         val bridge = sample.testReport()
@@ -202,11 +194,7 @@ class RealWorldE2ETest : E2ESpec({
     }
 
     // ---- Room ----
-    case(
-        "RW-ROM-B1",
-        "Room（Bridge）: Android サンプルがビルドでき、DAO の instrumented ではない実行時テスト（Robolectric）が通る",
-        pending = PendingCase(Milestone.M2),
-    ) {
+    case("RW-ROM-B1", "Room（Bridge）: Android サンプルがビルドでき、DAO の instrumented ではない実行時テスト（Robolectric）が通る") {
         val sample = RealWorldSample.open("ROM", "android")
         sample.shouldPassRuntimeTests(SampleEngine.Bridge, module = "app", testTask = "testDebugUnitTest")
         // Room は @Database ごとに <Database>_Impl を作る
@@ -228,7 +216,7 @@ class RealWorldE2ETest : E2ESpec({
     }
 
     // ---- Dagger / Hilt ----
-    case("RW-DAG-B1", "Dagger（Bridge）: JVM サンプルがビルドでき、DI の実行時テストが通る", pending = PendingCase(Milestone.M2)) {
+    case("RW-DAG-B1", "Dagger（Bridge）: JVM サンプルがビルドでき、DI の実行時テストが通る") {
         val sample = RealWorldSample.open("DAG", "jvm")
         sample.shouldPassRuntimeTests(SampleEngine.Bridge)
         // @Component interface AppComponent から DaggerAppComponent が作られる

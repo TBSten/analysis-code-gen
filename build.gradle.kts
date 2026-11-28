@@ -32,6 +32,8 @@ tasks.register("publishFixtureDeps") {
             ":test-processors:ksp",
             ":test-processors:native",
             ":real-world-ports:cream",
+            ":real-world-ports:koin",
+            ":real-world-ports:moshi",
         )
             .filter { findProject(it) != null }
             .map { "$it:publishAllPublicationsToFixtureRepoRepository" },
