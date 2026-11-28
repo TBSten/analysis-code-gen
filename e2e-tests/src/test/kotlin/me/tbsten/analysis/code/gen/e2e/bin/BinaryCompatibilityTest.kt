@@ -14,8 +14,6 @@ import me.tbsten.analysis.code.gen.e2e.support.acg45Project
 import me.tbsten.analysis.code.gen.e2e.support.generatedNames
 import me.tbsten.analysis.code.gen.e2e.support.mappedClass
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testing.TestEngine
 import me.tbsten.analysis.code.gen.testing.gradle.GradleFixture
 import me.tbsten.analysis.code.gen.testing.gradle.gradleFixture
@@ -110,7 +108,7 @@ class BinaryCompatibilityTest : E2ESpec({
         latest.generatedNames(Acg45Engine.Bridge) shouldContain "AMapper.kt"
     }
 
-    case("BIN-03", "KSP の内部実装クラスに依存する Processor では、原因が分かる診断が出る", pending = PendingCase(Milestone.M3)) {
+    case("BIN-03", "KSP の内部実装クラスに依存する Processor では、原因が分かる診断が出る") {
         // ADR-035: 診断には、見つからなかった KSP の内部クラス名と「KSP の内部実装（公開 API 外）に依存している」旨が出る
         val result =
             runCodegenTest(TestEngine.AnalysisCodegen) {

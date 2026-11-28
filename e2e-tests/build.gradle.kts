@@ -29,6 +29,19 @@ val aaRuntimeFirst: Configuration by configurations.creating {
 }
 dependencies { aaRuntimeFirst(libs.bundles.aa.runtime) }
 
+// KSP2 の実装（com.google.devtools.ksp.impl.* など）は、テストの app classpath には置かず、分けた ClassLoader にだけ渡す（ADR-086）。
+// app classpath にあると、Bridge で「KSP の内部実装に依存する Processor」を動かす BIN-03 で Class.forName が成功してしまい、診断を確かめられない
+val ksp2Impl: Configuration by configurations.creating { isTransitive = false }
+dependencies { ksp2Impl(libs.ksp.aa.embeddable) }
+configurations.testRuntimeClasspath { exclude(group = "com.google.devtools.ksp", module = "symbol-processing-aa-embeddable") }
+
+/** 分けた ClassLoader にだけ載せる jar（`acg.testing.ksp2ImplClasspath`）を渡す。構成キャッシュに載るよう、スクリプトを参照しないクラスにする。 */
+class Ksp2ImplArgument(
+    @get:Classpath val classpath: FileCollection,
+) : CommandLineArgumentProvider {
+    override fun asArguments(): Iterable<String> = listOf("-Dacg.testing.ksp2ImplClasspath=${classpath.asPath}")
+}
+
 tasks.withType<Test>().configureEach {
     // TestKit のビルドは plugin・エンジン・テスト用 Processor を build/fixture-repo から読む（ADR-027・060）
     dependsOn(":publishFixtureDeps")
@@ -39,6 +52,9 @@ tasks.withType<Test>().configureEach {
     providers.gradleProperty("acg.mavenMirror").orNull?.let { systemProperty("acg.mavenMirror", it) }
     // ACG-46: CLI の実行時 classpath（ADR-040）
     jvmArgumentProviders += CliClasspathArgument(acgCliRuntime)
+    jvmArgumentProviders += Ksp2ImplArgument(ksp2Impl)
+    // KSP の jar が app classpath に無いので、K の結果キャッシュのキー（differential）に使う KSP の版は渡す
+    systemProperty("acg.ksp.version", libs.versions.ksp.get())
     classpath = aaRuntimeFirst + classpath
 }
 
