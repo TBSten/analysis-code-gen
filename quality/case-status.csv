@@ -177,7 +177,7 @@ BKMP-03,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.bkmp.BridgeKmpModeE2ETes
 BKMP-04,D,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.bkmp.BridgeKmpModeDiffTest
 BIN-01,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.bin.BinaryCompatibilityTest
 BIN-02,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.bin.BinaryCompatibilityTest
-BIN-03,E,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.bin.BinaryCompatibilityTest
+BIN-03,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.bin.BinaryCompatibilityTest
 HYB-01,I,M3,enabled,,1,me.tbsten.analysis.code.gen.enginetests.hyb.HybridProcessorTest
 HYB-02,I,M3,enabled,,1,me.tbsten.analysis.code.gen.enginetests.hyb.HybridProcessorTest
 HYB-03,I,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.enginetests.hyb.HybridProcessorTest
