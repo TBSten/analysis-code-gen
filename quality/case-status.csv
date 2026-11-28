@@ -159,7 +159,7 @@ BRG-11,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.brg.BridgeE2ETest
 BRG-12,D,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.brg.BridgeApiDiffTest
 BRG-13,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.brg.BridgeE2ETest
 BRG-14,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.brg.BridgeE2ETest
-BRG-15,E,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.brg.BridgeE2ETest
+BRG-15,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.brg.BridgeE2ETest
 BINC-01,E,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.binc.BridgeIncrementalE2ETest
 BINC-02,E,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.binc.BridgeIncrementalE2ETest
 BINC-03,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.binc.BridgeIncrementalDiffTest
@@ -171,10 +171,10 @@ MIX-03,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.mix.ThreeRoundAlternation
 MIX-04,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.mix.MixedProcessorsTest
 MIX-05,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.mix.MixedProcessorsTest
 MIX-06,P,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.enginetests.pbt.IncrementalPropertyTest
-BKMP-01,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.bkmp.BridgeKmpModeDiffTest
-BKMP-02,E,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.bkmp.BridgeKmpModeE2ETest
-BKMP-03,E,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.bkmp.BridgeKmpModeE2ETest
-BKMP-04,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.bkmp.BridgeKmpModeDiffTest
+BKMP-01,D,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.bkmp.BridgeKmpModeDiffTest
+BKMP-02,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.bkmp.BridgeKmpModeE2ETest
+BKMP-03,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.bkmp.BridgeKmpModeE2ETest
+BKMP-04,D,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.bkmp.BridgeKmpModeDiffTest
 BIN-01,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.bin.BinaryCompatibilityTest
 BIN-02,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.bin.BinaryCompatibilityTest
 BIN-03,E,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.bin.BinaryCompatibilityTest

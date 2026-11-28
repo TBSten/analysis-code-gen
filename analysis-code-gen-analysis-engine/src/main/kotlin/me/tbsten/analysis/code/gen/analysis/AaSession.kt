@@ -38,11 +38,15 @@ import me.tbsten.analysis.code.gen.model.CompilationModel
 import me.tbsten.analysis.code.gen.model.PlatformKind
 import me.tbsten.analysis.code.gen.model.ProjectModel
 import me.tbsten.analysis.code.gen.model.SourceSetModel
+import org.jetbrains.kotlin.analysis.api.KaImplementationDetail
+import org.jetbrains.kotlin.analysis.api.KaPlatformInterface
 import org.jetbrains.kotlin.analysis.api.fir.utils.KaFirCacheCleaner
 import org.jetbrains.kotlin.analysis.api.platform.KotlinMessageBusProvider
 import org.jetbrains.kotlin.analysis.api.platform.KotlinPlatformSettings
 import org.jetbrains.kotlin.analysis.api.platform.KotlinProjectMessageBusProvider
 import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinAnnotationsResolverFactory
+import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinCompositeDeclarationProvider
+import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinDeclarationProvider
 import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinDeclarationProviderFactory
 import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinDeclarationProviderMerger
 import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinDirectInheritorsProvider
@@ -63,6 +67,7 @@ import org.jetbrains.kotlin.analysis.api.resolve.extensions.KaResolveExtensionPr
 import org.jetbrains.kotlin.analysis.api.standalone.KotlinStaticPackagePartProviderFactory
 import org.jetbrains.kotlin.analysis.api.standalone.base.KotlinStandalonePlatformSettings
 import org.jetbrains.kotlin.analysis.api.standalone.base.declarations.KotlinStandaloneAnnotationsResolverFactory
+import org.jetbrains.kotlin.analysis.api.standalone.base.declarations.KotlinStandaloneDeclarationProvider
 import org.jetbrains.kotlin.analysis.api.standalone.base.declarations.KotlinStandaloneDeclarationProviderMerger
 import org.jetbrains.kotlin.analysis.api.standalone.base.modification.KotlinStandaloneModificationTrackerFactory
 import org.jetbrains.kotlin.analysis.api.standalone.base.permissions.KotlinStandaloneAnalysisPermissionOptions
@@ -396,7 +401,7 @@ internal class AaSession private constructor(
                 )
                 registerService(
                     KotlinDeclarationProviderMerger::class.java,
-                    KotlinStandaloneDeclarationProviderMerger(this),
+                    FallbackDeclarationProviderMerger(KotlinStandaloneDeclarationProviderMerger(this)),
                 )
                 // JS・Wasm・Native の klib を読むと、パッケージの provider を合成する merger が要る（KSP2 の版の AA には無かった。KMP-01）。
                 // Standalone の merger は KotlinStandalonePackageProvider しか合成できず、増分用の provider を渡すと落ちるので、合成するだけのものを使う
@@ -549,6 +554,22 @@ internal fun PlatformKind.toTargetPlatform(jvmTarget: String?): TargetPlatform =
         PlatformKind.Wasm -> WasmPlatforms.wasmJs
         PlatformKind.Native -> NativePlatforms.unspecifiedNativePlatform
     }
+
+/**
+ * Standalone の merger は KotlinStandaloneDeclarationProvider どうししか合成できない。KMP で別の SourceSet のソース（増分用の provider、
+ * 合成済みの provider）が依存に混ざると落ちるので、そのときは順に問い合わせるだけの provider にする（BKMP-01、JS の Compilation）。
+ */
+@OptIn(KaPlatformInterface::class, KaImplementationDetail::class)
+private class FallbackDeclarationProviderMerger(
+    private val standalone: KotlinDeclarationProviderMerger,
+) : KotlinDeclarationProviderMerger {
+    override fun merge(providers: List<KotlinDeclarationProvider>): KotlinDeclarationProvider =
+        if (providers.all { it is KotlinStandaloneDeclarationProvider }) {
+            standalone.merge(providers)
+        } else {
+            KotlinCompositeDeclarationProvider.create(providers)
+        }
+}
 
 /** パッケージの provider を順に問い合わせるだけの merger（KMP-01）。 */
 private object CompositePackageProviderMerger : KotlinPackageProviderMerger {

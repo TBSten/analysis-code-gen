@@ -3,14 +3,13 @@ package me.tbsten.analysis.code.gen.e2e.bkmp
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
+import me.tbsten.analysis.code.gen.e2e.support.ANALYSIS_API_REPOSITORIES
 import me.tbsten.analysis.code.gen.e2e.support.Acg45Repo
 import me.tbsten.analysis.code.gen.e2e.support.mappedClass
 import me.tbsten.analysis.code.gen.e2e.support.probeValue
 import me.tbsten.analysis.code.gen.e2e.support.readProbeLines
 import me.tbsten.analysis.code.gen.testfoundation.DiffSpec
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testing.gradle.GradleFixture
 import me.tbsten.analysis.code.gen.testing.gradle.gradleFixture
 import me.tbsten.analysis.code.gen.testprocessors.TpAnnotationsSource
@@ -32,6 +31,7 @@ private fun kmpProject(
         val repo = "maven { url = uri(\"${Acg45Repo.fixtureRepo.toURI()}\") }"
         extraPluginRepositories += repo
         extraRepositories += repo
+        extraRepositories += ANALYSIS_API_REPOSITORIES
         gradleProperties += properties
         buildScript =
             """
@@ -89,7 +89,7 @@ private fun GradleFixture.sourceSetOutputs(): Map<String, String> {
 }
 
 class BridgeKmpModeDiffTest : DiffSpec({
-    case("BKMP-01", "Compatible モードでは KSP2 と同じく Compilation 単位で実行し、生成物が KSP2 と一致する", pending = PendingCase(Milestone.M3)) {
+    case("BKMP-01", "Compatible モードでは KSP2 と同じく Compilation 単位で実行し、生成物が KSP2 と一致する") {
         val ksp2 =
             kmpProject(
                 ksp2Plugin,
@@ -124,7 +124,7 @@ class BridgeKmpModeDiffTest : DiffSpec({
         bridge.compilationOutputs() shouldBe expected
     }
 
-    case("BKMP-04", "KSP の ksp.experimental.metadata.own.sources.only を使う構成と同じ結果が得られる", pending = PendingCase(Milestone.M3)) {
+    case("BKMP-04", "KSP の ksp.experimental.metadata.own.sources.only を使う構成と同じ結果が得られる") {
         // KSP2: commonMain の metadata コンパイルに Processor を付け、own sources only で commonMain のソースだけを処理する。
         // Bridge: SourceSet モード + commonMain の processingScope = Own（ADR-016・017）
         val ksp2 =
@@ -156,7 +156,7 @@ class BridgeKmpModeDiffTest : DiffSpec({
 })
 
 class BridgeKmpModeE2ETest : E2ESpec({
-    case("BKMP-02", "SourceSet モードでは commonMain の生成が 1 回だけで、下流で再生成されない", pending = PendingCase(Milestone.M3)) {
+    case("BKMP-02", "SourceSet モードでは commonMain の生成が 1 回だけで、下流で再生成されない") {
         val probe = Files.createTempFile("acg-probe", ".jsonl").toFile().apply { delete() }
         val fixture =
             kmpProject(
@@ -186,7 +186,24 @@ class BridgeKmpModeE2ETest : E2ESpec({
         processedCommon.map { probeValue(it, "instance") }.distinct().size shouldBe 1
     }
 
-    case("BKMP-03", "KSP のターゲット別指定（kspJvm、kspIosArm64 相当）からの移行先があり、同じ結果になる", pending = PendingCase(Milestone.M3)) {
+    // ID の無い補助テスト（進捗に数えない）: Compatible では SourceSet 単位に付けた KSP Processor にも上流の commonMain が見える（ADR-077）
+    "Compatible モードでは jvmMain の SourceSet 単位でも commonMain のソースを処理する" {
+        val fixture =
+            kmpProject(
+                bridgePlugin,
+                """
+                analysisCodeGen {
+                    arg("tp.processors", "Mapper")
+                    kspBridge { processingMode = me.tbsten.analysis.code.gen.gradle.KspProcessingMode.Compatible }
+                    sourceSets { jvmMain { processor("$tp") } }
+                }
+                """.trimIndent(),
+            )
+        fixture.build("analysisCodeGenJvmMainSourceSet")
+        fixture.sourceSetOutputs().keys shouldBe setOf("jvmMain/CommonMapper.kt", "jvmMain/OnJvmMapper.kt")
+    }
+
+    case("BKMP-03", "KSP のターゲット別指定（kspJvm、kspIosArm64 相当）からの移行先があり、同じ結果になる") {
         // ADR-017: kspJvm(...) の移行先は analysisCodeGenJvmMainCompilation(...)
         val ksp2 =
             kmpProject(
