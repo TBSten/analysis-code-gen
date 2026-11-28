@@ -99,7 +99,7 @@ class IncrementalPropertyTest : PbtSpec({
         }
     }
 
-    case("MIX-06", "Native と KSP を混ぜた構成でも、増分結果がクリーンビルドと一致する", pending = PendingCase(Milestone.M3)) {
+    case("MIX-06", "Native と KSP を混ぜた構成でも、増分結果がクリーンビルドと一致する") {
         // 同じ出力名にならないよう、KSP 版は Hybrid の <Name>Count、Native 版は <Name>Shape を作る
         acgCheckAll("MIX-06 増分 = クリーン（Native + KSP）", Arb.changeHistory()) { history ->
             val (incremental, clean) =
@@ -111,7 +111,7 @@ class IncrementalPropertyTest : PbtSpec({
         }
     }
 
-    case("HYB-05", "Hybrid の増分（KSP 部分は自動追跡、AA 部分は明示依存）で、増分結果がクリーンビルドと一致する", pending = PendingCase(Milestone.M3)) {
+    case("HYB-05", "Hybrid の増分（KSP 部分は自動追跡、AA 部分は明示依存）で、増分結果がクリーンビルドと一致する") {
         acgCheckAll("HYB-05 増分 = クリーン（Hybrid）", Arb.changeHistory()) { history ->
             val (incremental, clean) = incrementalVsClean(history) { kspProcessor(HybridShapeProvider::class.java.name) }
             incremental shouldBe clean
