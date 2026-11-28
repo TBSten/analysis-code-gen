@@ -68,3 +68,25 @@ https://github.com/TBSten/cream
   Written with reference to tag v0.10.0 (commit 2162ec8d5261e3cb047de6825545f589102caab5).
   No file was copied as is; the referenced upstream paths are listed in
   porting/cream/port-map.csv and in a "参考:" comment in each file.
+
+------------------------------------------------------------------------
+
+The real-world-ports/moshi module (an internal test module, not published)
+is a rewrite of the Moshi Kotlin codegen (moshi-kotlin-codegen) for the
+analysisCodeGen Native API, https://github.com/square/moshi
+  Copyright Square, Inc.
+  Licensed under the Apache License, Version 2.0.
+  Written with reference to tag 1.15.2 (commit 7f957b18ea123b7bb2ffc9d3c079e680eecf15e1).
+  No file was copied as is; the referenced upstream paths are listed in
+  porting/moshi/port-map.csv and in a "参考:" comment in each file.
+
+------------------------------------------------------------------------
+
+The real-world-ports/koin module (an internal test module, not published)
+is a rewrite of the Koin Annotations KSP compiler (koin-ksp-compiler) for the
+analysisCodeGen Native API, https://github.com/InsertKoinIO/koin-annotations
+  Copyright 2017-present the original author or authors (Koin Annotations contributors).
+  Licensed under the Apache License, Version 2.0.
+  Written with reference to tag 2.3.1 (commit 1d4c1af21faaccdfef0c433e49ee40d9b013e7f9).
+  No file was copied as is; the referenced upstream paths are listed in
+  porting/koin/port-map.csv and in a "参考:" comment in each file.
