@@ -80,7 +80,6 @@ class VersionCompatibilityE2ETest : E2ESpec({
     case(
         "VER-01",
         "対応表に無い Kotlin / KGP の組み合わせでは、原因と対応バージョンが分かる診断が出る",
-        pending = PendingCase(Milestone.M2),
     ) {
         val dir = copyFixtureDir("jvm")
         // 最低対応版（2.4.0）より古い Kotlin
@@ -142,7 +141,6 @@ class VersionListUnitTest : UnitSpec({
     case(
         "VER-04",
         "Kotlin の新しい stable / プレリリースが出たら、対応バージョンの一覧と CI のマトリクスが自動で更新される（更新の PR が作られる）",
-        pending = PendingCase(Milestone.M2),
     ) {
         val latestStable = kotlinVersions.filter { it.role == "stable" }.last().version
         val (major, minor, patch) = latestStable.split('.').map { it.toInt() }
@@ -178,7 +176,6 @@ class VersionOutputDiffTest : DiffSpec({
     case(
         "VER-05",
         "同じ入力に対して、対応するすべての Kotlin バージョンで生成物が一致する（言語機能の差が出ない入力に限る）",
-        pending = PendingCase(Milestone.M2),
     ) {
         // F-JVM の入力は 2.4.0 の言語機能だけで書いてある（ADR-027）。TP の Native 版で、版ごとの生成物を比べる
         val outputs =

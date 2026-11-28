@@ -35,8 +35,9 @@ internal class OutputTransaction(
         val added: List<Entry>,
     )
 
-    private val stagingRoot = File(rootDir, unit.stagingDir)
-    private val journal = File(File(rootDir, unit.cacheDir), "commit-journal")
+    // ⭐️ モデルのパスは rootDir 相対でも絶対でもよい（CLI は絶対パスで渡す。ADR-040）。File(親, 絶対パス) は連結してしまうので resolve を使う
+    private val stagingRoot = rootDir.resolve(unit.stagingDir)
+    private val journal = rootDir.resolve(unit.cacheDir).resolve("commit-journal")
     private val committed = linkedMapOf<String, Entry>()
     private val staged = mutableListOf<Entry>()
 
@@ -52,11 +53,29 @@ internal class OutputTransaction(
     ): File = File(stagingDir(kind), relativePath).absoluteFile
 
     /** staging 上のファイルの、rootDir からの相対パス。 */
-    fun stagingPath(entry: Entry): String = File(stagingDir(entry.kind), entry.relativePath).relativeTo(rootDir).invariantSeparatorsPath
+    fun stagingPath(entry: Entry): String = modelPath(File(stagingDir(entry.kind), entry.relativePath))
+
+    /** staging のルート（[stagingPath] と同じ形のパス）。 */
+    fun stagingRootPath(kind: OutputKind): String = modelPath(stagingDir(kind))
+
+    /**
+     * rootDir の中なら rootDir からの相対パス、外（CLI が絶対パスで渡した出力先など）なら絶対パス。
+     * ファイルのキー（RoundFiles.rootRelative）と同じ形にそろえるので、`../` を含むパスにはしない。
+     */
+    private fun modelPath(file: File): String {
+        val absolute = file.absoluteFile
+        return if (absolute.startsWith(
+                rootDir.absoluteFile,
+            )
+        ) {
+            absolute.relativeTo(rootDir.absoluteFile).invariantSeparatorsPath
+        } else {
+            absolute.invariantSeparatorsPath
+        }
+    }
 
     private fun outputDir(kind: OutputKind): File =
-        File(
-            rootDir,
+        rootDir.resolve(
             when (kind) {
                 OutputKind.Kotlin -> unit.outputDirs.kotlin
                 OutputKind.Java -> unit.outputDirs.java
@@ -179,7 +198,7 @@ internal class OutputTransaction(
         stagingRoot.deleteRecursively()
         journal.delete()
         return committed.values
-            .map { File(outputDir(it.kind), it.relativePath).relativeTo(rootDir).invariantSeparatorsPath }
+            .map { modelPath(File(outputDir(it.kind), it.relativePath)) }
             .sorted()
     }
 

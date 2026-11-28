@@ -11,7 +11,6 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.artifacts.component.ComponentIdentifier
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
-import org.gradle.api.artifacts.result.ResolvedArtifactResult
 import org.gradle.api.artifacts.result.ResolvedComponentResult
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.gradle.api.file.ConfigurableFileCollection
@@ -19,7 +18,6 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
-import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.CompileClasspath
@@ -137,8 +135,12 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
     @get:Internal
     public abstract val processorGraph: Property<ResolvedComponentResult>
 
+    /**
+     * Processor の JAR と、それを出した component。ResolvedArtifactResult は Gradle 9.0 の構成キャッシュに載らないため、
+     * 載る形（component の表示名とファイル）に写して持つ（GRD-24）。
+     */
     @get:Internal
-    public abstract val processorArtifacts: SetProperty<ResolvedArtifactResult>
+    public abstract val processorArtifacts: ListProperty<ProcessorArtifact>
 
     @get:Internal
     public abstract val workerIsolation: Property<WorkerIsolation>
@@ -159,6 +161,8 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
         // 調べやすいよう、エンジンに渡したモデルを残す（ADR-063）
         val workRoot = workDir.get().asFile.apply { mkdirs() }
         val modelFile = workRoot.resolve("project-model.json").apply { writeText(modelJson) }
+        // ⭐️ CLI-01・02 が Gradle と同じ入力で CLI を動かすための 1 行（ADR-040）。--info のときだけ出る
+        logger.info("analysisCodeGen[${unitName.get()}]: model=${modelFile.absolutePath}")
 
         val queue =
             when (workerIsolation.get()) {
@@ -170,7 +174,10 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
                     workerExecutor.processIsolation { spec ->
                         spec.classpath.from(runtimeClasspath, kspBridgeClasspath)
                         workerMaxHeapSize.orNull?.let { spec.forkOptions.maxHeapSize = it }
-                        spec.forkOptions.jvmArgs(workerJvmArgs.get())
+                        // ⭐️ 利用者が GC を選んでいなければ Serial GC。G1 は -Xmx を領域の大きさに切り上げるので、上限の指定が効く値で見えない（ADR-085）
+                        val args = workerJvmArgs.get()
+                        if (args.none { it.startsWith("-XX:+Use") && it.endsWith("GC") }) spec.forkOptions.jvmArgs("-XX:+UseSerialGC")
+                        spec.forkOptions.jvmArgs(args)
                     }
             }
         queue.submit(AnalysisCodegenWorkAction::class.java) { params ->
@@ -244,7 +251,7 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
      * 依存の JAR（kotlin-stdlib など）を別の component にすると、Provider の無い component として警告されるため（API-14）。
      */
     private fun processorModels(rel: (File) -> String): List<ProcessorModel> {
-        val artifacts = processorArtifacts.get().groupBy({ it.id.componentIdentifier }, { it.file })
+        val artifacts = processorArtifacts.get().groupBy({ it.component }, { it.file })
         return processorGraph
             .get()
             .dependencies
@@ -261,7 +268,7 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
                 visit(component)
                 ProcessorModel(
                     component = component.id.coordinates(),
-                    classpath = closure.flatMap { artifacts[it].orEmpty() }.distinct().map(rel),
+                    classpath = closure.flatMap { artifacts[it.displayName].orEmpty() }.distinct().map(rel),
                 )
             }
     }
@@ -290,6 +297,9 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
             }
     }
 }
+
+/** Processor の JAR 1 つ。[component] は `ComponentIdentifier.displayName`（構成キャッシュに載せるため文字列にする。GRD-24）。 */
+public data class ProcessorArtifact(val component: String, val file: File) : java.io.Serializable
 
 /** タスク名・出力ディレクトリの命名規則（ADR-016、ADR-049、KMP-23）。 */
 public object AnalysisCodegenNaming {

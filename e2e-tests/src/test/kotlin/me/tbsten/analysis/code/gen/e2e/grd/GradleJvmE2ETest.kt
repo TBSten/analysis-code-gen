@@ -61,7 +61,7 @@ class GradleJvmE2ETest : E2ESpec({
         p.build("analysisCodeGenMainSourceSet").task(":analysisCodeGenMainSourceSet")?.outcome shouldBe TaskOutcome.UP_TO_DATE
     }
 
-    case("GRD-04", "生成ディレクトリが IDE 向けのソースルートにも登録される（Tooling API で取得したモデルに含まれる）", M2) {
+    case("GRD-04", "生成ディレクトリが IDE 向けのソースルートにも登録される（Tooling API で取得したモデルに含まれる）") {
         val p = fixtureProject(Fixture.JVM)
         val connector =
             org.gradle.tooling.GradleConnector
@@ -116,7 +116,7 @@ class GradleJvmE2ETest : E2ESpec({
         acg.none { it.startsWith("kotlinx-coroutines-core") } shouldBe true
     }
 
-    case("GRD-06", "languageVersion / apiVersion / opt-in / -X 言語機能フラグ / explicitApi が解析に反映される（context parameters を使うソースが解析エラーにならない）", M2) {
+    case("GRD-06", "languageVersion / apiVersion / opt-in / -X 言語機能フラグ / explicitApi が解析に反映される（context parameters を使うソースが解析エラーにならない）") {
         val p =
             fixtureProject(Fixture.JVM) {
                 edit("build.gradle.kts") {
@@ -135,6 +135,15 @@ class GradleJvmE2ETest : E2ESpec({
                 // explicitApi のため既存のソースは使わず、context parameters を使う最小のソースに入れ替える
                 file("src/main/kotlin/fixture").deleteRecursively()
                 file("src/test").deleteRecursively()
+                // ⭐️ F-JVM のアノテーション宣言も explicitApi に合わせて public を書く（ADR-085）
+                edit("src/main/kotlin/me/tbsten/analysis/code/gen/tp/TpAnnotations.kt") {
+                    it
+                        .replace(
+                            Regex("(?m)^(annotation class|interface) "),
+                            "public $1 ",
+                        ).replace(Regex("\\(val "), "(public val ")
+                        .replace(", val ", ", public val ")
+                }
                 write(
                     "src/main/kotlin/ctx/Ctx.kt",
                     """
@@ -157,7 +166,7 @@ class GradleJvmE2ETest : E2ESpec({
         p.generated("main").kotlin("ctx/UsesMapper.kt").readText() shouldContain "\"hex\" to \"kotlin.String\""
     }
 
-    case("GRD-07", "JDK Toolchain の指定（17 / 21）に従って JDK の API が解決される（17 指定時に 21 専用 API は未解決）", M2) {
+    case("GRD-07", "JDK Toolchain の指定（17 / 21）に従って JDK の API が解決される（17 指定時に 21 専用 API は未解決）") {
         fun project(jdk: Int) =
             emptyProject {
                 write(
@@ -338,7 +347,7 @@ class GradleJvmE2ETest : E2ESpec({
         options["both"] shouldBe "scoped"
     }
 
-    case("GRD-20", "Processor が別バージョンの依存（例: Guava、kotlinx-serialization）を持っても、ビルドや AA と衝突しない（ClassLoader 分離）", M2) {
+    case("GRD-20", "Processor が別バージョンの依存（例: Guava、kotlinx-serialization）を持っても、ビルドや AA と衝突しない（ClassLoader 分離）") {
         // Processor 側に古い Guava を、ビルドスクリプト側に新しい Guava を載せる。どちらも自分の版を見る
         val p =
             emptyProject(includes = listOf(":processor")) {
@@ -355,8 +364,9 @@ class GradleJvmE2ETest : E2ESpec({
                             object : AnalysisCodegenProcessor {
                                 override fun process(context: AnalysisCodegenRoundContext) {
                                     if (context.round != 1) return
-                                    // Processor の ClassLoader から見える Guava の版を出力する
-                                    val version = com.google.common.base.Strings::class.java.`package`.implementationVersion ?: "unknown"
+                                    // ⭐️ Processor の ClassLoader から見える Guava の版を、読み込んだ JAR の名前から出す（Guava の JAR は Implementation-Version を持たない。ADR-085）
+                                    val jar = com.google.common.base.Strings::class.java.protectionDomain.codeSource.location.path.substringAfterLast('/')
+                                    val version = jar.removePrefix("guava-").removeSuffix(".jar")
                                     context.codeGenerator.generateKotlin("gen", "GuavaVersion", Dependencies.all, "package gen\nconst val GUAVA = \"${'$'}version\"\n")
                                 }
                             }
@@ -374,7 +384,8 @@ class GradleJvmE2ETest : E2ESpec({
                     }
                     analysisCodeGen { sourceSets { main { processor(project(":processor")) } } }
                     tasks.register("printGuava") {
-                        val v = com.google.common.base.Strings::class.java.`package`.implementationVersion ?: "unknown"
+                        val jar = com.google.common.base.Strings::class.java.protectionDomain.codeSource.location.path.substringAfterLast('/')
+                        val v = jar.removePrefix("guava-").removeSuffix(".jar")
                         doLast { println("BUILDSCRIPT_GUAVA=" + v) }
                     }
                     """,
@@ -428,14 +439,15 @@ class GradleJvmE2ETest : E2ESpec({
         p.build("analysisCodeGenMainSourceSet").output shouldContain "REALIZED analysisCodeGenMainSourceSet"
     }
 
-    case("GRD-23", "同じモジュールで KSP と併用でき、タスクの循環が起きず、生成物の可視性が ADR で決めた規則どおり", M2) {
+    case("GRD-23", "同じモジュールで KSP と併用でき、タスクの循環が起きず、生成物の可視性が ADR で決めた規則どおり") {
         // 決め打ち（ADR-038）: KSP と analysisCodeGen は互いの生成物を入力にしない。どちらの生成物も compileKotlin からは見える
         val p =
             fixtureProject(Fixture.JVM) {
                 edit("build.gradle.kts") {
                     it
                         .replace("id(\"me.tbsten.analysis.code.gen\")", "id(\"me.tbsten.analysis.code.gen\")\n    alias(libs.plugins.ksp)")
-                        .replace("\"Mapper,Registry,Chain,Body,Defer,Resource\"", "\"Mapper\"") +
+                        // ⭐️ Registry だけを KSP に任せる。F-JVM の Main.kt は Chain・Defer・Resource の生成物も使うので、ほかは acg に残す（ADR-085）
+                        .replace("\"Mapper,Registry,Chain,Body,Defer,Resource\"", "\"Mapper,Chain,Body,Defer,Resource\"") +
                         """
 
                         dependencies { ksp(acg.testProcessors.ksp) }
@@ -456,7 +468,7 @@ class GradleJvmE2ETest : E2ESpec({
         p.file("build/generated/ksp/main/kotlin/me/tbsten/analysis/code/gen/tp/generated/TpRegistry.kt").isFile shouldBe true
     }
 
-    case("GRD-24", "対応表の最小と最新の Gradle でビルドが通る", M2) {
+    case("GRD-24", "対応表の最小と最新の Gradle でビルドが通る") {
         // 対応表（ADR-011・docs のインストール）: 最小 9.0、最新は wrapper の版
         for (gradle in listOf(
             "9.0.0",
@@ -547,7 +559,7 @@ class GradleJvmE2ETest : E2ESpec({
         result.output shouldNotContain "NotImplementedError"
     }
 
-    case("GRD-29", "Worker のヒープ上限など実行設定を DSL で変えられ、反映される", M2) {
+    case("GRD-29", "Worker のヒープ上限など実行設定を DSL で変えられ、反映される") {
         val p =
             emptyProject(includes = listOf(":processor")) {
                 processorModule(

@@ -32,6 +32,9 @@ internal class AnalysisCodegenRuntime(
             stream.use(props::load)
         }
 
+    /** 対応する Kotlin の一覧（plugin をビルドしたときの `gradle/kotlin-versions.txt`、ADR-011）。 */
+    val kotlinVersionSupport: KotlinVersionSupport = KotlinVersionSupport.parse(buildInfo.getProperty("kotlinVersions").orEmpty())
+
     /** plugin 自身の版。エンジンも同じ版を使う。 */
     val pluginVersion: String = buildInfo.getProperty("version")
 

@@ -22,8 +22,6 @@ import me.tbsten.analysis.code.gen.e2e.support.contentsByPath
 import me.tbsten.analysis.code.gen.e2e.support.fixtureProject
 import me.tbsten.analysis.code.gen.testfoundation.DiffSpec
 import me.tbsten.analysis.code.gen.testfoundation.IntegrationSpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testfoundation.UnitSpec
 import java.io.File
 import java.nio.file.Files
@@ -158,7 +156,6 @@ class CliDiffTest : DiffSpec({
     case(
         "CLI-01",
         "JVM のプロジェクトモデル（JSON）を渡して CLI で生成すると、Gradle の生成物と一致する",
-        pending = PendingCase(Milestone.M2),
     ) {
         val project = fixtureProject(Fixture.JVM)
         val models = project.buildAndCaptureModels("compileKotlin")
@@ -169,7 +166,7 @@ class CliDiffTest : DiffSpec({
 })
 
 class CliIntegrationTest : IntegrationSpec({
-    case("CLI-02", "KMP のプロジェクトモデルでも CLI で生成できる", pending = PendingCase(Milestone.M2)) {
+    case("CLI-02", "KMP のプロジェクトモデルでも CLI で生成できる") {
         // Linux で組める JVM 側まで（commonMain の SourceSet 単位と jvmMain の Compilation 単位）。iOS は mac の夜間で KMP-* が見る
         val project = fixtureProject(Fixture.KMP)
         val models = project.buildAndCaptureModels("compileKotlinJvm")
@@ -198,7 +195,7 @@ private fun JsonObject.withUnitEdited(
     )
 
 class CliUnitTest : UnitSpec({
-    case("CLI-03", "終了コードと診断の出力形式が仕様どおり（入力の誤りは 2）", pending = PendingCase(Milestone.M2)) {
+    case("CLI-03", "終了コードと診断の出力形式が仕様どおり（入力の誤りは 2）") {
         val dir = tempDir("acg-cli-03")
 
         // 引数の誤り: 使い方を出して 2
@@ -270,7 +267,7 @@ class CliUnitTest : UnitSpec({
         }
     }
 
-    case("CLI-03", "終了コードと診断の出力形式が仕様どおり（成功は 0、集計 1 行と JSON）", pending = PendingCase(Milestone.M2)) {
+    case("CLI-03", "終了コードと診断の出力形式が仕様どおり（成功は 0、集計 1 行と JSON）") {
         val model = jvmMainModel()
         val (ok, _) = model.rewritten(tempDir("acg-cli-03"))
 
@@ -305,7 +302,7 @@ class CliUnitTest : UnitSpec({
         }
     }
 
-    case("CLI-03", "終了コードと診断の出力形式が仕様どおり（生成の失敗は 1、1 行 1 診断）", pending = PendingCase(Milestone.M2)) {
+    case("CLI-03", "終了コードと診断の出力形式が仕様どおり（生成の失敗は 1、1 行 1 診断）") {
         // TP-Bad の log-error（@BadTarget の宣言を指して logger.error）で、ファイルと行の付いた error を 1 つ出す
         val model = jvmMainModel()
         val sourceRoot =

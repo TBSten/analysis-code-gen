@@ -82,7 +82,7 @@ internal class UnitRun(
         if (diagnostics.hasErrors) return fail()
         val ordered = orderProcessors(processors.toList())
 
-        val roots = RoundFiles.rootsOf(model, OutputKind.entries.map { outputs.stagingDir(it).relativeTo(rootDir).invariantSeparatorsPath })
+        val roots = RoundFiles.rootsOf(model, OutputKind.entries.map(outputs::stagingRootPath))
         val maxRounds = model.analysis.maxRounds
         var previousGenerated: Set<String>? = null
         var pending: Map<EngineProcessor, List<DeferredSymbol>> = emptyMap()

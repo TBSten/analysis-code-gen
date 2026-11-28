@@ -17,7 +17,12 @@ public data class ProjectModel(
     val compilations: List<CompilationModel>,
     val units: List<ExecutionUnitModel>,
     val analysis: AnalysisConfig,
-)
+) {
+    public companion object {
+        /** いまの [schemaVersion]。Gradle plugin・testing が書き、CLI が読める版を決めるのに使う（ADR-040）。 */
+        public const val SCHEMA_VERSION: Int = 1
+    }
+}
 
 @Serializable
 public data class SourceSetModel(
