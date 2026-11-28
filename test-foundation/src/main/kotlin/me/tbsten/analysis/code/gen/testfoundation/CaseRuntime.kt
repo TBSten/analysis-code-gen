@@ -23,6 +23,7 @@ import kotlin.time.Duration.Companion.seconds
  *   - `unexpected-pass/<ID>__<hash>.txt`: 予想外に通ったものだけ（`ID\tテスト名`）。夜間 CI（ACG-28、ADR-026）が集めて issue にする
  * - `acg.pendingTimeoutSeconds`（既定 300、0 で無効）: 保留ケース 1 件の持ち時間。未実装の中身が止まっても夜間の job 全体を
  *   食い潰さないよう、超えたら timeout として記録して次へ進む（ADR-057）。有効なケースには効かない
+ * - `acg.osCases=all`: OS 別のケース（[CaseOs]）を、動いている OS に関係なく流す（手元で mac / Windows のケースの中身を確かめるとき、ADR-089）
  * - `acg.pendingShard=i/n`: 保留ケースを ID の CRC32 % n で n 分割し、i 番目だけを実行する（夜間の並列実行、ADR-057）。
  *   指定したときは有効なケースを実行しない（有効なケースは夜間の matrix job が受け持つ）
  */
@@ -33,6 +34,17 @@ object CaseRuntime {
 
     val runPending: Boolean
         get() = runPendingOverride ?: System.getProperty("acg.runPending").toBoolean()
+
+    /** テストからだけ上書きする。null ならシステムプロパティを読む。 */
+    @Volatile
+    var osNameOverride: String? = null
+
+    /** OS 別のケース（[CaseOs]）を OS に関係なく流すか。 */
+    val runAllOsCases: Boolean get() = System.getProperty("acg.osCases") == "all"
+
+    /** [os] のケースを、いま動いている OS で流してよいか。OS の指定が無いケースは常に流す。 */
+    fun runsOnThisOs(os: CaseOs?): Boolean =
+        os == null || runAllOsCases || os.matches(osNameOverride ?: System.getProperty("os.name").orEmpty())
 
     /** テストからだけ上書きする。null ならシステムプロパティを読む。 */
     @Volatile

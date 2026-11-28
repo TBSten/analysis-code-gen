@@ -368,6 +368,7 @@ internal class AnalysisCodegenKotlinWiring(
         t.group = "analysisCodeGen"
         t.unitName.set(unitName)
         t.projectDirectory.set(project.layout.projectDirectory)
+        t.buildRootDirectory.set(project.rootProject.layout.projectDirectory)
         t.kotlinOutputDir.set(generatedRoot.map { it.dir("$outputRel/kotlin") })
         t.javaOutputDir.set(generatedRoot.map { it.dir("$outputRel/java") })
         t.resourcesOutputDir.set(generatedRoot.map { it.dir("$outputRel/resources") })

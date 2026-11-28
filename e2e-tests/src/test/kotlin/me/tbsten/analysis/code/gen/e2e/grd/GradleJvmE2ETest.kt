@@ -12,6 +12,7 @@ import me.tbsten.analysis.code.gen.e2e.support.fixtureProject
 import me.tbsten.analysis.code.gen.e2e.support.plannedTasks
 import me.tbsten.analysis.code.gen.e2e.support.processorModule
 import me.tbsten.analysis.code.gen.e2e.support.readProbe
+import me.tbsten.analysis.code.gen.testfoundation.CaseOs
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
 import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PendingCase
@@ -609,8 +610,8 @@ class GradleJvmE2ETest : E2ESpec({
         (max <= 777L * 1024 * 1024 && max > 512L * 1024 * 1024) shouldBe true
     }
 
-    case("GRD-30", "Windows 上で F-JVM がビルドでき、生成物のパスと内容が Linux と一致する", PendingCase(Milestone.M3)) {
-        // Windows ランナーで実行し、Linux の CI が残した期待値（全生成物のパスと中身）と比べる
+    case("GRD-30", "Windows 上で F-JVM がビルドでき、生成物のパスと内容が Linux と一致する", os = CaseOs.Windows) {
+        // Windows ランナーで実行し、Linux の CI が残した期待値（全生成物のパスと中身）と比べる（ADR-089）。Linux では流れない
         val p = fixtureProject(Fixture.JVM)
         p.build("build")
         val expectedDir =

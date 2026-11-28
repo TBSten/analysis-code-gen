@@ -68,13 +68,12 @@ internal class StandaloneAnalysisEnvironment(
             known -= removed
             rebuild()
         } else {
-            val newFiles =
-                added.filter {
-                    it !in known &&
-                        current.kotlinFiles.values
-                            .flatten()
-                            .none { f -> Path.of(f.virtualFilePath) == it }
-                }
+            // ⭐️ 既存ファイルのパスは 1 回だけ集める（ファイルごとに全件を舐めると 5,000 ファイルで 2,500 万回の Path 生成になる）
+            val existing =
+                current.kotlinFiles.values
+                    .flatten()
+                    .mapTo(HashSet()) { Path.of(it.virtualFilePath) }
+            val newFiles = added.filter { it !in known && it !in existing }
             known += newFiles
             current.dropCaches()
             if (newFiles.isNotEmpty()) current.addFiles(moduleName, newFiles)

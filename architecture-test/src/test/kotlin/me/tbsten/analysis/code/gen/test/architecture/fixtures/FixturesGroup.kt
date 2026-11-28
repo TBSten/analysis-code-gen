@@ -33,7 +33,7 @@ fun DeclarationContainerScope.fixturesGroup() = "Fixtures".group {
             documented = false
             layout { COMMON_FIXTURES / "**/src/main" / "AndroidManifest.xml".file() }
         }
-        independentBuildFiles("CommonFixture", COMMON_FIXTURES, withGradleProperties = true, withKspScript = true)
+        independentBuildFiles("CommonFixture", COMMON_FIXTURES, withGradleProperties = true, withKspScript = true, withBridgeScript = true)
     }
 
     "RealWorldSample".group {

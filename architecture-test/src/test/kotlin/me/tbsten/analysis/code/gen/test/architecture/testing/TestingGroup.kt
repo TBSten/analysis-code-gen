@@ -58,6 +58,10 @@ private fun DeclarationContainerScope.foundationGroup() = "Foundation".group {
         summary = "checkCaseIds のエントリポイントと CSV の読み書き"
         layout { mainKotlin("test-foundation", "testfoundation") / "check" / "{Main,Csv}".ktFile() }
     }
+    "OsCaseJobs".role {
+        summary = "OS 別のケース（CaseOs）を流す job が .github/workflows にあるかの検査（ADR-089）"
+        layout { mainKotlin("test-foundation", "testfoundation") / "check" / "OsJobs".ktFile() }
+    }
     "PbtFoundation".role {
         summary = "PBT の生成器・縮小・seed・試行数の自動調整（ADR-022）。領域ごとのサブパッケージに置く"
         layout { mainKotlin("pbt", "pbt") / "{catalog,change,compile,kmp,processor,run,source}" / "*".ktFile() }

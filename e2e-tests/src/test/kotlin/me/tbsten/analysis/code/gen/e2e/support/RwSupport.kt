@@ -140,7 +140,11 @@ internal fun generatedRoot(
     sourceSet: String,
 ): File =
     when (engine) {
-        SampleEngine.Ksp2 -> projectDir.resolve("build/generated/ksp/$sourceSet")
+        SampleEngine.Ksp2 ->
+            projectDir.resolve("build/generated/ksp").let { base ->
+                // KMP は `ksp/<ターゲット>/<ターゲット>Main`（例: `ksp/jvm/jvmMain`）に出る。JVM 単体は `ksp/main`
+                base.resolve(sourceSet).takeIf { it.isDirectory } ?: base.resolve("${sourceSet.removeSuffix("Main")}/$sourceSet")
+            }
         SampleEngine.Bridge, SampleEngine.Native ->
             projectDir.resolve("build/generated/analysisCodeGen").let { base ->
                 // Android の Variant（debug など）は Compilation 単位の実行なので `compilations/<名前>` に出る（ADR-016・080）
