@@ -252,6 +252,8 @@ private fun DeclarationContainerScope.engineGroup() = "Engine".group {
             `import`(INTELLIJ)
             `import`("org.jetbrains.org.objectweb.asm.**")
             `import`("me.tbsten.analysis.code.gen.ksp.bridge.**")
+            // Hybrid API: KS 実装クラスが HybridAnalysisAccess を実装する（ADR-017、ADR-076）
+            `import`("me.tbsten.analysis.code.gen.ksp.hybrid.HybridAnalysisAccess")
             allow(anythingElse)
         }
     }

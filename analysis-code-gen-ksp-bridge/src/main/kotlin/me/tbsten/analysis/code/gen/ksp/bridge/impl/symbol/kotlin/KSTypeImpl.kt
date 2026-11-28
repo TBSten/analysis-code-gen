@@ -16,7 +16,7 @@
  */
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/symbol/kotlin/KSTypeImpl.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: パッケージ名のみ変更
+// Modifications: パッケージ名を変更。Hybrid API 用に HybridAnalysisAccess を実装（KSType、ADR-017・ADR-076）
 
 package me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin
 
@@ -28,6 +28,7 @@ import me.tbsten.analysis.code.gen.ksp.bridge.impl.recordLookupWithSupertypes
 import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.resolved.KSAnnotationResolvedImpl
 import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.resolved.KSTypeArgumentResolvedImpl
 import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.synthetic.getExtensionFunctionTypeAnnotation
+import me.tbsten.analysis.code.gen.ksp.hybrid.HybridAnalysisAccess
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSType
@@ -38,7 +39,11 @@ import org.jetbrains.kotlin.analysis.api.impl.base.types.KaBaseStarTypeProjectio
 import org.jetbrains.kotlin.analysis.api.symbols.*
 import org.jetbrains.kotlin.analysis.api.types.*
 
-class KSTypeImpl private constructor(internal val type: KaType) : KSType {
+class KSTypeImpl private constructor(internal val type: KaType) : KSType, HybridAnalysisAccess {
+    // Hybrid API: block には対応する KaType を渡す
+    override fun <R> withAnalysisOf(target: Any, block: org.jetbrains.kotlin.analysis.api.KaSession.(Any) -> R): R =
+        analyze { block(type) }
+
     companion object : KSObjectCache<IdKey<KaType>, KSTypeImpl>() {
         fun getCached(type: KaType): KSTypeImpl = cache.getOrPut(IdKey(type)) {
             KSTypeImpl(type)
