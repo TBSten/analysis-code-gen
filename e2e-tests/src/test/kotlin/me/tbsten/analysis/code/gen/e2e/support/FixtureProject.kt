@@ -152,7 +152,8 @@ fun emptyProject(
     includes: List<String> = emptyList(),
     block: FixtureProject.() -> Unit = {},
 ): FixtureProject {
-    val root = Files.createTempDirectory("acg-e2e").toFile()
+    // macOS の /var は /private/var への symlink。Gradle は実パスで報告するので、実パスで作って期待値と揃える
+    val root = Files.createTempDirectory("acg-e2e").toRealPath().toFile()
     copyBuildSupport(root)
     val dir = root.resolve("project").apply { mkdirs() }
     return FixtureProject(dir).apply {
@@ -184,7 +185,8 @@ fun tpAnnotationsSource(): String =
 private fun copyFixture(name: String): FixtureProject {
     val source = E2EEnvironment.repoRoot.resolve("fixtures/projects/$name")
     check(source.resolve("settings.gradle.kts").isFile) { "フィクスチャ $name が無い: $source" }
-    val root = Files.createTempDirectory("acg-e2e").toFile()
+    // macOS の /var は /private/var への symlink。Gradle は実パスで報告するので、実パスで作って期待値と揃える
+    val root = Files.createTempDirectory("acg-e2e").toRealPath().toFile()
     copyBuildSupport(root)
     val dir = root.resolve(name)
     source.copyRecursively(dir) { _, e -> throw e }
