@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalAnalysisCodegenApi::class)
+@file:OptIn(ExperimentalAnalysisCodegenApi::class, InternalAnalysisCodegenApi::class)
 
 package me.tbsten.analysis.code.gen.ksp.hybrid
 
@@ -22,17 +22,20 @@ import org.jetbrains.kotlin.psi.KtFile
  * - ここで読んだファイルは KSP の `Dependencies` に明示する（HYB-05）
  */
 @ExperimentalAnalysisCodegenApi
-public fun <R> KSDeclaration.withAnalysis(block: KaSession.(KaDeclarationSymbol) -> R): R = TODO()
+public fun <R> KSDeclaration.withAnalysis(block: KaSession.(KaDeclarationSymbol) -> R): R =
+    hybridAccessOf(this, "KSDeclaration").withAnalysisOf(this) { block(it as KaDeclarationSymbol) }
 
 @ExperimentalAnalysisCodegenApi
-public fun <R> KSType.withAnalysis(block: KaSession.(KaType) -> R): R = TODO()
+public fun <R> KSType.withAnalysis(block: KaSession.(KaType) -> R): R =
+    hybridAccessOf(this, "KSType").withAnalysisOf(this) { block(it as KaType) }
 
 @ExperimentalAnalysisCodegenApi
-public fun <R> KSFile.withAnalysis(block: KaSession.(KtFile) -> R): R = TODO()
+public fun <R> KSFile.withAnalysis(block: KaSession.(KtFile) -> R): R =
+    hybridAccessOf(this, "KSFile").withAnalysisOf(this) { block(it as KtFile) }
 
 /** analysisCodeGen の KSP Bridge 上で動いているか。 */
 @ExperimentalAnalysisCodegenApi
-public val Resolver.isAnalysisCodegenBridge: Boolean get() = TODO()
+public val Resolver.isAnalysisCodegenBridge: Boolean get() = isBridgeObject(this)
 
 @ExperimentalAnalysisCodegenApi
 public class HybridNotSupportedException(message: String) : UnsupportedOperationException(message)
@@ -49,4 +52,32 @@ public interface HybridAnalysisAccess {
         target: Any,
         block: KaSession.(Any) -> R,
     ): R
+}
+
+/** Bridge の KS 実装クラスが入っているパッケージ。ここに属するオブジェクトなら Bridge 上で動いている。 */
+private const val BRIDGE_PACKAGE = "me.tbsten.analysis.code.gen.ksp.bridge."
+
+private fun isBridgeObject(target: Any): Boolean = target.javaClass.name.startsWith(BRIDGE_PACKAGE)
+
+/**
+ * [target] から [HybridAnalysisAccess] を取り出す。
+ *
+ * - Bridge の外（素の KSP）なら [HybridNotSupportedException]（HYB-04）
+ * - Bridge の KS オブジェクトでも AA に 1:1 で対応しないもの（エラー型・Java のファイルなど）は
+ *   [UnsupportedHybridConversionException]（HYB-02）
+ */
+private fun hybridAccessOf(
+    target: Any,
+    kind: String,
+): HybridAnalysisAccess {
+    if (target is HybridAnalysisAccess) return target
+    if (isBridgeObject(target)) {
+        throw UnsupportedHybridConversionException(
+            "この $kind（${target.javaClass.simpleName}）は AA のシンボル・型・ファイルに 1:1 で対応しないため、withAnalysis は使えません",
+        )
+    }
+    throw HybridNotSupportedException(
+        "withAnalysis は analysisCodeGen の KSP Bridge 上でだけ使えます（${target.javaClass.name} は素の KSP の実装です）。" +
+            "Resolver.isAnalysisCodegenBridge で分岐してください",
+    )
 }
