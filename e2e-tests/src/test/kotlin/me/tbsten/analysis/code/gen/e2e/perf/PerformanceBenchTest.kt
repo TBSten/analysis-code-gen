@@ -76,12 +76,12 @@ class PerformanceBenchTest : BenchSpec({
         bridgeShouldNotBeSlowerThanKsp2("PERF-02") { engine -> measureFullCodegen(dir, engine, "F-JVM warm/$engine") }
     }
 
-    case("PERF-03", "全件処理（F-LARGE 1,000 ファイル）が KSP2 以下", pending = PendingCase(Milestone.M2)) {
+    case("PERF-03", "全件処理（F-LARGE 1,000 ファイル）が KSP2 以下") {
         val dir = generateLarge(files = 1000)
         bridgeShouldNotBeSlowerThanKsp2("PERF-03") { engine -> measureFullCodegen(dir, engine, "F-LARGE-1000/$engine") }
     }
 
-    case("PERF-04", "5 ラウンドの連鎖が KSP2 以下", pending = PendingCase(Milestone.M2)) {
+    case("PERF-04", "5 ラウンドの連鎖が KSP2 以下") {
         // F-JVM に TP-Chain の起点（depth = 5）を 20 個足す。1 つの起点からラウンドごとに 1 段ずつ、5 ラウンド続く
         val dir = copyFixtureDir("jvm")
         val chains =
@@ -152,7 +152,7 @@ class PerformanceBenchTest : BenchSpec({
         }
     }
 
-    case("PERF-06", "大規模（5,000 ファイル・依存 300 個）の全件処理が KSP2 以下", pending = PendingCase(Milestone.M2)) {
+    case("PERF-06", "大規模（5,000 ファイル・依存 300 個）の全件処理が KSP2 以下") {
         val dir = generateLarge(files = 5000, deps = 300)
         bridgeShouldNotBeSlowerThanKsp2("PERF-06") { engine -> measureFullCodegen(dir, engine, "F-LARGE-5000-deps300/$engine") }
     }
@@ -163,7 +163,8 @@ class PerformanceBenchTest : BenchSpec({
         val filter =
             mapOf(
                 SampleEngine.Ksp2 to "ksp(CommonMainKotlinMetadata|KotlinJvm|KotlinJs|KotlinLinuxX64)",
-                SampleEngine.Bridge to "analysisCodeGen(CommonMain|JvmMain|JsMain|LinuxX64Main)(Compilation)?",
+                // CommonMain の実行単位は SourceSet 単位なので名前が SourceSet で終わる（ADR-049）
+                SampleEngine.Bridge to "analysisCodeGen(CommonMain|JvmMain|JsMain|LinuxX64Main)(SourceSet|Compilation)",
             )
         bridgeShouldNotBeSlowerThanKsp2("PERF-07") { engine ->
             measure("F-KMP common+3/$engine") {
@@ -200,7 +201,7 @@ class PerformanceBenchTest : BenchSpec({
         withClue("Native ${native.medianMillis}ms / Bridge ${bridge.medianMillis}ms") { ratio shouldBeLessThan 1.0 }
     }
 
-    case("PERF-10", "CI で前回の基準より 10% 以上遅くなったら失敗する（退行検出が動いている）", pending = PendingCase(Milestone.M2)) {
+    case("PERF-10", "CI で前回の基準より 10% 以上遅くなったら失敗する（退行検出が動いている）") {
         // 退行検出: scripts/bench/check_regression.py <基準.tsv> <今回.tsv>。ケースごとの中央値を比べ、10% 以上遅いものがあれば終了コード 1
         val script = repoRoot.resolve("scripts/bench/check_regression.py")
         val work = Files.createTempDirectory("acg-bench-regression").toFile()

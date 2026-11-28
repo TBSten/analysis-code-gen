@@ -69,6 +69,17 @@ private fun DeclarationContainerScope.publicApiGroup() = "PublicApi".group {
             allow(anythingElse)
         }
     }
+    "GradlePluginEngineClassLoaderPool".role {
+        summary = "エンジンと AA の ClassLoader を daemon の中で使い回す pool（CCH-04、ADR-084）。ClassLoader を作るので java.net を使う"
+        layout { mainKotlin("analysis-code-gen-gradle-plugin", "gradle") / "EngineClassLoaderPool".ktFile() }
+        "AA・エンジンを import せず、JDK だけを使う（GRD-21）".ktFileContent {
+            `package`(matchingDirectory)
+            fileAnnotation("OptIn")
+            `import`("java.io.**")
+            `import`("java.net.**")
+            allow(anythingElse)
+        }
+    }
     "KspBridgeApi".role {
         summary = "Hybrid Processor の公開 API（実験的。ADR-017）"
         layout { mainKotlin("analysis-code-gen-ksp-bridge-api", "ksp/hybrid") / "*".ktFile() }

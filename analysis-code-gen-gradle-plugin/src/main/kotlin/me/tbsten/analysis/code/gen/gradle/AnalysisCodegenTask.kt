@@ -152,6 +152,10 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
     @get:Internal
     public abstract val processorArtifacts: SetProperty<ResolvedArtifactResult>
 
+    /** エンジンの ClassLoader を使い回す単位（ビルドのルートプロジェクトのディレクトリ）。 */
+    @get:Internal
+    public abstract val buildRootDirectory: DirectoryProperty
+
     @get:Internal
     public abstract val workerIsolation: Property<WorkerIsolation>
 
@@ -176,10 +180,8 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
 
         val queue =
             when (workerIsolation.get()) {
-                WorkerIsolation.ClassLoader ->
-                    workerExecutor.classLoaderIsolation { spec ->
-                        spec.classpath.from(runtimeClasspath, kspBridgeClasspath)
-                    }
+                // ClassLoader は Work Action が自分で借りる（EngineClassLoaderPool、CCH-04）。Gradle の隔離は実行ごとに作り直すので使わない
+                WorkerIsolation.ClassLoader -> workerExecutor.noIsolation()
                 WorkerIsolation.Process ->
                     workerExecutor.processIsolation { spec ->
                         spec.classpath.from(runtimeClasspath, kspBridgeClasspath)
@@ -193,6 +195,8 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
             // ksp.incremental=false のときは毎回全件処理する（ADR-035）
             params.forceFull.set(!inputChanges.isIncremental || !kspIncremental.get())
             params.isolation.set(workerIsolation.get().name)
+            params.engineClasspath.from(runtimeClasspath, kspBridgeClasspath)
+            params.buildRoot.set(buildRootDirectory.get().asFile.absolutePath)
         }
     }
 
