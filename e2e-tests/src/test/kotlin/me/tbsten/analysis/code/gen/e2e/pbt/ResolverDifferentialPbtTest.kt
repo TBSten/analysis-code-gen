@@ -23,9 +23,7 @@ import me.tbsten.analysis.code.gen.pbt.source.ProjectShape
 import me.tbsten.analysis.code.gen.pbt.source.ProjectSpec
 import me.tbsten.analysis.code.gen.pbt.source.projectSpec
 import me.tbsten.analysis.code.gen.pbt.source.render
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PbtSpec
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testing.CodegenTestResult
 import me.tbsten.analysis.code.gen.testing.TestEngine
 import me.tbsten.analysis.code.gen.testing.runCodegenTest
@@ -110,7 +108,13 @@ private class ResolverTraceProcessor(
         call: ResolverCall,
     ): List<String> =
         when (call) {
-            ResolverCall.AllFiles -> resolver.getAllFiles().map { "${it.packageName.asString()}/${it.fileName}" }.toList()
+            // ⭐️ getAllFiles の並びは API で決まっていないので、並べ替えて比べる（ADR-083）
+            ResolverCall.AllFiles ->
+                resolver
+                    .getAllFiles()
+                    .map { "${it.packageName.asString()}/${it.fileName}" }
+                    .sorted()
+                    .toList()
             is ResolverCall.SymbolsWithAnnotation -> resolver.getSymbolsWithAnnotation(call.fqn).map { describeRef(it) }.toList()
             is ResolverCall.ClassByName -> {
                 val cls = resolver.getClassDeclarationByName(resolver.getKSNameFromString(call.fqn))
@@ -230,7 +234,7 @@ private fun trace(
     }
 
 class ResolverDifferentialPbtTest : PbtSpec({
-    case("PBT-03", "ランダムな入力とランダムな Resolver API の呼び出し列で、Bridge と KSP2 の結果が一致する", pending = PendingCase(Milestone.M2)) {
+    case("PBT-03", "ランダムな入力とランダムな Resolver API の呼び出し列で、Bridge と KSP2 の結果が一致する") {
         val arb = Arb.bind(Arb.projectSpec(ProjectShape.SMALL), Arb.list(Arb.int(0..999), 1..8)) { spec, picks -> spec to picks }
         acgCheckAll("PBT-03 Resolver の呼び出し列の結果が Bridge と KSP2 で一致する", arb, weight = 2.0) { (spec, picks) ->
             val sources = spec.singleModuleSources()
