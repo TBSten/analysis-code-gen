@@ -1,2 +1,20 @@
-// N: Moshi codegen の Native 書き直し版はまだ無い（RW-MSH-N1、M2）。B は build.bridge.gradle.kts、K は build.ksp.gradle.kts（ADR-037）
-throw GradleException("Moshi codegen の Native 書き直し版はまだ無い（RW-MSH-N1、M2）。-Pacg.fixture.engine=bridge か ksp で動かす")
+// N: analysisCodeGen + Moshi codegen の Native 書き直し版（real-world-ports:moshi、ADR-037・079）
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    id("me.tbsten.analysis.code.gen")
+}
+
+analysisCodeGen {
+    sourceSets {
+        main { processor(rw.moshi.native) }
+    }
+}
+
+dependencies {
+    implementation(rw.moshi.runtime)
+    testImplementation(kotlin("test"))
+}
+
+tasks.test {
+    useJUnitPlatform()
+}

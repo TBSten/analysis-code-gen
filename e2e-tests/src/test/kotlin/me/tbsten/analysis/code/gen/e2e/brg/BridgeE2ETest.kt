@@ -136,7 +136,7 @@ class BridgeE2ETest : E2ESpec({
         result.output shouldNotContain "symbol-processing"
     }
 
-    case("BRG-15", "KSP の主要な Gradle 設定（増分の有効・無効など）に対応する設定があり、同じ効果がある", pending = PendingCase(Milestone.M3)) {
+    case("BRG-15", "KSP の主要な Gradle 設定（増分の有効・無効など）に対応する設定があり、同じ効果がある") {
         // ADR-035: KSP の Gradle プロパティ ksp.incremental=false は Bridge でも同じ意味（毎回全件処理）。
         // ksp.incremental.log=true は analysisCodeGen の増分ログ（build/analysisCodeGen/caches/<unit>/incremental.log）に写す
         val probe = probeFile()

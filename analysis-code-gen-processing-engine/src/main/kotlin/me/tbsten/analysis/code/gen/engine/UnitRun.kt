@@ -12,6 +12,7 @@ import me.tbsten.analysis.code.gen.engine.spi.OutputKind
 import me.tbsten.analysis.code.gen.engine.spi.ProcessorComponent
 import me.tbsten.analysis.code.gen.model.DeferredSeverityModel
 import me.tbsten.analysis.code.gen.model.ExecutionUnitModel
+import me.tbsten.analysis.code.gen.model.KspProcessingModeModel
 import me.tbsten.analysis.code.gen.model.ProjectModel
 import me.tbsten.analysis.code.gen.model.UnitKind
 import me.tbsten.analysis.code.gen.processor.DeferredSymbol
@@ -54,8 +55,19 @@ internal class UnitRun(
 
     private var rounds = 0
 
+    /** defer を呼んだ場所（DeferredSymbol は同じインスタンスがラウンドをまたいで持ち越される）。 */
+    private val deferOrigins: MutableMap<DeferredSymbol, String> = java.util.Collections.synchronizedMap(java.util.IdentityHashMap())
+
     /** 作れた Processor（失敗時に onError を呼ぶ相手）。 */
     private val processors = mutableListOf<EngineProcessor>()
+
+    private val kspBridgeConfig = model.analysis.kspBridge
+
+    /** Bridge が Compatible モードか（KSP2 と同じく Compilation 相当のソースを KSP Processor に見せる。ADR-077）。 */
+    private val kspCompatible: Boolean get() = kspBridgeConfig?.processingMode == KspProcessingModeModel.Compatible
+
+    /** [processors] のうち KSP の Provider から作ったもの（Bridge。ADR-077）。 */
+    private val kspProcessors: MutableSet<EngineProcessor> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
 
     fun run(): EngineResult {
         outputs.prepare()
@@ -81,6 +93,7 @@ internal class UnitRun(
         createProcessors(access)
         if (diagnostics.hasErrors) return fail()
         val ordered = orderProcessors(processors.toList())
+        writeKspIncrementalLog()
 
         val roots = RoundFiles.rootsOf(model, OutputKind.entries.map { outputs.stagingDir(it).relativeTo(rootDir).invariantSeparatorsPath })
         val maxRounds = model.analysis.maxRounds
@@ -91,6 +104,13 @@ internal class UnitRun(
             rounds++
             val restored = restoreDeferred(env, pending)
             val files = RoundFiles(env, model, unit, owner, roots, previousGenerated)
+            // Compatible モードの KSP Processor には、KSP2 の Compilation と同じく上流の SourceSet のソースも見せる（ADR-077）
+            val kspFiles =
+                if (kspProcessors.isNotEmpty() && kspCompatible) {
+                    RoundFiles(env, model, unit, owner, roots, previousGenerated, widenToVisible = true)
+                } else {
+                    files
+                }
             val sourceSet = files.sourceSetContext(owner)
             val compilation =
                 compilationModel?.let { c ->
@@ -105,11 +125,12 @@ internal class UnitRun(
                         executionUnit = executionUnit,
                         sourceSet = sourceSet,
                         compilation = compilation,
-                        files = files,
+                        files = if (processor in kspProcessors) kspFiles else files,
                         logger = CodegenLoggerImpl(diagnostics, processor.name),
                         options = processorOptions,
                         deferred = restored[processor].orEmpty(),
                         sink = sink,
+                        deferOrigins = deferOrigins,
                     )
                 try {
                     processor.process(EngineRoundContextImpl(native, sink, access))
@@ -120,7 +141,10 @@ internal class UnitRun(
                 }
                 native.deferredByProcessor.takeIf { it.isNotEmpty() }?.let { defers[processor] = it }
             }
-            val commit = outputs.validateAndCommit()
+            val commit =
+                outputs.validateAndCommit { entries ->
+                    DeclarationConflicts(env, diagnostics).report(files.visibleKotlin(owner), entries)
+                }
             if (commit == null || diagnostics.hasErrors) return fail()
             pending = defers
 
@@ -209,13 +233,41 @@ internal class UnitRun(
                     componentName = component.coordinates,
                 )
             try {
-                processors += chosen.create(component, environment).map(::withUniqueName)
+                val created = chosen.create(component, environment).map(::withUniqueName)
+                processors += created
+                if (chosen.id == KSP_FRONTEND_ID) kspProcessors += created
             } catch (f: ProcessorFailure) {
                 diagnostics.exception(f.processorName, f.phase, f)
             } catch (t: Throwable) {
                 diagnostics.exception(component.coordinates, "Processor の作成", t)
             }
         }
+    }
+
+    /**
+     * KSP の `ksp.incremental.log=true` のとき、増分の判断を `<cacheDir>/incremental.log` に書く（ADR-035）。
+     * 先頭に効いている KSP の設定を 1 行ずつ書く。Bridge の Processor が無い実行単位では書かない。
+     */
+    private fun writeKspIncrementalLog() {
+        val config = kspBridgeConfig ?: return
+        if (kspProcessors.isEmpty() || !config.incrementalLog) return
+        val lines =
+            buildList {
+                add("ksp.incremental=${config.incremental}")
+                add("ksp.incremental.log=${config.incrementalLog}")
+                add(
+                    if (config.incremental) {
+                        "plan: 増分の判断は M2（ADR-054）まで全件処理"
+                    } else {
+                        "plan: Full（理由: ksp.incremental=false）"
+                    },
+                )
+                add("unit: ${unit.name}")
+                add("processors: ${kspProcessors.joinToString { it.name }}")
+            }
+        val log = File(File(rootDir, unit.cacheDir), "incremental.log")
+        log.parentFile.mkdirs()
+        log.writeText(lines.joinToString("\n", postfix = "\n"))
     }
 
     /**
@@ -249,7 +301,9 @@ internal class UnitRun(
                 if (!ok) {
                     diagnostics.report(
                         Diagnostic.Severity.Warning,
-                        "defer したシンボルを復元できないので落とす（元の宣言が消えた可能性）: ${d.pointer}${d.payload?.let { "（payload: $it）" } ?: ""}",
+                        "${processor.name} が defer したシンボルを復元できないので落とす（元の宣言が消えた可能性）: ${d.pointer}${d.payload?.let {
+                            "（payload: $it）"
+                        } ?: ""}（defer した場所: ${deferOrigins[d] ?: "不明"}）",
                         processor.name,
                     )
                 }
@@ -335,6 +389,7 @@ internal class UnitRun(
     companion object {
         const val RESERVED_PREFIX: String = "analysisCodeGen."
         const val SHUFFLE_SEED: String = "analysisCodeGen.internal.shuffleSeed"
+        const val KSP_FRONTEND_ID: String = "ksp"
         const val KSP_SERVICE: String = "com.google.devtools.ksp.processing.SymbolProcessorProvider"
     }
 }

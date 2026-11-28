@@ -7,8 +7,6 @@ import me.tbsten.analysis.code.gen.e2e.support.Fixture
 import me.tbsten.analysis.code.gen.e2e.support.emptyProject
 import me.tbsten.analysis.code.gen.e2e.support.fixtureProject
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import org.gradle.testkit.runner.TaskOutcome
 
 // 5.4 AA ネイティブな解析能力（ANA）のうち E2E のケース。I は engine-tests
@@ -40,7 +38,6 @@ class AnaE2ETest : E2ESpec({
     case(
         "ANA-09",
         "kotlinx.serialization と Compose の Compiler Plugin を有効にしたプロジェクトで解析が落ちず、plugin が作る宣言（serializer() など）の扱いが ADR どおり",
-        PendingCase(Milestone.M2),
     ) {
         // ADR-038: 解析には Compiler Plugin を読み込まない（KSP2 と同じ）。plugin が作る宣言は解析から見えず、解決できない参照として扱う
         val p =
@@ -80,7 +77,7 @@ class AnaE2ETest : E2ESpec({
                     data class Payload(val id: Int, val name: String)
 
                     // serializer の実装クラス（plugin が作る）は解析から見えない
-                    @DeferUntil("s.Payload.${'$'}serializer")
+                    @DeferUntil("s.Payload.\${'$'}serializer")
                     class WantsPluginDeclaration
 
                     @Composable

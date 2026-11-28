@@ -17,7 +17,7 @@
 
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/KotlinSymbolProcessing.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: ktlint で整形。AA 環境の構築（createAASession・registerProjectServices）、全ファイルの準備（prepareAllKSFiles）、生成物の差分反映（prepareNewKSFiles・dropCaches）だけを取り出した。KSPConfig の代わりに ProjectModel から SourceSet ごとの KaSourceModule と dependsOn を組む（ADR-009）。KS* の生成・ラウンドループ・増分は除いた（processing-engine 側）。AA 2.4 で要る KotlinPackageProviderMerger の登録を足した。
+// Modifications: ktlint で整形。AA 環境の構築（createAASession・registerProjectServices）、全ファイルの準備（prepareAllKSFiles）、生成物の差分反映（prepareNewKSFiles・dropCaches）だけを取り出した。KSPConfig の代わりに ProjectModel から SourceSet ごとの KaSourceModule と dependsOn を組む（ADR-009）。KS* の生成・ラウンドループ・増分は除いた（processing-engine 側）。AA 2.4 で要る KotlinPackageProviderMerger の登録を足した。寿命 Token を常にアクセスできるもの（KSP2）から analyze の中に限るもの（AnalysisScopeLifetimeToken）に替えた（ADR-081）。
 @file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER", "UnstableApiUsage")
 
 package me.tbsten.analysis.code.gen.analysis
@@ -38,15 +38,18 @@ import me.tbsten.analysis.code.gen.model.CompilationModel
 import me.tbsten.analysis.code.gen.model.PlatformKind
 import me.tbsten.analysis.code.gen.model.ProjectModel
 import me.tbsten.analysis.code.gen.model.SourceSetModel
+import org.jetbrains.kotlin.analysis.api.KaImplementationDetail
+import org.jetbrains.kotlin.analysis.api.KaPlatformInterface
 import org.jetbrains.kotlin.analysis.api.fir.utils.KaFirCacheCleaner
 import org.jetbrains.kotlin.analysis.api.platform.KotlinMessageBusProvider
 import org.jetbrains.kotlin.analysis.api.platform.KotlinPlatformSettings
 import org.jetbrains.kotlin.analysis.api.platform.KotlinProjectMessageBusProvider
 import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinAnnotationsResolverFactory
+import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinCompositeDeclarationProvider
+import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinDeclarationProvider
 import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinDeclarationProviderFactory
 import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinDeclarationProviderMerger
 import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinDirectInheritorsProvider
-import org.jetbrains.kotlin.analysis.api.platform.lifetime.KotlinAlwaysAccessibleLifetimeTokenFactory
 import org.jetbrains.kotlin.analysis.api.platform.lifetime.KotlinLifetimeTokenFactory
 import org.jetbrains.kotlin.analysis.api.platform.modification.KotlinModificationTrackerFactory
 import org.jetbrains.kotlin.analysis.api.platform.modification.publishGlobalSourceModuleStateModificationEvent
@@ -63,6 +66,7 @@ import org.jetbrains.kotlin.analysis.api.resolve.extensions.KaResolveExtensionPr
 import org.jetbrains.kotlin.analysis.api.standalone.KotlinStaticPackagePartProviderFactory
 import org.jetbrains.kotlin.analysis.api.standalone.base.KotlinStandalonePlatformSettings
 import org.jetbrains.kotlin.analysis.api.standalone.base.declarations.KotlinStandaloneAnnotationsResolverFactory
+import org.jetbrains.kotlin.analysis.api.standalone.base.declarations.KotlinStandaloneDeclarationProvider
 import org.jetbrains.kotlin.analysis.api.standalone.base.declarations.KotlinStandaloneDeclarationProviderMerger
 import org.jetbrains.kotlin.analysis.api.standalone.base.modification.KotlinStandaloneModificationTrackerFactory
 import org.jetbrains.kotlin.analysis.api.standalone.base.permissions.KotlinStandaloneAnalysisPermissionOptions
@@ -380,9 +384,10 @@ internal class AaSession private constructor(
                     KotlinModificationTrackerFactory::class.java,
                     KotlinStandaloneModificationTrackerFactory::class.java,
                 )
+                // KSP2 は常にアクセスできる Token だが、analyze の外に持ち出した値の利用を検出するため、寿命を analyze の中に限る（LIF-02）
                 registerService(
                     KotlinLifetimeTokenFactory::class.java,
-                    KotlinAlwaysAccessibleLifetimeTokenFactory::class.java,
+                    AnalysisScopeLifetimeTokenFactory::class.java,
                 )
 
                 // Despite being a static implementation, this is only used by IDE tests
@@ -400,7 +405,7 @@ internal class AaSession private constructor(
                 )
                 registerService(
                     KotlinDeclarationProviderMerger::class.java,
-                    KotlinStandaloneDeclarationProviderMerger(this),
+                    FallbackDeclarationProviderMerger(KotlinStandaloneDeclarationProviderMerger(this)),
                 )
                 // JS・Wasm・Native の klib を読むと、パッケージの provider を合成する merger が要る（KSP2 の版の AA には無かった。KMP-01）。
                 // Standalone の merger は KotlinStandalonePackageProvider しか合成できず、増分用の provider を渡すと落ちるので、合成するだけのものを使う
@@ -553,6 +558,22 @@ internal fun PlatformKind.toTargetPlatform(jvmTarget: String?): TargetPlatform =
         PlatformKind.Wasm -> WasmPlatforms.wasmJs
         PlatformKind.Native -> NativePlatforms.unspecifiedNativePlatform
     }
+
+/**
+ * Standalone の merger は KotlinStandaloneDeclarationProvider どうししか合成できない。KMP で別の SourceSet のソース（増分用の provider、
+ * 合成済みの provider）が依存に混ざると落ちるので、そのときは順に問い合わせるだけの provider にする（BKMP-01、JS の Compilation）。
+ */
+@OptIn(KaPlatformInterface::class, KaImplementationDetail::class)
+private class FallbackDeclarationProviderMerger(
+    private val standalone: KotlinDeclarationProviderMerger,
+) : KotlinDeclarationProviderMerger {
+    override fun merge(providers: List<KotlinDeclarationProvider>): KotlinDeclarationProvider =
+        if (providers.all { it is KotlinStandaloneDeclarationProvider }) {
+            standalone.merge(providers)
+        } else {
+            KotlinCompositeDeclarationProvider.create(providers)
+        }
+}
 
 /** パッケージの provider を順に問い合わせるだけの merger（KMP-01）。 */
 private object CompositePackageProviderMerger : KotlinPackageProviderMerger {

@@ -133,7 +133,7 @@ internal fun gradleArgs(engine: SampleEngine): List<String> =
         add("--stacktrace")
     }
 
-/** 生成物の置き場。K は KSP2 の、B / N は ADR-016 の SourceSet 単位の出力ディレクトリ。 */
+/** 生成物の置き場。K は KSP2 の、B / N は ADR-016 の SourceSet 単位（無ければ Compilation 単位）の出力ディレクトリ。 */
 internal fun generatedRoot(
     projectDir: File,
     engine: SampleEngine,
@@ -141,7 +141,11 @@ internal fun generatedRoot(
 ): File =
     when (engine) {
         SampleEngine.Ksp2 -> projectDir.resolve("build/generated/ksp/$sourceSet")
-        SampleEngine.Bridge, SampleEngine.Native -> projectDir.resolve("build/generated/analysisCodeGen/$sourceSet")
+        SampleEngine.Bridge, SampleEngine.Native ->
+            projectDir.resolve("build/generated/analysisCodeGen").let { base ->
+                // Android の Variant（debug など）は Compilation 単位の実行なので `compilations/<名前>` に出る（ADR-016・080）
+                base.resolve(sourceSet).takeIf { it.isDirectory } ?: base.resolve("compilations/$sourceSet")
+            }
     }
 
 /** 生成物を「`kotlin/…`・`java/…`・`resources/…` の相対パス → 中身」で読む。差分テストでそのまま比べられる形（辞書順・LF）。 */

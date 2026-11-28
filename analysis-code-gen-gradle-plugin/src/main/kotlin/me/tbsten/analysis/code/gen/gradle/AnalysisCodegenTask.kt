@@ -108,6 +108,18 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
     @get:Input
     public abstract val kspVersionCheck: Property<Boolean>
 
+    /** KSP の Gradle プロパティ `ksp.incremental`（ADR-035）。 */
+    @get:Input
+    public abstract val kspIncremental: Property<Boolean>
+
+    /** KSP の Gradle プロパティ `ksp.incremental.log`（ADR-035）。 */
+    @get:Input
+    public abstract val kspIncrementalLog: Property<Boolean>
+
+    /** プロジェクトにある `ksp.` で始まる Gradle プロパティ（Bridge が読めないものを警告するため）。 */
+    @get:Internal
+    public abstract val kspProperties: MapProperty<String, String>
+
     @get:OutputDirectory
     public abstract val kotlinOutputDir: DirectoryProperty
 
@@ -155,7 +167,9 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
     @TaskAction
     public fun generate(inputChanges: InputChanges) {
         val root = projectDirectory.get().asFile
-        val modelJson = MODEL_JSON.encodeToString(ProjectModel.serializer(), buildModel(root))
+        val model = buildModel(root)
+        val modelJson = MODEL_JSON.encodeToString(ProjectModel.serializer(), model)
+        if (model.analysis.kspBridge != null) warnUnsupportedKspProperties()
         // 調べやすいよう、エンジンに渡したモデルを残す（ADR-063）
         val workRoot = workDir.get().asFile.apply { mkdirs() }
         val modelFile = workRoot.resolve("project-model.json").apply { writeText(modelJson) }
@@ -176,8 +190,22 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
         queue.submit(AnalysisCodegenWorkAction::class.java) { params ->
             params.modelFile.set(modelFile)
             params.unitName.set(unitName)
-            params.forceFull.set(!inputChanges.isIncremental)
+            // ksp.incremental=false のときは毎回全件処理する（ADR-035）
+            params.forceFull.set(!inputChanges.isIncremental || !kspIncremental.get())
             params.isolation.set(workerIsolation.get().name)
+        }
+    }
+
+    /** Bridge が読む KSP のプロパティ以外は、効かないことを知らせる（ADR-035）。 */
+    private fun warnUnsupportedKspProperties() {
+        val unsupported =
+            kspProperties
+                .get()
+                .keys
+                .filter { it !in KSP_PROPERTIES_READ && it !in KSP_PROPERTIES_IGNORED }
+                .sorted()
+        for (key in unsupported) {
+            logger.warn("analysisCodeGen: Gradle プロパティ '$key'（KSP の設定）は Bridge には対応が無いので無視する")
         }
     }
 
@@ -231,6 +259,8 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
                                         KspProcessingMode.SourceSet -> KspProcessingModeModel.SourceSet
                                     },
                                 kspVersionCheck = kspVersionCheck.get(),
+                                incremental = kspIncremental.get(),
+                                incrementalLog = kspIncrementalLog.get(),
                             )
                         } else {
                             null
@@ -272,6 +302,22 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
                 prettyPrint = true
                 encodeDefaults = true
             }
+
+        /** Bridge が読む KSP のプロパティ。 */
+        val KSP_PROPERTIES_READ: Set<String> = setOf("ksp.incremental", "ksp.incremental.log")
+
+        /**
+         * Bridge では意味を持たない（読んでも何も変わらない）が、警告するほどでもない KSP のプロパティ。
+         * `ksp.experimental.metadata.own.sources.only` の移行先は SourceSet モード + `processingScope.own()`（BKMP-04）。
+         */
+        val KSP_PROPERTIES_IGNORED: Set<String> =
+            setOf(
+                "ksp.useKSP2",
+                "ksp.incremental.intermodule",
+                "ksp.allow.all.target.configuration",
+                "ksp.experimental.metadata.own.sources.only",
+                "ksp.project.isolation.enabled",
+            )
 
         const val KSP_PROVIDER_SERVICE: String = "META-INF/services/com.google.devtools.ksp.processing.SymbolProcessorProvider"
 
