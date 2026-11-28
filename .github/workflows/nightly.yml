@@ -96,7 +96,10 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          # 最後に書いたものが JAVA_HOME になる。17 は JAVA_HOME_17_ARM64 で渡り、KSPT の期待値（JDK 17 前提）に使う（ADR-024・064）
+          java-version: |
+            17
+            21
       # DOC-01 がテストの中で docs サイトをビルドする（npm ci・astro build、ACG-67）
       - uses: actions/setup-node@v4
         with:
