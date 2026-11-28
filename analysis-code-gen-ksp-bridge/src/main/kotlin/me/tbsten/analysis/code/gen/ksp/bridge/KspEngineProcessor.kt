@@ -121,6 +121,9 @@ internal class KspEngineProcessor(
         }
     }
 
+    // KS 実装（KSFile など）は遅延して KaSymbol を使う。Processor のコードが直接 KaSymbol を持ち出す場合だけを検出する（ADR-090）
+    override val lifetimeInternalPackages: List<String> = listOf("me.tbsten.analysis.code.gen.ksp.bridge.")
+
     override fun finish(context: EngineFinishContext) {
         val processor = processor ?: return
         lastModule?.let { enterState(it, lastResolver) }
