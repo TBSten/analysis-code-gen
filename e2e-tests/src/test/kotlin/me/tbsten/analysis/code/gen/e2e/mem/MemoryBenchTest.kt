@@ -16,7 +16,7 @@ import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 // Worker の既定（ClassLoader 分離）では Processor と AA は daemon の中で動くので、daemon のヒープで見られる
 
 class MemoryBenchTest : BenchSpec({
-    case("MEM-02", "同じ Gradle daemon で 20 回続けてビルドしても、ヒープが増え続けない", pending = PendingCase(Milestone.M2)) {
+    case("MEM-02", "同じ Gradle daemon で 20 回続けてビルドしても、ヒープが増え続けない") {
         val dir = copyFixtureDir("jvm")
         stopDaemons(dir)
         // 毎回 clean して全件処理し、GC 後の使用量を記録する
