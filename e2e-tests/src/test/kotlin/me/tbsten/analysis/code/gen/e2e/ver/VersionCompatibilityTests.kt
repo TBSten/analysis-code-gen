@@ -90,7 +90,7 @@ class VersionCompatibilityE2ETest : E2ESpec({
         tooNew.shouldExplainUnsupportedKotlin("9.0.0")
     }
 
-    case("VER-03", "対応表の最小と最新の AGP でビルドが通る", pending = PendingCase(Milestone.M2)) {
+    case("VER-03", "対応表の最小と最新の AGP でビルドが通る") {
         // gradle/agp-versions.txt: `<版> min|latest`。F-AND を両方の版でビルドし、生成物を使うテストまで通す
         val agp = readVersionList(repoRoot.resolve("gradle/agp-versions.txt"))
         val versions = listOf("min", "latest").map { role -> agp.single { it.role == role }.version }
