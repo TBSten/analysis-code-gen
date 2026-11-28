@@ -21,9 +21,7 @@ import me.tbsten.analysis.code.gen.pbt.run.acgCheckAll
 import me.tbsten.analysis.code.gen.pbt.source.render
 import me.tbsten.analysis.code.gen.processor.ExperimentalAnalysisCodegenApi
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PbtSpec
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import java.io.File
 import com.google.devtools.ksp.processing.Dependencies as KspDependencies
