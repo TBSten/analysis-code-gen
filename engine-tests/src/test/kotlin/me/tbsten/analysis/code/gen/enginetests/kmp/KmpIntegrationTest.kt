@@ -6,8 +6,6 @@ import me.tbsten.analysis.code.gen.enginetests.support.processorProvider
 import me.tbsten.analysis.code.gen.enginetests.support.runNative
 import me.tbsten.analysis.code.gen.processor.ProcessingScope
 import me.tbsten.analysis.code.gen.testfoundation.IntegrationSpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import org.jetbrains.kotlin.analysis.api.analyze
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
@@ -84,7 +82,7 @@ class KmpIntegrationTest : IntegrationSpec({
         result.generatedFiles.keys shouldBe setOf("jvmMain/kotlin/c/platformActual.kt")
     }
 
-    case("KMP-15", "テストからの friend 依存: commonTest の解析で commonMain の internal が解決される", PendingCase(Milestone.M2)) {
+    case("KMP-15", "テストからの friend 依存: commonTest の解析で commonMain の internal が解決される") {
         var resolved: Boolean? = null
         runNative {
             sourceSet("commonMain") { kotlin("c/Hidden.kt", "package c\ninternal class Hidden") }
@@ -111,7 +109,7 @@ class KmpIntegrationTest : IntegrationSpec({
         resolved shouldBe true
     }
 
-    case("KMP-16", "jvmMain の解析で expect 宣言から対応する actual を AA で辿れる", PendingCase(Milestone.M2)) {
+    case("KMP-16", "jvmMain の解析で expect 宣言から対応する actual を AA で辿れる") {
         var actualFiles: List<String>? = null
         var expectFiles: List<String>? = null
         runNative {

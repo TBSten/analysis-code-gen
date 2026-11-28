@@ -10,9 +10,7 @@ import me.tbsten.analysis.code.gen.pbt.kmp.KmpHierarchy
 import me.tbsten.analysis.code.gen.pbt.kmp.KmpTarget
 import me.tbsten.analysis.code.gen.pbt.kmp.kmpHierarchy
 import me.tbsten.analysis.code.gen.pbt.run.acgCheckAll
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PbtSpec
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testing.gradle.GradleFixture
 import me.tbsten.analysis.code.gen.testing.gradle.gradleFixture
 import me.tbsten.analysis.code.gen.testprocessors.TpAnnotationsSource
@@ -103,7 +101,6 @@ class KmpHierarchyPbtTest : PbtSpec({
     case(
         "PBT-04",
         "ランダムな KMP 階層（SourceSet の木・ターゲットの組み合わせ）で、共通の生成が 1 回だけ・可視範囲が正しい・全ターゲットでコンパイルできる",
-        pending = PendingCase(Milestone.M2),
     ) {
         val arb = Arb.kmpHierarchy().filter(::usable)
         acgCheckAll("PBT-04 KMP 階層によらず共通の生成が 1 回だけで全ターゲットがコンパイルできる", arb, prIterations = 3) { h ->

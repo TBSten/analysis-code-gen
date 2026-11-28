@@ -98,7 +98,7 @@ class KmpE2ETest : E2ESpec({
         p.generated("commonMain").kotlin("fixture/kmp/JvmModelMapper.kt").isFile shouldBe false
     }
 
-    case("KMP-05", "中間 SourceSet（iosMain / appleMain / nativeMain）に生成し、iosArm64Main・iosSimulatorArm64Main から参照できる", M2) {
+    case("KMP-05", "中間 SourceSet（iosMain / appleMain / nativeMain）に生成し、iosArm64Main・iosSimulatorArm64Main から参照できる") {
         // mac ランナーで動かす
         val p =
             fixtureProject(Fixture.KMP) {
@@ -225,7 +225,7 @@ class KmpE2ETest : E2ESpec({
         p.generated("jvmMain").kotlin("fixture/kmp/NeedsCommonGeneratedResolved.kt").isFile shouldBe true
     }
 
-    case("KMP-12", "1 つの SourceSet が複数の Compilation に属するとき、Compilation 単位の実行ではそれぞれのクラスパス・プラットフォームで解析される", M2) {
+    case("KMP-12", "1 つの SourceSet が複数の Compilation に属するとき、Compilation 単位の実行ではそれぞれのクラスパス・プラットフォームで解析される") {
         val out =
             kotlin.io.path
                 .createTempFile("probe", ".jsonl")
@@ -327,7 +327,7 @@ class KmpE2ETest : E2ESpec({
         ).forEach { p.generatedForCompilation(it).kotlin("fixture/kmp/SharedActual.kt").isFile shouldBe true }
     }
 
-    case("KMP-19", "KMP の androidMain で Build Variant ごとに生成できる", M2) {
+    case("KMP-19", "KMP の androidMain で Build Variant ごとに生成できる") {
         // com.android.kotlin.multiplatform.library は Variant を 1 つ（main）にまとめる。F-KMP の Android Compilation に生成されることを見る
         val p = fixtureProject(Fixture.KMP)
         val result = p.build("compileAndroidMain")
@@ -336,7 +336,7 @@ class KmpE2ETest : E2ESpec({
         p.generatedForCompilation("androidMain").kotlin("me/tbsten/analysis/code/gen/tp/generated/TpRegistry.kt").isFile shouldBe false
     }
 
-    case("KMP-20", "KMP モジュール :shared を Android の :app が使い、:shared の commonMain 生成物が見える", M2) {
+    case("KMP-20", "KMP モジュール :shared を Android の :app が使い、:shared の commonMain 生成物が見える") {
         val p =
             fixtureProject(Fixture.ANDROID) {
                 // F-KMP を :shared として足す
@@ -365,7 +365,7 @@ class KmpE2ETest : E2ESpec({
         result.task(":app:compileFreeDebugKotlin")?.outcome shouldBe TaskOutcome.SUCCESS
     }
 
-    case("KMP-21", "iosMain だけに Processor を付けたとき、他の Compilation のタスクや出力に影響しない", M2) {
+    case("KMP-21", "iosMain だけに Processor を付けたとき、他の Compilation のタスクや出力に影響しない") {
         val p =
             emptyProject {
                 file("src/main").deleteRecursively()
@@ -406,7 +406,7 @@ class KmpE2ETest : E2ESpec({
         tasks shouldBe listOf("analysisCodeGenIosMainSourceSet")
     }
 
-    case("KMP-22", "Linux 上で Apple 向け SourceSet の解析ができる。できない構成では、原因が分かる診断が出る", M2) {
+    case("KMP-22", "Linux 上で Apple 向け SourceSet の解析ができる。できない構成では、原因が分かる診断が出る") {
         // Linux ランナーで動かす。P-01（ADR-009）: Apple の KLIB は Linux で取得できる範囲だけ解析でき、platform.* が要る解析は診断を出す
         val p =
             fixtureProject(Fixture.KMP) {
