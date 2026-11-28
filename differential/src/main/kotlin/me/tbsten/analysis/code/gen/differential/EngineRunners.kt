@@ -38,18 +38,35 @@ public class KspReferenceRunner(
         if (input.processors.any { it.ksp == null }) {
             return EngineRun.Unavailable(engine, "KSP 版の無い Processor がある: ${input.processors.filter { it.ksp == null }.map { it.id }}")
         }
-        if (input.sources.any { it.sourceSet != DiffSource.MAIN }) {
-            // KMP の SourceSet は Gradle フィクスチャ経由のランナー（XD-18、ADR-023 の後続）で扱う
-            return EngineRun.Unavailable(engine, "同じプロセス内の K は SourceSet main だけに対応する")
-        }
+        val kInput =
+            input.asSingleCompilation()
+                ?: return EngineRun.Unavailable(
+                    engine,
+                    "同じプロセス内の K は入力の SourceSet が 1 つのときだけ対応する: ${input.sources.map { it.sourceSet }.distinct()}",
+                )
         val start = System.nanoTime()
-        val key = cache?.let { KCacheKey.of(input, versions) }
+        val key = cache?.let { KCacheKey.of(kInput, versions) }
         key?.let { cache?.get(it) }?.let { hit ->
             return EngineRun.Completed(engine, hit, RunMetrics(elapsedMillis(start), cacheHit = true))
         }
-        val output = execute(input)
+        val output = execute(kInput)
         if (key != null) cache?.put(key, output)
         return EngineRun.Completed(engine, output, RunMetrics(elapsedMillis(start)))
+    }
+}
+
+/**
+ * KSP2 の 1 回の実行は 1 つの Compilation（KMP なら commonMain と jvmMain を合わせた JVM のコンパイル）を見る（ADR-087）。
+ * 入力の SourceSet が 1 つだけなら、その名前（`commonMain`・`jvmMain` など）に関わらず main 1 つの入力と同じ結果になるので、
+ * K の実行と結果キャッシュは main に直した入力で行う（commonMain と jvmMain の配置が同じ K の結果を共有する）。
+ * SourceSet が 2 つ以上のとき（`dependsOn` の指定が要る）は null を返す。
+ */
+internal fun DiffInput.asSingleCompilation(): DiffInput? {
+    val sourceSets = sources.map { it.sourceSet }.distinct()
+    return when {
+        sourceSets.size > 1 -> null
+        sourceSets.singleOrNull() == DiffSource.MAIN || sourceSets.isEmpty() -> this
+        else -> copy(sources = sources.map { it.copy(sourceSet = DiffSource.MAIN) })
     }
 }
 
@@ -145,7 +162,7 @@ private fun CodegenTestResult.toRunOutput(
     val generatedRoot = workingDir.resolve("ksp/sources")
     val rounds =
         recorder.rounds().mapIndexed { i, files ->
-            RoundRecord(i + 1, files.map { f -> f.relativeToOrSelf(generatedRoot).invariantSeparatorsPath })
+            RoundRecord(i + 1, files.map { f -> roundFileKey(f, generatedRoot) })
         }
     return RunOutput(
         success = isSuccess,
@@ -154,6 +171,22 @@ private fun CodegenTestResult.toRunOutput(
         rounds = rounds,
         roots = listOf(workingDir.absolutePath, workingDir.canonicalPath).distinct(),
     )
+}
+
+// B の Processor は実行単位の staging（`<作業>/project/build/analysisCodeGen/staging/<単位>/kotlin/…`）に書く。K の
+// `ksp/sources/kotlin/…` と同じ「kotlin/…」の形に揃える
+private val STAGING_PREFIX = Regex(""".*/analysisCodeGen/staging/[^/]+/""")
+
+private fun roundFileKey(
+    file: File,
+    generatedRoot: File,
+): String {
+    val absolute = file.invariantSeparatorsPath
+    return if (STAGING_PREFIX.containsMatchIn(absolute)) {
+        absolute.replace(STAGING_PREFIX, "")
+    } else {
+        file.relativeToOrSelf(generatedRoot).invariantSeparatorsPath
+    }
 }
 
 private fun DiagnosticRecord.kctForm(): String = if (location != null) "$location: $message" else message
