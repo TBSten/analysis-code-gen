@@ -36,16 +36,16 @@ private fun RealWorldSample.generatedShouldMatchKsp2(
 }
 
 class RealWorldDiffTest : DiffSpec({
-    case("RW-CRM-B2", "cream.kt（Bridge）: 生成物が KSP2 と一致する（パスと順序は正規化）", pending = PendingCase(Milestone.M2)) {
+    case("RW-CRM-B2", "cream.kt（Bridge）: 生成物が KSP2 と一致する（パスと順序は正規化）") {
         RealWorldSample.open("CRM", "jvm").generatedShouldMatchKsp2()
     }
 
-    case("RW-MSH-B2", "Moshi（Bridge）: 生成物が KSP2 と一致する", pending = PendingCase(Milestone.M2)) {
+    case("RW-MSH-B2", "Moshi（Bridge）: 生成物が KSP2 と一致する") {
         // Moshi は proguard ルール（resources/META-INF/proguard/…）も生成する。リソースも比べる対象に入っている
         RealWorldSample.open("MSH", "jvm").generatedShouldMatchKsp2()
     }
 
-    case("RW-KIN-B2", "kotlin-inject（Bridge）: 生成物が KSP2 と一致する", pending = PendingCase(Milestone.M2)) {
+    case("RW-KIN-B2", "kotlin-inject（Bridge）: 生成物が KSP2 と一致する") {
         RealWorldSample.open("KIN", "jvm").generatedShouldMatchKsp2()
     }
 
@@ -62,7 +62,7 @@ class RealWorldDiffTest : DiffSpec({
         )
     }
 
-    case("RW-KOI-B2", "Koin Annotations（Bridge）: 生成物が KSP2 と一致する", pending = PendingCase(Milestone.M2)) {
+    case("RW-KOI-B2", "Koin Annotations（Bridge）: 生成物が KSP2 と一致する") {
         RealWorldSample.open("KOI", "jvm").generatedShouldMatchKsp2()
     }
 
