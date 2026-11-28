@@ -27,6 +27,8 @@ internal class RoundFiles(
     val owner: String,
     private val roots: List<String>,
     private val previousGenerated: Set<String>?,
+    /** true なら実行単位の processingScope に関わらず、上流の SourceSet も含める（Bridge の Compatible モード。ADR-077）。 */
+    private val widenToVisible: Boolean = false,
 ) {
     private val rootDir = File(model.rootDir)
     private val kotlinCache = mutableMapOf<String, List<KtFile>>()
@@ -61,7 +63,7 @@ internal class RoundFiles(
 
     fun sourceSetContext(name: String): SourceSetContextImpl = contexts.getOrPut(name) { SourceSetContextImpl(name, this) }
 
-    private val includeDependsOn: Boolean get() = unit.processingScope == ProcessingScopeModel.IncludeDependsOn
+    private val includeDependsOn: Boolean get() = widenToVisible || unit.processingScope == ProcessingScopeModel.IncludeDependsOn
 
     val allKotlin: List<KtFile> by lazy { if (includeDependsOn) visibleKotlin(owner) else ownKotlin(owner) }
 
