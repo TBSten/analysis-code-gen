@@ -206,6 +206,7 @@ internal class AnalysisCodegenKotlinWiring(
             }
         sourceSetUnits[name] = task
         registerSourceSetOutputs(sourceSet, task, outputRel)
+        runBeforeIdeImport(task)
     }
 
     /**
@@ -298,12 +299,18 @@ internal class AnalysisCodegenKotlinWiring(
             (compile as? KotlinCompileTool)?.source(kotlinDir)
         }
         registerCompilationDirForIde(compilation, kotlinDir)
+        runBeforeIdeImport(task)
         val resourcesDir = outputDir(outputRel, "resources", task)
         (compilation as? KotlinCompilationWithResources<*>)?.processResourcesTaskName?.let { name ->
             if (name in project.tasks.names) {
                 project.tasks.named(name, ProcessResources::class.java).configure { it.from(resourcesDir) }
             }
         }
+    }
+
+    /** IDE の Gradle 同期（KGP の prepareKotlinIdeaImport）の前に生成しておく。IDE が生成ディレクトリの中身を見られるようにする（KMP-25）。 */
+    private fun runBeforeIdeImport(task: TaskProvider<AnalysisCodegenTask>) {
+        project.tasks.matching { it.name == "prepareKotlinIdeaImport" }.configureEach { it.dependsOn(task) }
     }
 
     /**
