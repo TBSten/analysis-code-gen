@@ -16,6 +16,7 @@ import me.tbsten.analysis.code.gen.ksp.bridge.common.AnyChanges
 import me.tbsten.analysis.code.gen.ksp.bridge.common.KSObjectCacheManager
 import me.tbsten.analysis.code.gen.ksp.bridge.common.impl.AAResolutionStrategy
 import me.tbsten.analysis.code.gen.ksp.bridge.common.impl.PsiResolutionStrategy
+import me.tbsten.analysis.code.gen.ksp.bridge.impl.DualLookupTracker
 import me.tbsten.analysis.code.gen.ksp.bridge.impl.IncrementalContextAA
 import me.tbsten.analysis.code.gen.ksp.bridge.impl.ResolverAAImpl
 import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.Deferrable
@@ -25,7 +26,6 @@ import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.Restorable
 import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.analyze
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaSourceModule
-import org.jetbrains.kotlin.incremental.components.LookupTracker
 import org.jetbrains.kotlin.psi.KtFile
 import java.io.File
 
@@ -47,7 +47,8 @@ internal class KspEngineProcessor(
     private val logger = BridgeKspLogger(environment.logger)
     private val kspConfig = bridgeKspConfig(environment)
 
-    // 増分（Lookup の記録）は M2（ADR-054）。M1 は記録しない IncrementalContextAA を一時ディレクトリで動かす
+    // 増分（Kotlin 側の Lookup の記録と dirty の計算）は M2（ADR-054）。いまは一時ディレクトリで IncrementalContextAA を動かし、
+    // Java ファイルの Lookup だけを DualLookupTracker に記録する（RecordJava* の KSPT、ADR-078）
     private val cachesDir: File by lazy {
         kotlin.io.path
             .createTempDirectory("acg-ksp-bridge")
@@ -56,8 +57,8 @@ internal class KspEngineProcessor(
     private val incrementalContext: IncrementalContextAA by lazy {
         val anyChanges = AnyChanges(cachesDir)
         IncrementalContextAA(
-            false,
-            LookupTracker.DO_NOTHING,
+            true,
+            DualLookupTracker(),
             File(anyChanges.filePath).relativeTo(cachesDir),
             kspConfig.incrementalContextLoggingOptions,
             cachesDir,
@@ -88,8 +89,7 @@ internal class KspEngineProcessor(
             codeGenerator.begin(context.output, round.allFiles + round.allJavaFiles)
             val processor = processor ?: createProcessor().also { processor = it }
 
-            val allKSFiles = toKSFiles(round.allFiles, round.allJavaFiles)
-            val newKSFiles = toKSFiles(round.newFiles, if (round.round == 1) round.allJavaFiles else emptyList())
+            val (allKSFiles, newKSFiles) = orderedFiles(round.allFiles, round.allJavaFiles, round.newFiles)
             val deferredSymbols = if (deferred.isEmpty()) emptyMap() else mapOf(processor to deferred)
             val resolutionStrategy =
                 if (kspConfig.experimentalPsiResolution) {
@@ -172,10 +172,30 @@ internal class KspEngineProcessor(
         return runProcessor { provider.create(symbolProcessorEnvironment) }
     }
 
-    private fun toKSFiles(
+    // これまでのラウンドで見たファイルのパスを、見た順に持つ。KSP2 と同じく getAllFiles を「元のファイル → 生成された順」にそろえ、
+    // 新しい Java ファイルも getNewFiles に含めるため（エンジンの newFiles は Kotlin のみ。KSPT-Multipleround）
+    private val seenFilePaths = LinkedHashSet<String>()
+
+    private fun orderedFiles(
         ktFiles: List<KtFile>,
         javaFiles: List<PsiJavaFile>,
-    ): List<KSFile> = ktFiles.map { analyze { KSFileImpl.getCached(it.symbol) } } + javaFiles.map { KSFileJavaImpl.getCached(it) }
+        newKtFiles: List<KtFile>,
+    ): Pair<List<KSFile>, List<KSFile>> {
+        val ktByPath = ktFiles.associateBy { it.virtualFile.path }
+        val javaByPath = javaFiles.associateBy { it.virtualFile.path }
+        val before = seenFilePaths.toSet()
+        // 同じラウンドで増えたものは Kotlin → Java の順
+        (ktByPath.keys + javaByPath.keys).forEach { seenFilePaths.add(it) }
+        val newKtPaths = newKtFiles.mapTo(mutableSetOf()) { it.virtualFile.path }
+
+        fun toKSFile(path: String): KSFile =
+            ktByPath[path]?.let { kt -> analyze { KSFileImpl.getCached(kt.symbol) } }
+                ?: KSFileJavaImpl.getCached(javaByPath.getValue(path))
+
+        val all = seenFilePaths.filter { it in ktByPath || it in javaByPath }
+        val new = all.filter { if (it in ktByPath) it in newKtPaths else it !in before }
+        return all.map(::toKSFile) to new.map(::toKSFile)
+    }
 
     /** KSP の内部実装に依存する Processor を、原因の分かる診断にする（ADR-035）。 */
     private fun <T> runProcessor(block: () -> T): T =

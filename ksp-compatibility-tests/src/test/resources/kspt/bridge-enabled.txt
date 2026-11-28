@@ -149,3 +149,13 @@ KSPT-TypeAnnotationClassReference
 KSPT-TypeParameterBoundTypeAlias
 KSPT-AnnotationDefaultValueTypes
 KSPT-PackageDeclarations
+# ACG-78（ADR-078）: Java 連携の 9 件。エンジンの friend・ファイル順・Java の新ファイル、Bridge の Java Lookup の記録、Bridge 用の Processor で通した
+KSPT-AnnotationValue_defaultKClassValue
+KSPT-InternalOfFriends
+KSPT-Multipleround
+KSPT-RecordJavaAnnotationTypes
+KSPT-RecordJavaAsMemberOf
+KSPT-RecordJavaGetAllMembers
+KSPT-RecordJavaOverrides
+KSPT-RecordJavaResolutions
+KSPT-RecordJavaSupertypes

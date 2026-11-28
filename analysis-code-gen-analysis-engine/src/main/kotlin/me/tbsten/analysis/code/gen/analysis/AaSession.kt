@@ -244,18 +244,22 @@ internal class AaSession private constructor(
                 KaModuleContainerBuilder(kotlinCoreProjectEnvironment.environment, project)
                     .apply {
                         val environment = kotlinCoreProjectEnvironment.environment
+                        // KGP の friendPaths は classpath にも含まれる。friend を Libraries 側にも入れると、同じクラスが
+                        // 先に Libraries（friend ではない）から見つかり、internal が見えなくなる。friend は Friends 側だけに置く
+                        val friendRoots = compilation.friendPaths.map(view::resolve)
+                        val friendRootSet = friendRoots.toSet()
                         val libraries =
                             LibraryModuleBuilder(environment, project)
                                 .apply {
                                     platform = compilationPlatform
-                                    addBinaryRoots(compilation.classpath.map(view::resolve))
+                                    addBinaryRoots(compilation.classpath.map(view::resolve).filter { it !in friendRootSet })
                                     libraryName = "Libraries for ${compilation.name}"
                                 }.build()
                         val friends =
                             LibraryModuleBuilder(environment, project)
                                 .apply {
                                     platform = compilationPlatform
-                                    addBinaryRoots(compilation.friendPaths.map(view::resolve))
+                                    addBinaryRoots(friendRoots)
                                     libraryName = "Friends of ${compilation.name}"
                                 }.build()
                         val jdk =

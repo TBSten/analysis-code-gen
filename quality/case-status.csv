@@ -290,7 +290,7 @@ KSPT-AnnotationsRepeatable,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompat
 KSPT-AnnotationTargets,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-AnnotationWithArbitraryClassValue,D,M1,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-AnnotationWithNestedClassValue,D,M1,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
-KSPT-AnnotationValue_defaultKClassValue,D,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
+KSPT-AnnotationValue_defaultKClassValue,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-AnnotationValue_java,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-AnnotationValue_java2,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-AnnotationValue_kt,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
@@ -350,7 +350,7 @@ KSPT-GroupedAnnotationsWithUseSiteTargets,D,M1,enabled,,1,me.tbsten.analysis.cod
 KSPT-Hello,D,M1,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-ImplicitElements,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-ImplicitPropertyAccessors,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
-KSPT-InternalOfFriends,D,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
+KSPT-InternalOfFriends,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-InheritedTypeAlias,D,M1,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-InnerTypes,D,M1,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-InterfaceWithDefault,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
@@ -395,12 +395,12 @@ KSPT-PrimaryConstructorOverride,D,M1,enabled,,1,me.tbsten.analysis.code.gen.kspc
 KSPT-ParameterTypes,D,M1,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-Parent,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-RawTypes,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
-KSPT-RecordJavaAnnotationTypes,D,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
-KSPT-RecordJavaAsMemberOf,D,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
-KSPT-RecordJavaGetAllMembers,D,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
-KSPT-RecordJavaOverrides,D,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
-KSPT-RecordJavaResolutions,D,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
-KSPT-RecordJavaSupertypes,D,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
+KSPT-RecordJavaAnnotationTypes,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
+KSPT-RecordJavaAsMemberOf,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
+KSPT-RecordJavaGetAllMembers,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
+KSPT-RecordJavaOverrides,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
+KSPT-RecordJavaResolutions,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
+KSPT-RecordJavaSupertypes,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-ReferenceElement,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-RepeatedNonRepeatableAnnotations,D,M1,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-ReplaceWithErrorTypeArgs,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
@@ -426,7 +426,7 @@ KSPT-VarianceTypeCheck,D,M1,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibil
 KSPT-ValidateTypes,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-Vararg,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-Visibilities,D,M1,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
-KSPT-Multipleround,D,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
+KSPT-Multipleround,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-DeferredSymbols,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-DeferredJavaSymbols,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-ExitCode,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
