@@ -328,12 +328,36 @@ internal class AnalysisCodegenKotlinWiring(
         }
         registerCompilationDirForIde(compilation, kotlinDir)
         runBeforeIdeImport(task)
+        runBeforeAndroidSourceConsumers(compilation, unitName, task)
         val resourcesDir = outputDir(outputRel, "resources", task)
         (compilation as? KotlinCompilationWithResources<*>)?.processResourcesTaskName?.let { name ->
             if (name in project.tasks.names) {
                 project.tasks.named(name, ProcessResources::class.java).configure { it.from(resourcesDir) }
             }
         }
+    }
+
+    /**
+     * Variant API に静的に足した生成ディレクトリ（[registerGeneratedDirToVariant]）は、AGP のタスクにとって「出力元の分からない入力」になる。
+     * Gradle の検証（implicit dependency）で落ちないよう、Variant のソースを読む AGP のタスクに生成タスクへの依存を足す（GRD-11・14）。
+     */
+    private fun runBeforeAndroidSourceConsumers(
+        compilation: KotlinCompilation<*>,
+        unitName: String,
+        task: TaskProvider<AnalysisCodegenTask>,
+    ) {
+        if (compilation.platformType != KotlinPlatformType.androidJvm) return
+        val variant = unitName.replaceFirstChar { it.uppercaseChar() }
+        val consumers =
+            setOf(
+                "extract${variant}Annotations",
+                "lintAnalyze$variant",
+                "lintVitalAnalyze$variant",
+                "generate${variant}LintModel",
+                "generate${variant}LintVitalModel",
+                "generate${variant}LintReportModel",
+            )
+        project.tasks.matching { it.name in consumers }.configureEach { it.dependsOn(task) }
     }
 
     /** IDE の Gradle 同期（KGP の prepareKotlinIdeaImport）の前に生成しておく。IDE が生成ディレクトリの中身を見られるようにする（KMP-25）。 */
