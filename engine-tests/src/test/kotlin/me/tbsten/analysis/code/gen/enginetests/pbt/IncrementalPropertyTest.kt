@@ -85,7 +85,7 @@ private fun incrementalVsClean(
 }
 
 class IncrementalPropertyTest : PbtSpec({
-    case("INC-14", "ランダムな変更履歴（追加・変更・削除・移動・依存変更）のあとの増分結果が、クリーンビルドと一致する。1 時間ごとの定期実行で回す", pending = PendingCase(Milestone.M2)) {
+    case("INC-14", "ランダムな変更履歴（追加・変更・削除・移動・依存変更）のあとの増分結果が、クリーンビルドと一致する。1 時間ごとの定期実行で回す") {
         acgCheckAll("INC-14 増分 = クリーン（Native）", Arb.changeHistory()) { history ->
             val (incremental, clean) = incrementalVsClean(history) { nativeProcessor(NativeShapeProvider::class) }
             incremental shouldBe clean

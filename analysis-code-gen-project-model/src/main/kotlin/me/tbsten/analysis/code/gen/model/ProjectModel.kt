@@ -46,6 +46,11 @@ public data class CompilationModel(
     val friendPaths: List<String>,
     val jdkHome: String?,
     val compilerOptions: CompilerOptionsModel,
+    /**
+     * [classpath] のうち、同じビルドの別モジュールの出力（プロジェクト依存）。変わったときに、影響を受けるソースだけを再処理する（ADR-075）。
+     * それ以外の依存（外部ライブラリ）が変わると全件処理。
+     */
+    val projectClasspath: List<String> = emptyList(),
 )
 
 @Serializable

@@ -27,7 +27,16 @@ internal class RoundFiles(
     val owner: String,
     private val roots: List<String>,
     private val previousGenerated: Set<String>?,
+    /** 増分処理のラウンド 1 の入力（ADR-075）。全件処理なら null。 */
+    private val firstRound: FirstRound? = null,
 ) {
+    /** 増分処理のラウンド 1 で、処理すべきソース（[dirty]）、内容が変わったもの、消えたもの（いずれも rootDir 相対）。 */
+    class FirstRound(
+        val dirty: Set<String>,
+        val changed: Set<String>,
+        val removed: Set<String>,
+    )
+
     private val rootDir = File(model.rootDir)
     private val kotlinCache = mutableMapOf<String, List<KtFile>>()
     private val javaCache = mutableMapOf<String, List<PsiJavaFile>>()
@@ -68,8 +77,24 @@ internal class RoundFiles(
     val allJava: List<PsiJavaFile> by lazy { if (includeDependsOn) visibleJava(owner) else ownJava(owner) }
 
     val newKotlin: List<KtFile> by lazy {
-        val previous = previousGenerated ?: return@lazy allKotlin
+        val previous = previousGenerated
+        if (previous == null) {
+            val first = firstRound ?: return@lazy allKotlin
+            return@lazy allKotlin.filter { rootRelative(it) in first.dirty }
+        }
         allKotlin.filter { rootRelative(it) in previous }
+    }
+
+    /** ラウンド 1 の [newKotlin] のうち、前回にもあって内容が変わったもの。 */
+    val changedKotlin: List<KtFile> by lazy {
+        val first = firstRound?.takeIf { previousGenerated == null } ?: return@lazy emptyList()
+        allKotlin.filter { rootRelative(it) in first.changed }
+    }
+
+    /** ラウンド 1 だけ、前回あって今回消えたソースの、ソースルートからの相対パス。 */
+    val removedPaths: Set<String> by lazy {
+        val first = firstRound?.takeIf { previousGenerated == null } ?: return@lazy emptySet()
+        first.removed.map(::sourceRelative).toSet()
     }
 
     /** rootDir からの相対パス（rootDir の外ならそのまま）。 */

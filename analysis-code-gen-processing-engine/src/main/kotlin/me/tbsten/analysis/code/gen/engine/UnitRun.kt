@@ -10,6 +10,7 @@ import me.tbsten.analysis.code.gen.engine.OutputTransaction.Companion.dirName
 import me.tbsten.analysis.code.gen.engine.spi.EngineProcessor
 import me.tbsten.analysis.code.gen.engine.spi.OutputKind
 import me.tbsten.analysis.code.gen.engine.spi.ProcessorComponent
+import me.tbsten.analysis.code.gen.incremental.IncrementalPlan
 import me.tbsten.analysis.code.gen.model.DeferredSeverityModel
 import me.tbsten.analysis.code.gen.model.ExecutionUnitModel
 import me.tbsten.analysis.code.gen.model.ProjectModel
@@ -34,6 +35,7 @@ internal class UnitRun(
     private val model: ProjectModel,
     private val unit: ExecutionUnitModel,
     private val extraComponents: List<ProcessorComponent>,
+    private val forceFull: Boolean = false,
 ) {
     private val rootDir = File(model.rootDir)
     private val frameworkVersion: String =
@@ -45,6 +47,8 @@ internal class UnitRun(
 
     /** 生成物の所有者となる SourceSet（Compilation 単位では default SourceSet。ADR-013）。 */
     private val owner: String = compilationModel?.defaultSourceSet ?: unit.target
+
+    private val incremental = UnitIncremental(model, unit, owner, rootDir, frameworkVersion, components.dirtyFileCalculator)
 
     private val executionUnit: ExecutionUnit =
         if (unit.kind == UnitKind.Compilation) CompilationUnitImpl(unit.name) else SourceSetUnitImpl(unit.name)
@@ -81,6 +85,8 @@ internal class UnitRun(
         createProcessors(access)
         if (diagnostics.hasErrors) return fail()
         val ordered = orderProcessors(processors.toList())
+        val decision = incremental.decide(processors.toList(), outputs, forceFull)
+        val firstRound = prepareIncremental(decision)
 
         val roots = RoundFiles.rootsOf(model, OutputKind.entries.map { outputs.stagingDir(it).relativeTo(rootDir).invariantSeparatorsPath })
         val maxRounds = model.analysis.maxRounds
@@ -90,7 +96,7 @@ internal class UnitRun(
         while (true) {
             rounds++
             val restored = restoreDeferred(env, pending)
-            val files = RoundFiles(env, model, unit, owner, roots, previousGenerated)
+            val files = RoundFiles(env, model, unit, owner, roots, previousGenerated, firstRound)
             val sourceSet = files.sourceSetContext(owner)
             val compilation =
                 compilationModel?.let { c ->
@@ -157,8 +163,42 @@ internal class UnitRun(
             outputs.discard()
             return result(success = false, generated = emptyList())
         }
-        return result(success = true, generated = outputs.buildCommit())
+        val knownPrevious =
+            incremental.previous
+                ?.outputs
+                .orEmpty()
+                .map { it.outputPath }
+                .toSet()
+        val generated =
+            outputs.buildCommit(knownPrevious) {
+                // 出力を入れ替えたあと、journal を消す前に増分キャッシュを書く（ADR-014。途中で止まれば journal が残り、次回は全件処理）
+                incremental.save(incremental.nextState(decision, outputs.records(), outputs))
+            }
+        return result(success = true, generated = generated)
     }
+
+    /**
+     * 増分処理の計画を実行に反映する。増分なら、作り直さない前回の出力を引き継いでラウンド 1 の入力（dirty なソース）を返す。
+     * 全件処理なら null（前回の出力は引き継がない）。
+     */
+    private fun prepareIncremental(decision: UnitIncremental.Decision): RoundFiles.FirstRound? =
+        when (val plan = decision.plan) {
+            is IncrementalPlan.Full -> {
+                if (!forceFull) diagnostics.report(Diagnostic.Severity.Info, "増分: 全件処理にする（${plan.reason}）", null)
+                null
+            }
+            is IncrementalPlan.Incremental -> {
+                val previousOutputs = incremental.previous!!.outputs
+                outputs.retain(previousOutputs.filter { it.outputPath !in plan.staleOutputs })
+                diagnostics.report(
+                    Diagnostic.Severity.Info,
+                    "増分: ${plan.dirtySources.size} 件のソースを処理する（変更 ${plan.changedSources.size}、削除 ${plan.removedSources.size}、" +
+                        "作り直す出力 ${plan.staleOutputs.size}、引き継ぐ出力 ${previousOutputs.size - plan.staleOutputs.size}）",
+                    null,
+                )
+                RoundFiles.FirstRound(plan.dirtySources, plan.changedSources, plan.removedSources)
+            }
+        }
 
     /** component ごとに Frontend を選んで Processor を作る（ADR-017 の Provider の選択）。 */
     private fun createProcessors(access: AnalysisAccessImpl) {
