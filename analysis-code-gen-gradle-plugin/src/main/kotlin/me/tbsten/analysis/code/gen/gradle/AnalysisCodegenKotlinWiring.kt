@@ -11,6 +11,7 @@ import me.tbsten.analysis.code.gen.model.ProcessingScopeModel
 import me.tbsten.analysis.code.gen.model.ProjectModel
 import me.tbsten.analysis.code.gen.model.SourceSetModel
 import me.tbsten.analysis.code.gen.model.UnitKind
+import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
@@ -24,6 +25,7 @@ import org.gradle.api.tasks.TaskProvider
 import org.gradle.jvm.toolchain.JavaLauncher
 import org.gradle.jvm.toolchain.JavaToolchainService
 import org.gradle.language.jvm.tasks.ProcessResources
+import org.gradle.plugins.ide.idea.model.IdeaModel
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinSingleTargetExtension
@@ -32,6 +34,7 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinCompilationWithResources
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
+import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompileTool
 import java.io.File
 
@@ -65,6 +68,7 @@ internal class AnalysisCodegenKotlinWiring(
 
     fun wire(kotlin: KotlinProjectExtension) {
         this.kotlin = kotlin
+        checkKotlinVersion()
         val root = runtime.processorConfiguration(ROOT_CONFIGURATION)
         root.description = "analysisCodeGen の Processor（ルートの SourceSet: main / commonMain）"
 
@@ -99,6 +103,30 @@ internal class AnalysisCodegenKotlinWiring(
                 addProcessorDependencies(configuration, spec)
                 whenEvaluated { registerCompilationUnit(compilation, unitName, configuration) }
             }
+        }
+    }
+
+    /**
+     * 利用者の Kotlin が対応表に無ければ、原因と対応する版を出して止める（ベストエフォートの範囲なら警告だけ。VER-01）。
+     * AGP の組み込み Kotlin（Kotlin の plugin を自分で適用していない）の版は AGP が決めるので、止めずに警告にする。
+     */
+    private fun checkKotlinVersion() {
+        // ⭐️ -Pacg.kotlin があればその版として診断する（テスト用。存在しない新しすぎる版は KGP を取れないため、フィクスチャは別の KGP で動かす。VER-01）
+        val used =
+            project.providers
+                .gradleProperty("acg.kotlin")
+                .orNull
+                ?.takeIf { it.isNotBlank() } ?: project.getKotlinPluginVersion()
+        val builtIn = KOTLIN_USER_PLUGIN_IDS.none { project.pluginManager.hasPlugin(it) }
+        when (val verdict = runtime.kotlinVersionSupport.check(used)) {
+            AnalysisCodegenKotlinVersionSupport.Verdict.Supported -> Unit
+            is AnalysisCodegenKotlinVersionSupport.Verdict.BestEffort -> project.logger.warn("w: ${verdict.message}")
+            is AnalysisCodegenKotlinVersionSupport.Verdict.Unsupported ->
+                if (builtIn) {
+                    project.logger.warn("w: ${verdict.message}。AGP の組み込み Kotlin の版は AGP が決める（KGP を classpath に足すと変えられる）")
+                } else {
+                    throw GradleException(verdict.message)
+                }
         }
     }
 
@@ -197,6 +225,7 @@ internal class AnalysisCodegenKotlinWiring(
             }
         sourceSetUnits[name] = task
         registerSourceSetOutputs(sourceSet, task, outputRel)
+        runBeforeIdeImport(task)
     }
 
     /**
@@ -237,6 +266,28 @@ internal class AnalysisCodegenKotlinWiring(
         } else {
             sourceSet.resources.srcDir(resourcesDir)
         }
+        registerIdeaSourceRoots(sourceSet.name, outputRel)
+    }
+
+    /**
+     * IDE が生成ディレクトリをソースルート（生成物の印付き）として読むよう、idea の module に足す（GRD-04）。
+     * Gradle の IdeaProject モデルは idea plugin を適用して作られるので、適用されたときに足す。
+     * KMP の SourceSet は KGP が IDE 向けの情報に写す（KMP-25）ので、idea の module を持つ単一ターゲットだけが対象になる。
+     */
+    private fun registerIdeaSourceRoots(
+        sourceSetName: String,
+        outputRel: String,
+    ) {
+        project.pluginManager.withPlugin("idea") {
+            val module = project.extensions.getByType(IdeaModel::class.java).module
+            val dirs = listOf("kotlin", "java").map { generatedRoot.get().asFile.resolve("$outputRel/$it") }
+            module.generatedSourceDirs = module.generatedSourceDirs.orEmpty() + dirs
+            if (sourceSetName == "test" || sourceSetName.endsWith("Test")) {
+                module.testSources.from(dirs)
+            } else {
+                module.sourceDirs = module.sourceDirs.orEmpty() + dirs
+            }
+        }
     }
 
     // --- Compilation 単位 ---
@@ -275,12 +326,33 @@ internal class AnalysisCodegenKotlinWiring(
         compilation.compileTaskProvider.configure { compile ->
             (compile as? KotlinCompileTool)?.source(kotlinDir)
         }
+        registerCompilationDirForIde(compilation, kotlinDir)
+        runBeforeIdeImport(task)
         val resourcesDir = outputDir(outputRel, "resources", task)
         (compilation as? KotlinCompilationWithResources<*>)?.processResourcesTaskName?.let { name ->
             if (name in project.tasks.names) {
                 project.tasks.named(name, ProcessResources::class.java).configure { it.from(resourcesDir) }
             }
         }
+    }
+
+    /** IDE の Gradle 同期（KGP の prepareKotlinIdeaImport）の前に生成しておく。IDE が生成ディレクトリの中身を見られるようにする（KMP-25）。 */
+    private fun runBeforeIdeImport(task: TaskProvider<AnalysisCodegenTask>) {
+        project.tasks.matching { it.name == "prepareKotlinIdeaImport" }.configureEach { it.dependsOn(task) }
+    }
+
+    /**
+     * KMP の IDE インポートは SourceSet の srcDirs を読む（KMP-25）ので、Compilation の生成ディレクトリを SourceSet にも見せる。
+     * ただし、その SourceSet を含む Compilation が 1 つだけのときに限る。複数あると、ほかの Compilation にも漏れる（KMP-13）。
+     */
+    private fun registerCompilationDirForIde(
+        compilation: KotlinCompilation<*>,
+        kotlinDir: FileCollection,
+    ) {
+        if (kotlin !is KotlinMultiplatformExtension) return
+        val sourceSet = compilation.defaultSourceSet
+        val owners = targets().flatMap { it.compilations }.count { sourceSet in it.allKotlinSourceSets }
+        if (owners == 1) sourceSet.kotlin.srcDir(kotlinDir)
     }
 
     // --- タスクの設定 ---
@@ -308,7 +380,11 @@ internal class AnalysisCodegenKotlinWiring(
 
         t.processorClasspath.from(configuration)
         t.processorGraph.set(configuration.incoming.resolutionResult.rootComponent)
-        t.processorArtifacts.set(configuration.incoming.artifacts.resolvedArtifacts)
+        t.processorArtifacts.set(
+            configuration.incoming.artifacts.resolvedArtifacts.map { artifacts ->
+                artifacts.map { ProcessorArtifact(it.id.componentIdentifier.displayName, it.file) }
+            },
+        )
         t.runtimeClasspath.from(runtime.runtime)
         val bridge = runtime.kspBridgeRuntime
         t.kspBridgeClasspath.from(
@@ -512,7 +588,7 @@ internal class AnalysisCodegenKotlinWiring(
             )
         val model =
             ProjectModel(
-                schemaVersion = 1,
+                schemaVersion = ProjectModel.SCHEMA_VERSION,
                 rootDir = ".",
                 sourceSets = sourceSets,
                 compilations = listOf(compilationModel),
@@ -671,6 +747,10 @@ internal class AnalysisCodegenKotlinWiring(
 
     companion object {
         private const val ROOT_CONFIGURATION = "analysisCodeGen"
+
+        /** 利用者が自分で適用する Kotlin の plugin。どれも無くて Kotlin が使えるなら AGP の組み込み Kotlin。 */
+        private val KOTLIN_USER_PLUGIN_IDS =
+            listOf("org.jetbrains.kotlin.jvm", "org.jetbrains.kotlin.android", "org.jetbrains.kotlin.multiplatform")
         private val ARTIFACT_TYPE: Attribute<String> = Attribute.of("artifactType", String::class.java)
 
         /** プロジェクトに Kotlin の拡張（`kotlin { }`）があれば配線して返す。無ければ null。 */

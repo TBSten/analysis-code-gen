@@ -28,6 +28,18 @@ val aaRuntime: String =
     libs.bundles.aa.runtime
         .get()
         .joinToString(",") { "${it.module.group}:${it.module.name}:${it.version}" }
+// 対応する Kotlin の一覧（ADR-011）。利用者の Kotlin が一覧に無いときの診断に使う（VER-01）。-Pacg.kotlinVersionsFile で差し替えられる（VER-06）
+// 絶対パスでも相対パスでも読めるよう、Directory.file に渡す（プロパティの値は構成キャッシュが追跡する）
+val kotlinVersionsFile =
+    rootProject.layout.projectDirectory.file(providers.gradleProperty("acg.kotlinVersionsFile").getOrElse("gradle/kotlin-versions.txt"))
+val kotlinVersions: Provider<String> =
+    providers.fileContents(kotlinVersionsFile).asText.map { text ->
+        text
+            .lines()
+            .map { it.substringBefore('#').trim() }
+            .filter { it.isNotEmpty() }
+            .joinToString(",") { line -> line.split(Regex("\\s+")).let { "${it[0]}:${it[1]}" } }
+    }
 val generateBuildInfo =
     tasks.register<WriteProperties>("generateBuildInfo") {
         destinationFile.set(buildInfoDir.map { it.file("me/tbsten/analysis/code/gen/gradle/acg-build-info.properties") })
@@ -38,6 +50,7 @@ val generateBuildInfo =
                 .get(),
         )
         property("aaRuntime", aaRuntime)
+        property("kotlinVersions", kotlinVersions)
     }
 sourceSets.main {
     resources.srcDir(generateBuildInfo.map { buildInfoDir.get() })

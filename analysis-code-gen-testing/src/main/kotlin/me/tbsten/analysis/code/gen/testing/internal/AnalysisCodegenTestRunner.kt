@@ -286,7 +286,7 @@ internal object AnalysisCodegenTestRunner {
             }
         val hasKsp = spec.processors.any { it is TestProcessor.Ksp || it is TestProcessor.Jar }
         return ProjectModel(
-            schemaVersion = 1,
+            schemaVersion = ProjectModel.SCHEMA_VERSION,
             rootDir = root.absolutePath,
             sourceSets = ssModels,
             compilations = compilations,

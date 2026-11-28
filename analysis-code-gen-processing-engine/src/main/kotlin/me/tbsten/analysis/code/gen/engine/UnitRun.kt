@@ -102,7 +102,7 @@ internal class UnitRun(
         val firstRound = prepareIncremental(decision)
         writeKspIncrementalLog()
 
-        val roots = RoundFiles.rootsOf(model, OutputKind.entries.map { outputs.stagingDir(it).relativeTo(rootDir).invariantSeparatorsPath })
+        val roots = RoundFiles.rootsOf(model, OutputKind.entries.map(outputs::stagingRootPath))
         val maxRounds = model.analysis.maxRounds
         var previousGenerated: Set<String>? = null
         var pending: Map<EngineProcessor, List<DeferredSymbol>> = emptyMap()

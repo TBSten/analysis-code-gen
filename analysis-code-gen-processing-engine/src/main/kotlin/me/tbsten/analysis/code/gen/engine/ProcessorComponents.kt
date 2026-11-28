@@ -9,7 +9,8 @@ import java.io.File
 /**
  * Gradle の component 1 つ（モデルの `ProcessorModel`）。[classpath] の `META-INF/services` から Provider を探す。
  *
- * クラスは親（エンジンの ClassLoader）を先に探すので、processor-api などエンジンと共有する型は同じ Class になる。
+ * クラスは [ProcessorClassLoader] で読む。processor-api・AA・Kotlin の標準ライブラリなどエンジンと型を共有するものは親を先に、
+ * それ以外（Guava・kotlinx-serialization など Processor が持ち込む依存）は Processor の JAR を先に探す（GRD-20、ADR-085）。
  * サービスの一覧は [classpath] の中だけを見る（エンジンやテストの classpath にある登録を拾わないため）。
  */
 @InternalAnalysisCodegenApi
@@ -20,7 +21,7 @@ public class ClasspathProcessorComponent(
 ) : ProcessorComponent {
     private val urls = classpath.map { it.toURI().toURL() }.toTypedArray()
 
-    override val classLoader: ClassLoader = java.net.URLClassLoader(urls, parent)
+    override val classLoader: ClassLoader = ProcessorClassLoader(urls, parent)
 
     /** 親を持たない、サービスの登録を読むためだけの ClassLoader。 */
     private val resourceLoader = java.net.URLClassLoader(urls, null)
@@ -77,5 +78,62 @@ public class InstanceProcessorComponent(
             queue.addAll(c.interfaces)
         }
         return names
+    }
+}
+
+/**
+ * Processor の依存を、エンジン（Worker）や AA の依存と衝突させない ClassLoader（GRD-20）。
+ *
+ * [SHARED_PREFIXES] のクラスはエンジンと型を共有するので親を先に探し、それ以外は自分の JAR にあればそれを使う（子優先）。
+ * 自分の JAR に無ければ親へ回すので、Processor が依存を同梱していなくても動く。
+ */
+internal class ProcessorClassLoader(
+    urls: Array<java.net.URL>,
+    parent: ClassLoader,
+) : java.net.URLClassLoader(urls, parent) {
+    override fun loadClass(
+        name: String,
+        resolve: Boolean,
+    ): Class<*> =
+        synchronized(getClassLoadingLock(name)) {
+            findLoadedClass(name)?.let { return it }
+            if (SHARED_PREFIXES.none { name.startsWith(it) }) {
+                val own =
+                    try {
+                        findClass(name)
+                    } catch (_: ClassNotFoundException) {
+                        null
+                    }
+                if (own != null) {
+                    if (resolve) resolveClass(own)
+                    return own
+                }
+            }
+            super.loadClass(name, resolve)
+        }
+
+    companion object {
+        init {
+            registerAsParallelCapable()
+        }
+
+        /**
+         * エンジンと Processor の間で型が行き来するもの。JDK・Kotlin・AA/IntelliJ・processor-api（と engine-spi）・KSP の API。
+         */
+        val SHARED_PREFIXES: List<String> =
+            listOf(
+                "java.",
+                "javax.",
+                "jdk.",
+                "sun.",
+                "kotlin.",
+                "org.jetbrains.kotlin.",
+                "org.jetbrains.annotations.",
+                "org.intellij.",
+                "com.intellij.",
+                "it.unimi.",
+                "me.tbsten.analysis.code.gen.",
+                "com.google.devtools.ksp.",
+            )
     }
 }

@@ -37,6 +37,10 @@ fun DeclarationContainerScope.buildGroup() {
             summary = "対応 Kotlin の唯一の一覧（ADR-011）。版を変えるときはここだけを編集する"
             layout { "gradle" / "kotlin-versions.txt".file() }
         }
+        "SupportedAgpVersions".role {
+            summary = "対応 AGP の一覧（最小と最新。ADR-085）。fixtures と CI が版を差し替えるときに読む"
+            layout { "gradle" / "agp-versions.txt".file() }
+        }
     }
 
     "Porting".group {

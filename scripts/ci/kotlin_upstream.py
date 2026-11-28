@@ -2,7 +2,8 @@
 """Maven Central の Kotlin の版と gradle/kotlin-versions.txt を比べ、足りない版を出す（ADR-026、VER-04）。
 
 使い方:
-  python3 scripts/ci/kotlin_upstream.py [--metadata-file <maven-metadata.xml>]
+  python3 scripts/ci/kotlin_upstream.py [--metadata-file <maven-metadata.xml>] [--print-missing]
+  --print-missing: 一覧に足す版を 1 行 1 つ（古い順）だけ出す。ワークフローが `scripts/kotlin-versions.py add` に渡して PR を作る（VER-04）
 出力: 差があれば Markdown を標準出力に出し、GITHUB_OUTPUT に missing=true を書く。
 """
 from __future__ import annotations
@@ -43,6 +44,7 @@ def expected(upstream: list[str]) -> tuple[list[str], str | None]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--metadata-file")
+    ap.add_argument("--print-missing", action="store_true")
     args = ap.parse_args()
     if args.metadata_file:
         xml = Path(args.metadata_file).read_text(encoding="utf-8")
@@ -52,6 +54,12 @@ def main() -> int:
     upstream = re.findall(r"<version>([^<]+)</version>", xml)
     stables, latest_pre = expected(upstream)
     listed = {v: role for v, role, _ in kv.load()}
+    if args.print_missing:
+        missing = [v for v in stables if v not in listed]
+        if latest_pre and latest_pre not in listed:
+            missing.append(latest_pre)
+        print("\n".join(missing))
+        return 0
     lines = []
     for v in stables:
         if v not in listed:
