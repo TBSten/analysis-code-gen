@@ -5,6 +5,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.filter
+import me.tbsten.analysis.code.gen.e2e.support.ANALYSIS_API_REPOSITORIES
 import me.tbsten.analysis.code.gen.e2e.support.repoRoot
 import me.tbsten.analysis.code.gen.pbt.kmp.KmpHierarchy
 import me.tbsten.analysis.code.gen.pbt.kmp.KmpTarget
@@ -55,6 +56,8 @@ private fun kmpFixture(h: KmpHierarchy): GradleFixture {
     return gradleFixture {
         extraPluginRepositories += "maven(\"$repo\")"
         extraRepositories += "maven(\"$repo\")"
+        // plugin が Worker で使う Analysis API の取得元（ADR-063。plugin はリポジトリを足さない）
+        extraRepositories += ANALYSIS_API_REPOSITORIES
         // 既定の階層テンプレートを使わず、階層の木を dependsOn でそのまま書く
         gradleProperties["kotlin.mpp.applyDefaultHierarchyTemplate"] = "false"
         val created = h.sourceSets.filter { it != KmpHierarchy.COMMON && h.targets.none { t -> t.sourceSet == it } }
