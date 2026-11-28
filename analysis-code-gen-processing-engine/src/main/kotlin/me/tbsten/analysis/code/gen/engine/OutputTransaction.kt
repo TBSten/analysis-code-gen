@@ -2,8 +2,13 @@
 
 package me.tbsten.analysis.code.gen.engine
 
+import com.intellij.psi.PsiFile
 import me.tbsten.analysis.code.gen.engine.spi.DuplicatePolicy
 import me.tbsten.analysis.code.gen.engine.spi.OutputKind
+import me.tbsten.analysis.code.gen.incremental.DirtyFileCalculator
+import me.tbsten.analysis.code.gen.incremental.Hashes
+import me.tbsten.analysis.code.gen.incremental.OutputDependencyKind
+import me.tbsten.analysis.code.gen.incremental.OutputRecord
 import me.tbsten.analysis.code.gen.model.ExecutionUnitModel
 import me.tbsten.analysis.code.gen.processor.Dependencies
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
@@ -26,6 +31,8 @@ internal class OutputTransaction(
         val processorName: String,
         val round: Int,
         val dependencies: Dependencies,
+        /** 前回の出力をそのまま引き継いだものなら、その記録（ADR-075）。今回の実行で書き直したら null の別の Entry に置き換わる。 */
+        val retained: OutputRecord? = null,
     ) {
         val key: String get() = "${kind.dirName}/$relativePath"
     }
@@ -88,6 +95,87 @@ internal class OutputTransaction(
         stagingRoot.mkdirs()
     }
 
+    /** 前回の commit が途中で止まったことを表す journal（FAIL-03、ADR-014）。 */
+    fun hasInterruptedCommit(): Boolean = journal.exists()
+
+    /** 前回の出力のうち、記録とずれているもの（無い・書き換えられている）。空なら記録どおり。 */
+    fun mismatchedOutputs(records: List<OutputRecord>): List<String> =
+        records
+            .filter { r ->
+                val file = outputFile(r.outputPath)
+                !file.isFile || (r.contentHash.isNotEmpty() && Hashes.ofFile(file) != r.contentHash)
+            }.map { it.outputPath }
+
+    private fun outputFile(outputPath: String): File {
+        val kind = OutputKind.entries.first { outputPath.startsWith(it.dirName + "/") }
+        return File(outputDir(kind), outputPath.removePrefix(kind.dirName + "/"))
+    }
+
+    /**
+     * 前回の出力のうち作り直さないもの [records] を、今回の出力として引き継ぐ（増分。ADR-075）。
+     * staging に写し、解析対象には入れない（全件処理のラウンド 1 でも生成物は見えないため）。
+     */
+    fun retain(records: List<OutputRecord>) {
+        for (r in records) {
+            val kind = OutputKind.entries.first { r.outputPath.startsWith(it.dirName + "/") }
+            val relative = r.outputPath.removePrefix(kind.dirName + "/")
+            val content = outputFile(r.outputPath).readBytes()
+            val target = File(stagingDir(kind), relative)
+            target.parentFile.mkdirs()
+            target.writeBytes(content)
+            committed[r.outputPath] = Entry(kind, relative, content, r.processorName, 0, Dependencies.all, retained = r)
+        }
+    }
+
+    /** 今回の出力の記録（次回の増分に使う）。 */
+    fun records(): List<OutputRecord> =
+        committed.values
+            .sortedBy { it.key }
+            .map { e ->
+                e.retained ?: record(e)
+            }
+
+    private fun record(e: Entry): OutputRecord {
+        val deps = e.dependencies
+        val (kind, sources) =
+            when (deps) {
+                is Dependencies.Isolating -> OutputDependencyKind.Isolating to deps.files.map(::dependencyKey).toSet()
+                is Dependencies.Aggregating -> OutputDependencyKind.Aggregating to deps.files.map(::dependencyKey).toSet()
+                is Dependencies.All -> OutputDependencyKind.All to emptySet()
+            }
+        return OutputRecord(
+            outputPath = e.key,
+            processorName = e.processorName,
+            kind = kind,
+            sources = sources,
+            externalInputs = deps.externalInputs.map(::externalKey).toSet(),
+            contentHash = Hashes.of(e.content),
+        )
+    }
+
+    /** 依存するファイルのキー。ソースは rootDir 相対のパス、この実行単位の生成物（staging・出力）は `@out:<出力のキー>`。 */
+    private fun dependencyKey(file: PsiFile): String {
+        val raw = (file.virtualFile?.path ?: file.name).replace('\\', '/')
+        val f = File(raw).let { if (it.isAbsolute) it else File(rootDir, raw) }.absoluteFile
+        for (kind in OutputKind.entries) {
+            for (base in listOf(stagingDir(kind), outputDir(kind))) {
+                if (f.startsWith(base.absoluteFile)) {
+                    return DirtyFileCalculator.GENERATED_PREFIX + kind.dirName + "/" +
+                        f.relativeTo(base.absoluteFile).invariantSeparatorsPath
+                }
+            }
+        }
+        return if (f.startsWith(rootDir.absoluteFile)) f.relativeTo(rootDir.absoluteFile).invariantSeparatorsPath else raw
+    }
+
+    private fun externalKey(file: File): String {
+        val f = file.absoluteFile
+        return if (f.startsWith(rootDir)) f.relativeTo(rootDir).invariantSeparatorsPath else f.invariantSeparatorsPath
+    }
+
+    /** 外部入力のキー（[externalKey]）に対応するファイルの内容のハッシュ。無ければ空文字。 */
+    fun externalHash(key: String): String = Hashes.ofFile(File(key).let { if (it.isAbsolute) it else File(rootDir, key) })
+
     /** 生成の呼び出し。パスの検査はここで行い、違反は呼び出し時点の [IllegalArgumentException]（API-06、TRM-06）。 */
     fun write(
         processorName: String,
@@ -111,6 +199,65 @@ internal class OutputTransaction(
         }
     }
 
+    /** 既存の出力に依存を足す（KSP の `associate*`）。今回書いた出力にも、前回から引き継いだ出力にも使える。 */
+    fun associate(
+        kind: OutputKind,
+        relativePath: String,
+        extra: Dependencies,
+    ) {
+        val key = "${kind.dirName}/$relativePath"
+        synchronized(this) {
+            val i = staged.indexOfLast { it.key == key }
+            if (i >= 0) {
+                val e = staged[i]
+                staged[i] = Entry(e.kind, e.relativePath, e.content, e.processorName, e.round, merge(e.dependencies, extra))
+                return
+            }
+            val e = committed[key] ?: return
+            val retained = e.retained
+            committed[key] =
+                if (retained != null) {
+                    val added = record(Entry(kind, relativePath, e.content, e.processorName, e.round, extra))
+                    Entry(
+                        e.kind,
+                        e.relativePath,
+                        e.content,
+                        e.processorName,
+                        e.round,
+                        e.dependencies,
+                        retained =
+                            retained.copy(
+                                kind = maxOf(retained.kind, added.kind),
+                                sources = if (added.kind == OutputDependencyKind.All) emptySet() else retained.sources + added.sources,
+                                externalInputs = retained.externalInputs + added.externalInputs,
+                            ),
+                    )
+                } else {
+                    Entry(e.kind, e.relativePath, e.content, e.processorName, e.round, merge(e.dependencies, extra))
+                }
+        }
+    }
+
+    private fun merge(
+        a: Dependencies,
+        b: Dependencies,
+    ): Dependencies {
+        fun files(d: Dependencies): List<PsiFile> =
+            when (d) {
+                is Dependencies.Isolating -> d.files
+                is Dependencies.Aggregating -> d.files
+                is Dependencies.All -> emptyList()
+            }
+        val external = (a.externalInputs + b.externalInputs).distinct()
+        val base =
+            when {
+                a is Dependencies.All || b is Dependencies.All -> Dependencies.all
+                a is Dependencies.Aggregating || b is Dependencies.Aggregating -> Dependencies.aggregating(files(a) + files(b))
+                else -> Dependencies.isolating(files(a) + files(b))
+            }
+        return base.withExternalInputs(*external.toTypedArray())
+    }
+
     /**
      * ラウンドの Validate と Round Commit。重複は error を出して null を返す（その場合、このラウンドの生成物は staging に書かない）。
      */
@@ -125,6 +272,7 @@ internal class OutputTransaction(
         for ((key, group) in entries.groupBy { it.key }) {
             val processors = group.map { it.processorName }.distinct()
             val previous = committed[key]
+            val retained = previous?.retained != null
             when {
                 processors.size > 1 -> {
                     failed = true
@@ -141,6 +289,10 @@ internal class OutputTransaction(
                         "同じ Processor が同じラウンドで $key に ${group.size} 回書いた",
                         processors.single(),
                     )
+                }
+                retained && processors.size == 1 && previous!!.processorName == processors.single() && group.size == 1 -> {
+                    // 前回から引き継いだ出力を、今回の実行で同じ Processor が書いた。同じ内容なら引き継ぎのまま、違えば書き直しを採る
+                    if (!previous.content.contentEquals(group.single().content)) added += group.single()
                 }
                 previous != null && previous.processorName != processors.single() -> {
                     failed = true
@@ -182,10 +334,15 @@ internal class OutputTransaction(
     }
 
     /**
-     * Build Commit: journal → 出力ディレクトリを staging と入れ替える → journal を消す。
-     * 出力ディレクトリにあった手置きのファイルは入れ替えで消える（OUT-05）。戻り値は出力の rootDir 相対パス（辞書順）。
+     * Build Commit: journal → 出力ディレクトリを staging と入れ替える → [afterSwap]（増分キャッシュの保存）→ journal を消す。
+     * 出力ディレクトリにあった手置きのファイルは入れ替えで消え、警告を出す（OUT-05）。[knownPrevious] は前回の出力のキーで、
+     * これは古い生成物なので警告しない。戻り値は出力の rootDir 相対パス（辞書順）。
      */
-    fun buildCommit(): List<String> {
+    fun buildCommit(
+        knownPrevious: Set<String> = emptySet(),
+        afterSwap: () -> Unit = {},
+    ): List<String> {
+        warnStrayFiles(knownPrevious)
         journal.parentFile.mkdirs()
         journal.writeText("commit-start ${unit.name}\n")
         for (kind in OutputKind.entries) {
@@ -199,11 +356,34 @@ internal class OutputTransaction(
             }
             out.mkdirs()
         }
+        afterSwap()
         stagingRoot.deleteRecursively()
         journal.delete()
         return committed.values
             .map { modelPath(File(outputDir(it.kind), it.relativePath)) }
             .sorted()
+    }
+
+    /** 出力ディレクトリにある、今回の出力でも前回の出力でもないファイル（手で置かれたもの）を警告する（OUT-05）。 */
+    private fun warnStrayFiles(knownPrevious: Set<String>) {
+        for (kind in OutputKind.entries) {
+            val out = outputDir(kind)
+            if (!out.isDirectory) continue
+            out
+                .walkTopDown()
+                .filter { it.isFile }
+                .map { "${kind.dirName}/${it.relativeTo(out).invariantSeparatorsPath}" }
+                .filter { it !in committed && it !in knownPrevious }
+                .sorted()
+                .forEach {
+                    diagnostics.report(
+                        Diagnostic.Severity.Warning,
+                        "生成ディレクトリ ${File(out, it.removePrefix(kind.dirName + "/")).relativeTo(rootDir).invariantSeparatorsPath} は " +
+                            "analysisCodeGen が作ったものではない（手で置かれたファイル）。出力ディレクトリはタスクが所有するので消す（ADR-014）",
+                        null,
+                    )
+                }
+        }
     }
 
     /** 失敗したとき。staging を捨て、出力ディレクトリは前回のまま（FAIL-01・02）。 */

@@ -111,7 +111,7 @@ internal fun verifyPattern(
     ) = KVerdict(p.id, status, note, (System.nanoTime() - start) / 1_000_000)
     val sets = p.kSets() ?: return done("skip", "K で動かせない Processor を含む: ${p.processorNames().joinToString(", ")}")
     p.files.map(::sourceSetOf).filter { it != "main" }.distinct().takeIf { it.isNotEmpty() }?.let {
-        // 同じプロセス内の K は SourceSet main だけ（ADR-023）。KMP の配置は Gradle フィクスチャ経由のランナー（XD-18）で確かめる
+        // SourceSet が 2 つ以上の入力は同じプロセス内の K で動かさない（ADR-087）。KMP の 1 SourceSet の配置は XD-18 で確かめる
         return done("skip", "main 以外の SourceSet を含む: ${it.joinToString(", ")}")
     }
     for (set in sets) {
