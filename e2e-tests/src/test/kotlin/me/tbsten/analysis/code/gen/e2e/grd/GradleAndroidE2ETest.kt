@@ -9,19 +9,14 @@ import me.tbsten.analysis.code.gen.e2e.support.emptyProject
 import me.tbsten.analysis.code.gen.e2e.support.fixtureProject
 import me.tbsten.analysis.code.gen.e2e.support.plannedTasks
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import org.gradle.testkit.runner.TaskOutcome
-
-private val M1 = PendingCase(Milestone.M1)
-private val M2 = PendingCase(Milestone.M2)
 
 private val VARIANTS = listOf("freeDebug", "freeRelease", "paidDebug", "paidRelease")
 
 // 5.1 Gradle / AGP 統合（GRD）のうち Android のケース。F-AND（Variant を Compilation として扱う。ADR-016）。
 // Google Maven と Android SDK が要るため、クラウドの Agent 環境では動かず CI の fixtures ジョブで動かす
 class GradleAndroidE2ETest : E2ESpec({
-    case("GRD-11", "Android アプリで 4 Variant それぞれにタスクが登録され、Variant 固有のソース（src/free/ など）が解析される", M2) {
+    case("GRD-11", "Android アプリで 4 Variant それぞれにタスクが登録され、Variant 固有のソース（src/free/ など）が解析される") {
         val p = fixtureProject(Fixture.ANDROID)
         val tasks = p.build(":app:tasks", "--all").output
         VARIANTS.forEach { tasks shouldContain "analysisCodeGen${it.replaceFirstChar(Char::uppercase)}Compilation" }
@@ -46,7 +41,7 @@ class GradleAndroidE2ETest : E2ESpec({
             "\"uri\" to \"android.net.Uri?\""
     }
 
-    case("GRD-13", "Android の unit test / androidTest の Compilation にも生成でき、main の生成物がテストから見える", M2) {
+    case("GRD-13", "Android の unit test / androidTest の Compilation にも生成でき、main の生成物がテストから見える") {
         val p = fixtureProject(Fixture.ANDROID)
         val result = p.build(":app:testFreeDebugUnitTest", ":app:compileFreeDebugAndroidTestKotlin")
         result.task(":app:testFreeDebugUnitTest")?.outcome shouldBe TaskOutcome.SUCCESS
@@ -56,7 +51,7 @@ class GradleAndroidE2ETest : E2ESpec({
         result.task(":app:analysisCodeGenFreeDebugAndroidTestCompilation")?.outcome shouldBe TaskOutcome.SUCCESS
     }
 
-    case("GRD-14", "AGP の Variant API（androidComponents.onVariants）経由で生成ソースが登録される", M2) {
+    case("GRD-14", "AGP の Variant API（androidComponents.onVariants）経由で生成ソースが登録される") {
         val p =
             fixtureProject(Fixture.ANDROID) {
                 edit("app/build.gradle.kts") {
@@ -86,7 +81,7 @@ class GradleAndroidE2ETest : E2ESpec({
         )
     }
 
-    case("GRD-15", "AGP の KMP 用 Android plugin（com.android.kotlin.multiplatform.library）で生成・ビルドできる", M2) {
+    case("GRD-15", "AGP の KMP 用 Android plugin（com.android.kotlin.multiplatform.library）で生成・ビルドできる") {
         val p =
             emptyProject {
                 file("src/main").deleteRecursively()
