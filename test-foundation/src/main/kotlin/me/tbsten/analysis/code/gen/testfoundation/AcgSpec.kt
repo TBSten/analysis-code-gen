@@ -39,16 +39,18 @@ abstract class AcgSpec(
      *
      * テスト名は `[ID] title` になり、kotest Tag に ID・種別（`kind-E` など）・保留なら `pending` とマイルストーンが付く。
      * [pending] を渡すと skip される（`-Pacg.runPending=true` のときだけ中身を実行し、結果を記録する）。
+     * [os] を渡すと、その OS で動いているときだけ流れる（[CaseOs]、ADR-089）。
      */
     fun case(
         id: String,
         title: String,
         pending: PendingCase? = null,
+        os: CaseOs? = null,
         test: suspend TestScope.() -> Unit,
     ) {
         require(CaseDeclaration.ID_PATTERN.matches(id)) { "ケース ID の書式が違う: '$id'（例: INC-14, RW-ALL-I1, INC-14a, KSPT-Hello）" }
         require(title.isNotBlank()) { "ケース $id のタイトルが空" }
-        val declaration = CaseDeclaration(id, title, kind, pending, this::class.java.name)
+        val declaration = CaseDeclaration(id, title, kind, pending, this::class.java.name, os)
         declarationsInternal += declaration
 
         val tags =
@@ -59,15 +61,17 @@ abstract class AcgSpec(
                     add(NamedTag("pending"))
                     add(NamedTag("pending-${pending.milestone.name}"))
                 }
+                if (os != null) add(NamedTag(os.tag))
             }
         val runPending = CaseRuntime.runPending
         val shard = if (runPending) CaseRuntime.pendingShard else null
         val enabled =
-            when {
-                // 分割して保留ケースだけを流す夜間の job（ADR-057）。有効なケースは別の job が受け持つ
-                shard != null -> pending != null && CaseRuntime.inShard(id, shard)
-                else -> pending == null || runPending
-            }
+            CaseRuntime.runsOnThisOs(os) &&
+                when {
+                    // 分割して保留ケースだけを流す夜間の job（ADR-057）。有効なケースは別の job が受け持つ
+                    shard != null -> pending != null && CaseRuntime.inShard(id, shard)
+                    else -> pending == null || runPending
+                }
         val body: suspend TestScope.() -> Unit =
             if (pending == null) {
                 test
