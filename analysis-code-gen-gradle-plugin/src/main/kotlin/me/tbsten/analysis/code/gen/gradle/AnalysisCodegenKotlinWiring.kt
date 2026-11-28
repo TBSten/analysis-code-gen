@@ -107,9 +107,9 @@ internal class AnalysisCodegenKotlinWiring(
                 ?.takeIf { it.isNotBlank() } ?: project.getKotlinPluginVersion()
         val builtIn = KOTLIN_USER_PLUGIN_IDS.none { project.pluginManager.hasPlugin(it) }
         when (val verdict = runtime.kotlinVersionSupport.check(used)) {
-            KotlinVersionSupport.Verdict.Supported -> Unit
-            is KotlinVersionSupport.Verdict.BestEffort -> project.logger.warn("w: ${verdict.message}")
-            is KotlinVersionSupport.Verdict.Unsupported ->
+            AnalysisCodegenKotlinVersionSupport.Verdict.Supported -> Unit
+            is AnalysisCodegenKotlinVersionSupport.Verdict.BestEffort -> project.logger.warn("w: ${verdict.message}")
+            is AnalysisCodegenKotlinVersionSupport.Verdict.Unsupported ->
                 if (builtIn) {
                     project.logger.warn("w: ${verdict.message}。AGP の組み込み Kotlin の版は AGP が決める（KGP を classpath に足すと変えられる）")
                 } else {
@@ -297,12 +297,27 @@ internal class AnalysisCodegenKotlinWiring(
         compilation.compileTaskProvider.configure { compile ->
             (compile as? KotlinCompileTool)?.source(kotlinDir)
         }
+        registerCompilationDirForIde(compilation, kotlinDir)
         val resourcesDir = outputDir(outputRel, "resources", task)
         (compilation as? KotlinCompilationWithResources<*>)?.processResourcesTaskName?.let { name ->
             if (name in project.tasks.names) {
                 project.tasks.named(name, ProcessResources::class.java).configure { it.from(resourcesDir) }
             }
         }
+    }
+
+    /**
+     * KMP の IDE インポートは SourceSet の srcDirs を読む（KMP-25）ので、Compilation の生成ディレクトリを SourceSet にも見せる。
+     * ただし、その SourceSet を含む Compilation が 1 つだけのときに限る。複数あると、ほかの Compilation にも漏れる（KMP-13）。
+     */
+    private fun registerCompilationDirForIde(
+        compilation: KotlinCompilation<*>,
+        kotlinDir: FileCollection,
+    ) {
+        if (kotlin !is KotlinMultiplatformExtension) return
+        val sourceSet = compilation.defaultSourceSet
+        val owners = targets().flatMap { it.compilations }.count { sourceSet in it.allKotlinSourceSets }
+        if (owners == 1) sourceSet.kotlin.srcDir(kotlinDir)
     }
 
     // --- タスクの設定 ---

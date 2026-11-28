@@ -11,7 +11,7 @@ package me.tbsten.analysis.code.gen.gradle
  * | 最新の stable と同じメジャーで、一覧に無い stable | 警告（ベストエフォート） |
  * | 最新より新しいメジャー | 止める |
  */
-internal class KotlinVersionSupport(
+internal class AnalysisCodegenKotlinVersionSupport(
     private val supported: List<Entry>,
 ) {
     internal data class Entry(val version: String, val role: String)
@@ -89,8 +89,8 @@ internal class KotlinVersionSupport(
 
     companion object {
         /** build-info の `kotlinVersions`（`<版>:<役割>` のカンマ区切り）から作る。 */
-        fun parse(encoded: String): KotlinVersionSupport =
-            KotlinVersionSupport(
+        fun parse(encoded: String): AnalysisCodegenKotlinVersionSupport =
+            AnalysisCodegenKotlinVersionSupport(
                 encoded
                     .split(',')
                     .map(String::trim)

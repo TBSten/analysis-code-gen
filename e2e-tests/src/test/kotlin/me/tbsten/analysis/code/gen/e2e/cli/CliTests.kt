@@ -47,7 +47,10 @@ private data class CliRun(val exitCode: Int, val stdout: String, val stderr: Str
 
 private fun runCli(vararg args: String): CliRun {
     val java = File(System.getProperty("java.home"), "bin/java").absolutePath
-    val process = ProcessBuilder(listOf(java, "-cp", cliClasspath, CLI_MAIN) + args).start()
+    val builder = ProcessBuilder(listOf(java, "-cp", cliClasspath, CLI_MAIN) + args)
+    // JVM が環境変数のオプションを拾うと stderr に "Picked up ..." が 1 行出て、診断の行数・内容の比較が環境で揺れる。CLI の出力だけを見る
+    builder.environment().keys.removeAll(setOf("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS"))
+    val process = builder.start()
     // 片方のパイプが詰まって止まらないよう、標準出力と標準エラーを並行して読む
     val out = CompletableFuture.supplyAsync { process.inputStream.bufferedReader().readText() }
     val err = CompletableFuture.supplyAsync { process.errorStream.bufferedReader().readText() }
@@ -121,6 +124,7 @@ private fun GradleModel.rewritten(
             )
         }
     val edited = edit(JsonObject(root + ("units" to JsonArray(units))))
+    into.mkdirs()
     val file = into.resolve("project-model.json").apply { writeText(json.encodeToString(JsonElement.serializer(), edited)) }
     return file to edited
 }
@@ -286,7 +290,7 @@ class CliUnitTest : UnitSpec({
         // json: 標準出力に JSON 1 つ、標準エラーは空
         runCli("generate", "--model", ok.absolutePath, "--unit", "main", "--format", "json").let { r ->
             r.exitCode shouldBe 0
-            r.stderr.isBlank() shouldBe true
+            withClue(r.stderr) { r.stderr.isBlank() shouldBe true }
             val root = Json.parseToJsonElement(r.stdout).jsonObject
             root.getValue("success").jsonPrimitive.boolean shouldBe true
             val unit =
