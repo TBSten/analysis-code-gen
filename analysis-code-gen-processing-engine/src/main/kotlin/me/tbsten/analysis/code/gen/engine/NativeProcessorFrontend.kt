@@ -2,7 +2,6 @@
 
 package me.tbsten.analysis.code.gen.engine
 
-import me.tbsten.analysis.code.gen.analysis.AnalysisLifetimePolicy
 import me.tbsten.analysis.code.gen.engine.spi.EngineFinishContext
 import me.tbsten.analysis.code.gen.engine.spi.EngineProcessor
 import me.tbsten.analysis.code.gen.engine.spi.EngineProcessorEnvironment
@@ -79,10 +78,10 @@ internal class NativeProcessorAdapter(
 
     override fun optionImpact(key: String): OptionImpact = provider.optionImpact(key)
 
-    // Native Processor の間だけ、analyze { } の外に持ち出した KaSymbol / KaType の利用を検出する（LIF-02）
-    override fun process(context: EngineRoundContext) = AnalysisLifetimePolicy.strict { delegate.process(context.native) }
+    // analyze { } の外に持ち出した KaSymbol / KaType の利用の検出（LIF-02）は、エンジンが Processor の呼び出しを囲んで行う（UnitRun）
+    override fun process(context: EngineRoundContext) = delegate.process(context.native)
 
-    override fun finish(context: EngineFinishContext) = AnalysisLifetimePolicy.strict { delegate.finish() }
+    override fun finish(context: EngineFinishContext) = delegate.finish()
 
     override fun onError() = delegate.onError()
 }

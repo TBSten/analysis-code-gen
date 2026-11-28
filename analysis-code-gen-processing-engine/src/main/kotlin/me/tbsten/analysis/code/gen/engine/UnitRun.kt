@@ -3,6 +3,7 @@
 package me.tbsten.analysis.code.gen.engine
 
 import me.tbsten.analysis.code.gen.analysis.AnalysisEnvironment
+import me.tbsten.analysis.code.gen.analysis.AnalysisLifetimePolicy
 import me.tbsten.analysis.code.gen.analysis.ModuleId
 import me.tbsten.analysis.code.gen.analysis.SourceChangeSet
 import me.tbsten.analysis.code.gen.analysis.SourceFileId
@@ -139,7 +140,9 @@ internal class UnitRun(
                         deferOrigins = deferOrigins,
                     )
                 try {
-                    processor.process(EngineRoundContextImpl(native, sink, access))
+                    AnalysisLifetimePolicy.strict(
+                        processor.lifetimeInternalPackages,
+                    ) { processor.process(EngineRoundContextImpl(native, sink, access)) }
                 } catch (t: Throwable) {
                     diagnostics.exception(processor.name, "ラウンド $rounds の process", t)
                 } finally {
@@ -177,7 +180,9 @@ internal class UnitRun(
 
         for (processor in ordered) {
             try {
-                processor.finish(EngineFinishContextImpl(ProcessorOutputSink(processor.name, rounds, outputs)))
+                AnalysisLifetimePolicy.strict(processor.lifetimeInternalPackages) {
+                    processor.finish(EngineFinishContextImpl(ProcessorOutputSink(processor.name, rounds, outputs)))
+                }
             } catch (t: Throwable) {
                 diagnostics.exception(processor.name, "finish", t)
             }

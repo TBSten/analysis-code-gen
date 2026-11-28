@@ -24,8 +24,6 @@ import me.tbsten.analysis.code.gen.processor.ExperimentalAnalysisCodegenApi
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
 import me.tbsten.analysis.code.gen.testfoundation.IntegrationSpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testing.TestEngine
 import me.tbsten.analysis.code.gen.testing.runCodegenTest
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
@@ -137,7 +135,7 @@ class HybridProcessorTest : IntegrationSpec({
         HybridRecord.lines shouldNotContain "syntheticCount=0"
     }
 
-    case("HYB-03", "スコープの外に KaSymbol を持ち出すと検出される", pending = PendingCase(Milestone.M3)) {
+    case("HYB-03", "スコープの外に KaSymbol を持ち出すと検出される") {
         HybridRecord.leakError = null
         hybridProject().run()
         val error = checkNotNull(HybridRecord.leakError) { "スコープの外で KaSymbol を使っても例外にならなかった" }

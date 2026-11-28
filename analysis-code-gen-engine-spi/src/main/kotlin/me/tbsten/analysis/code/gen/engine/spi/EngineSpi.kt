@@ -80,6 +80,13 @@ public interface EngineProcessor {
      */
     public val supportsLevel2: Boolean get() = false
 
+    /**
+     * `KaSymbol` / `KaType` を `analyze { }` の外で使うことの検出（LIF-02、ADR-081）で、Processor の実装側（エンジンの内部）が
+     * 遅延して使うことを許すクラスのパッケージ接頭辞。Processor のコードが直接使うことだけを検出したい Bridge が返す（ADR-090）。
+     * 空なら、`analyze { }` の外での利用はすべて検出する。
+     */
+    public val lifetimeInternalPackages: List<String> get() = emptyList()
+
     /** [key] のオプションが変わったときの影響（ADR-051）。宣言が無ければ `Full`。 */
     public fun optionImpact(key: String): OptionImpact = OptionImpact.Full
 }
