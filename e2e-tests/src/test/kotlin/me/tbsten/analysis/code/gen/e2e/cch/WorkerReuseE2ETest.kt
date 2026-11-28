@@ -8,8 +8,6 @@ import me.tbsten.analysis.code.gen.e2e.support.acg45Project
 import me.tbsten.analysis.code.gen.e2e.support.codegenTask
 import me.tbsten.analysis.code.gen.e2e.support.mappedClass
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import org.gradle.testkit.runner.TaskOutcome
 
 // 5.9 CCH-04。Worker の中の再利用は生成物では見えないため、--info のログ（ADR-039）で観察する
@@ -33,7 +31,7 @@ private fun engineLogs(output: String): List<EngineLog> =
         }.toList()
 
 class WorkerReuseE2ETest : E2ESpec({
-    case("CCH-04", "2 回目のビルドで Worker と AA の ClassLoader を再利用する", pending = PendingCase(Milestone.M2)) {
+    case("CCH-04", "2 回目のビルドで Worker と AA の ClassLoader を再利用する") {
         val task = codegenTask(Acg45Engine.Native)
         val fixture = acg45Project { kotlin("src/main/kotlin/com/example/A.kt", mappedClass("A")) }
 

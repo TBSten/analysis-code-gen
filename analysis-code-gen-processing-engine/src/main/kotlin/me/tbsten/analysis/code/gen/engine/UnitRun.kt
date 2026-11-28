@@ -208,7 +208,14 @@ internal class UnitRun(
     private fun prepareIncremental(decision: UnitIncremental.Decision): RoundFiles.FirstRound? =
         when (val plan = decision.plan) {
             is IncrementalPlan.Full -> {
-                if (!forceFull) diagnostics.report(Diagnostic.Severity.Info, "増分: 全件処理にする（${plan.reason}）", null)
+                if (!forceFull) {
+                    // ⭐️ ADR-039 の書式（観察ログ。CCH-04 などのテストが読む）
+                    diagnostics.report(
+                        Diagnostic.Severity.Info,
+                        "analysisCodeGen[${unit.name}]: plan=full reason=${plan.reason} dirty=${decision.snapshot.sources.size}",
+                        null,
+                    )
+                }
                 null
             }
             is IncrementalPlan.Incremental -> {
@@ -216,8 +223,9 @@ internal class UnitRun(
                 outputs.retain(previousOutputs.filter { it.outputPath !in plan.staleOutputs })
                 diagnostics.report(
                     Diagnostic.Severity.Info,
-                    "増分: ${plan.dirtySources.size} 件のソースを処理する（変更 ${plan.changedSources.size}、削除 ${plan.removedSources.size}、" +
-                        "作り直す出力 ${plan.staleOutputs.size}、引き継ぐ出力 ${previousOutputs.size - plan.staleOutputs.size}）",
+                    "analysisCodeGen[${unit.name}]: plan=incremental " +
+                        "reason=変更 ${plan.changedSources.size} 件・削除 ${plan.removedSources.size} 件 " +
+                        "dirty=${plan.dirtySources.size} staleOutputs=${plan.staleOutputs.size} retainedOutputs=${previousOutputs.size - plan.staleOutputs.size}",
                     null,
                 )
                 RoundFiles.FirstRound(plan.dirtySources, plan.changedSources, plan.removedSources)

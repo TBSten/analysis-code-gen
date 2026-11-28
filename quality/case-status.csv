@@ -106,7 +106,7 @@ DET-03,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.det.DetE2ETest
 CCH-01,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.cch.CacheReuseIntegrationTest
 CCH-02,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.cch.CacheReuseIntegrationTest
 CCH-03,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.cch.CacheReuseIntegrationTest
-CCH-04,E,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.cch.WorkerReuseE2ETest
+CCH-04,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.cch.WorkerReuseE2ETest
 CCH-05,D,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.cch.CacheReuseDiffTest
 MOD-01,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.cch.CacheReuseIntegrationTest
 MOD-02,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.cch.CacheReuseIntegrationTest
