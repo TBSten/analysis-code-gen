@@ -12,15 +12,13 @@ import me.tbsten.analysis.code.gen.e2e.support.generatedNames
 import me.tbsten.analysis.code.gen.e2e.support.generatedRoot
 import me.tbsten.analysis.code.gen.e2e.support.mappedClass
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 
 // 5.11 不要な生成物の削除（OUT）。出力ディレクトリはタスクが所有する（ADR-014）
 private val native = Acg45Engine.Native
 private val task = codegenTask(native)
 
 class StaleOutputE2ETest : E2ESpec({
-    case("OUT-01", "ソースを消すと、それから作った生成物が消える", pending = PendingCase(Milestone.M2)) {
+    case("OUT-01", "ソースを消すと、それから作った生成物が消える") {
         val fixture =
             acg45Project(processors = "Mapper") {
                 kotlin("src/main/kotlin/com/example/A.kt", mappedClass("A"))
@@ -37,7 +35,7 @@ class StaleOutputE2ETest : E2ESpec({
         fixture.build("compileKotlin")
     }
 
-    case("OUT-02", "Processor を依存から外すと、その Processor の過去の生成物が消える", pending = PendingCase(Milestone.M2)) {
+    case("OUT-02", "Processor を依存から外すと、その Processor の過去の生成物が消える") {
         val fixture = acg45Project(processors = "Mapper") { kotlin("src/main/kotlin/com/example/A.kt", mappedClass("A")) }
         fixture.build(task)
         fixture.generatedNames(native) shouldContain "AMapper.kt"
@@ -48,7 +46,7 @@ class StaleOutputE2ETest : E2ESpec({
         fixture.generatedFiles(native) shouldBe emptyMap()
     }
 
-    case("OUT-03", "出力パスが変わった（パッケージ変更）とき、古いファイルが残らない", pending = PendingCase(Milestone.M2)) {
+    case("OUT-03", "出力パスが変わった（パッケージ変更）とき、古いファイルが残らない") {
         val fixture = acg45Project(processors = "Mapper") { kotlin("src/main/kotlin/com/example/A.kt", mappedClass("A")) }
         fixture.build(task)
         fixture.generatedFiles(native).keys.single { it.endsWith("AMapper.kt") } shouldContain "com/example/"
@@ -61,7 +59,7 @@ class StaleOutputE2ETest : E2ESpec({
         mappers.single() shouldContain "com/other/"
     }
 
-    case("OUT-04", "依存の変化で出力集合が小さくなったら、余った出力が消える", pending = PendingCase(Milestone.M2)) {
+    case("OUT-04", "依存の変化で出力集合が小さくなったら、余った出力が消える") {
         // TP-Defer は target が解決できたときだけ <Class>Resolved を作る。依存（ライブラリ）から target が消えると出力も消える
         val coroutines = "dependencies { implementation(\"org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2\") }"
         val fixture =
@@ -92,7 +90,7 @@ class StaleOutputE2ETest : E2ESpec({
         fixture.generatedNames(native) shouldNotContain "WaitsResolved.kt"
     }
 
-    case("OUT-05", "生成ディレクトリに手で置かれたファイルは、次のビルドで警告を出して消す（ADR-014）", pending = PendingCase(Milestone.M2)) {
+    case("OUT-05", "生成ディレクトリに手で置かれたファイルは、次のビルドで警告を出して消す（ADR-014）") {
         // ADR-014: 出力ディレクトリはタスクが所有する。マニフェストに無いファイルは Build Commit で消し、warning を出す
         val fixture = acg45Project(processors = "Mapper") { kotlin("src/main/kotlin/com/example/A.kt", mappedClass("A")) }
         fixture.build(task)

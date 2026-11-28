@@ -7,6 +7,7 @@ import me.tbsten.analysis.code.gen.processor.AnalysisCodegenRoundContext
 import me.tbsten.analysis.code.gen.processor.Dependencies
 import me.tbsten.analysis.code.gen.processor.ExecutionUnit
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
+import me.tbsten.analysis.code.gen.processor.OptionImpact
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaLibraryModule
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaSourceModule
@@ -72,6 +73,15 @@ public interface EngineProcessor {
 
     /** 増分処理に参加するなら返す。 */
     public val incremental: IncrementalParticipant? get() = null
+
+    /**
+     * 宣言された依存（[Dependencies]）で Level 2 の増分処理を任せてよいか（ADR-015・075）。false の Processor が 1 つでもある実行単位は、
+     * 毎回全件処理する。Native は true。Bridge は Lookup の追跡（BINC）が入るまで false。
+     */
+    public val supportsLevel2: Boolean get() = false
+
+    /** [key] のオプションが変わったときの影響（ADR-051）。宣言が無ければ `Full`。 */
+    public fun optionImpact(key: String): OptionImpact = OptionImpact.Full
 }
 
 @InternalAnalysisCodegenApi

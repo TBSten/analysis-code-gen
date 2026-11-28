@@ -24,8 +24,6 @@ import me.tbsten.analysis.code.gen.processor.Dependencies
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
 import me.tbsten.analysis.code.gen.processor.OptionImpact
 import me.tbsten.analysis.code.gen.testfoundation.IntegrationSpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import java.nio.file.Files
 
 // 5.10 増分処理（INC）のうち、増分エンジンの内部（ADR-015）を直接見る I
@@ -48,7 +46,7 @@ class UndeclaredDepsProvider : AnalysisCodegenProcessorProvider {
 }
 
 class IncrementalEngineTest : IntegrationSpec({
-    case("INC-13", "依存を宣言しなかった出力は、関連する入力全体に依存するものとして扱われる", pending = PendingCase(Milestone.M2)) {
+    case("INC-13", "依存を宣言しなかった出力は、関連する入力全体に依存するものとして扱われる") {
         // 1) 計画: All の出力は、どのソースが変わっても作り直しの対象
         val sources = mapOf("src/main/kotlin/A.kt" to "a1", "src/main/kotlin/B.kt" to "b1")
         val previous =
@@ -86,7 +84,7 @@ class IncrementalEngineTest : IntegrationSpec({
         project.generated().values.single() shouldBe "package gen\n\nconst val DECLS = 3\n"
     }
 
-    case("INC-15", "analysisCodeGen / Kotlin のバージョンやキャッシュ形式が変わると、永続キャッシュが無効化される", pending = PendingCase(Milestone.M2)) {
+    case("INC-15", "analysisCodeGen / Kotlin のバージョンやキャッシュ形式が変わると、永続キャッシュが無効化される") {
         val dir = Files.createTempDirectory("acg-cache").toFile()
         val cache = PersistentCache(dir)
         val state = State(InputSnapshot(mapOf("A.kt" to "1"), "kotlin=2.4.21;acg=0.1.0", emptyMap()), emptyList())
@@ -125,7 +123,6 @@ class IncrementalEngineTest : IntegrationSpec({
     case(
         "INC-18",
         "オプションが変わったとき、キー単位で `Full` が 1 つでもあれば全件、`Incremental` だけなら増分、`None` だけなら無視になる（宣言の無いキーは `Full`。ADR-051）",
-        pending = PendingCase(Milestone.M2),
     ) {
         val before = mapOf("inc.incremental" to "1", "inc.none" to "1", "other" to "1")
 
@@ -146,7 +143,7 @@ class IncrementalEngineTest : IntegrationSpec({
         OptionChangeJudge.judge(before, before + ("inc.none" to "2")) { OptionImpact.Full } shouldBe OptionImpact.Full
     }
 
-    case("INC-19", "Processor が `Incremental` と宣言したオプションを変えても、全ファイルは dirty にならず、増分のまま処理される（ADR-051）", pending = PendingCase(Milestone.M2)) {
+    case("INC-19", "Processor が `Incremental` と宣言したオプションを変えても、全ファイルは dirty にならず、増分のまま処理される（ADR-051）") {
         val sources = mapOf("A.kt" to "a1", "B.kt" to "b1")
         val previous = State(InputSnapshot(sources, "g", emptyMap()), emptyList())
         // Incremental 宣言のオプションは globalFingerprint に入らないので、変わっても指紋は同じ

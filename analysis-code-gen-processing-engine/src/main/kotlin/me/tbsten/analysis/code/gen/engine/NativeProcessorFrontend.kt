@@ -15,6 +15,7 @@ import me.tbsten.analysis.code.gen.processor.AnalysisCodegenProcessorProvider
 import me.tbsten.analysis.code.gen.processor.CodegenLogger
 import me.tbsten.analysis.code.gen.processor.ExecutionUnit
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
+import me.tbsten.analysis.code.gen.processor.OptionImpact
 
 /** Native Processor を [EngineProcessor] として回す（ADR-017）。 */
 internal class NativeProcessorFrontend : ProcessorFrontend {
@@ -39,7 +40,7 @@ internal class NativeProcessorFrontend : ProcessorFrontend {
                 } catch (t: Throwable) {
                     throw ProcessorFailure(name, "Provider の create", t)
                 }
-            NativeProcessorAdapter(name, processor)
+            NativeProcessorAdapter(name, provider, processor)
         }
 
     companion object {
@@ -71,8 +72,13 @@ private class NativeEnvironment(
  */
 internal class NativeProcessorAdapter(
     override val name: String,
+    private val provider: AnalysisCodegenProcessorProvider,
     private val delegate: AnalysisCodegenProcessor,
 ) : EngineProcessor {
+    override val supportsLevel2: Boolean get() = true
+
+    override fun optionImpact(key: String): OptionImpact = provider.optionImpact(key)
+
     // Native Processor の間だけ、analyze { } の外に持ち出した KaSymbol / KaType の利用を検出する（LIF-02）
     override fun process(context: EngineRoundContext) = AnalysisLifetimePolicy.strict { delegate.process(context.native) }
 
