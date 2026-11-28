@@ -21,9 +21,7 @@ import me.tbsten.analysis.code.gen.pbt.run.acgCheckAll
 import me.tbsten.analysis.code.gen.pbt.source.render
 import me.tbsten.analysis.code.gen.processor.ExperimentalAnalysisCodegenApi
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PbtSpec
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import java.io.File
 import com.google.devtools.ksp.processing.Dependencies as KspDependencies
@@ -92,7 +90,7 @@ class IncrementalPropertyTest : PbtSpec({
         }
     }
 
-    case("BINC-04", "Bridge 版でも、ランダムな変更履歴のあとの増分結果がクリーンビルドと一致する", pending = PendingCase(Milestone.M2)) {
+    case("BINC-04", "Bridge 版でも、ランダムな変更履歴のあとの増分結果がクリーンビルドと一致する") {
         acgCheckAll("BINC-04 増分 = クリーン（Bridge）", Arb.changeHistory()) { history ->
             val (incremental, clean) = incrementalVsClean(history) { kspProcessor(KspShapeProvider::class.java.name) }
             incremental shouldBe clean
