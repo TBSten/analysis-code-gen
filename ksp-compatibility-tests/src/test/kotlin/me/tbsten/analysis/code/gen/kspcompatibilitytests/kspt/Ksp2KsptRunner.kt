@@ -83,10 +83,16 @@ object Ksp2KsptRunner {
 
     /**
      * 期待値は JDK 17 の標準ライブラリを前提にしている（上流の CI が JDK 17。JDK 21 では List.reversed() などが増える）。
-     * `acg.kspt.jdkHome` か `JAVA_HOME_17_X64`（GitHub Actions の setup-java）があればそれを、無ければ実行中の JDK を使う。
+     * `acg.kspt.jdkHome` か `JAVA_HOME_17_X64`（GitHub Actions の setup-java。arm64 の runner は `JAVA_HOME_17_ARM64`）があればそれを、
+     * 無ければ実行中の JDK を使う。
      */
     val jdkHome: File =
-        File(System.getProperty("acg.kspt.jdkHome") ?: System.getenv("JAVA_HOME_17_X64") ?: System.getProperty("java.home"))
+        File(
+            System.getProperty("acg.kspt.jdkHome")
+                ?: System.getenv("JAVA_HOME_17_X64")
+                ?: System.getenv("JAVA_HOME_17_ARM64")
+                ?: System.getProperty("java.home"),
+        )
 
     /** [jdkHome] が JDK 17 か。違うとき、JDK の版で出力が変わるテスト（[KsptCases.jdk17Only]）は合わない。 */
     val isJdk17: Boolean by lazy {
