@@ -94,8 +94,8 @@ internal class RoundContextImpl(
     override val allFiles: List<KtFile> get() = files.allKotlin
     override val allJavaFiles: List<PsiJavaFile> get() = files.allJava
     override val newFiles: List<KtFile> get() = files.newKotlin
-    override val changedFiles: List<KtFile> get() = emptyList()
-    override val removedFilePaths: Set<String> get() = emptySet()
+    override val changedFiles: List<KtFile> get() = files.changedKotlin
+    override val removedFilePaths: Set<String> get() = files.removedPaths
 
     override val codeGenerator: CodeGenerator =
         object : CodeGenerator {
@@ -194,8 +194,7 @@ internal class ProcessorOutputSink(
         relativePath: String,
         dependencies: Dependencies,
     ) {
-        // 依存の追加は増分（M2、ADR-015）で使う。M1 は全件処理なので記録しない
-        OutputTransaction.checkRelativePath(relativePath)
+        outputs.associate(kind, OutputTransaction.checkRelativePath(relativePath), dependencies)
     }
 
     override fun stagingFile(

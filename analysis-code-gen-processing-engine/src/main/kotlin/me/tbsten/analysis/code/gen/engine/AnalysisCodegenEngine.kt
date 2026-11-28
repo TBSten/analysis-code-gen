@@ -24,7 +24,7 @@ public class AnalysisCodegenEngine(
             requireNotNull(request.model.units.firstOrNull { it.name == request.unitName }) {
                 "実行単位 ${request.unitName} がモデルに無い。ある単位: ${request.model.units.map { it.name }}"
             }
-        return UnitRun(components, request.model, unit, request.extraComponents).run()
+        return UnitRun(components, request.model, unit, request.extraComponents, request.forceFull).run()
     }
 }
 
