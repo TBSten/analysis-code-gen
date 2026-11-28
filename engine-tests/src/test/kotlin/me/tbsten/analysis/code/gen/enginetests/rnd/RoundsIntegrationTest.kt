@@ -8,8 +8,6 @@ import me.tbsten.analysis.code.gen.enginetests.support.processorProvider
 import me.tbsten.analysis.code.gen.enginetests.support.runNative
 import me.tbsten.analysis.code.gen.processor.Dependencies
 import me.tbsten.analysis.code.gen.testfoundation.IntegrationSpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import org.jetbrains.kotlin.analysis.api.analyze
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.name.ClassId
@@ -103,7 +101,7 @@ class RoundsIntegrationTest : IntegrationSpec({
             )
     }
 
-    case("RND-05", "出力の検証に失敗したラウンドの生成物は解析対象に入らない（Stage → Validate → Commit）", PendingCase(Milestone.M2)) {
+    case("RND-05", "出力の検証に失敗したラウンドの生成物は解析対象に入らない（Stage → Validate → Commit）") {
         val rounds = mutableListOf<Int>()
         val result =
             runNative {

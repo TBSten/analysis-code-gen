@@ -172,7 +172,7 @@ class NativeApiIntegrationTest : IntegrationSpec({
         errorEvents shouldBe listOf("process1", "onError")
     }
 
-    case("API-10", "Processor から解析環境を書き換える操作をすると、原因が分かる例外になる（Processor には読み取りだけを公開）", M2) {
+    case("API-10", "Processor から解析環境を書き換える操作をすると、原因が分かる例外になる（Processor には読み取りだけを公開）") {
         val result =
             runNative {
                 kotlin("a/A.kt", "package a\nclass A")

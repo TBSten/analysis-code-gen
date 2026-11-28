@@ -17,7 +17,7 @@
 
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/KotlinSymbolProcessing.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: ktlint で整形。AA 環境の構築（createAASession・registerProjectServices）、全ファイルの準備（prepareAllKSFiles）、生成物の差分反映（prepareNewKSFiles・dropCaches）だけを取り出した。KSPConfig の代わりに ProjectModel から SourceSet ごとの KaSourceModule と dependsOn を組む（ADR-009）。KS* の生成・ラウンドループ・増分は除いた（processing-engine 側）。AA 2.4 で要る KotlinPackageProviderMerger の登録を足した。
+// Modifications: ktlint で整形。AA 環境の構築（createAASession・registerProjectServices）、全ファイルの準備（prepareAllKSFiles）、生成物の差分反映（prepareNewKSFiles・dropCaches）だけを取り出した。KSPConfig の代わりに ProjectModel から SourceSet ごとの KaSourceModule と dependsOn を組む（ADR-009）。KS* の生成・ラウンドループ・増分は除いた（processing-engine 側）。AA 2.4 で要る KotlinPackageProviderMerger の登録を足した。寿命 Token を常にアクセスできるもの（KSP2）から analyze の中に限るもの（AnalysisScopeLifetimeToken）に替えた（ADR-081）。
 @file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER", "UnstableApiUsage")
 
 package me.tbsten.analysis.code.gen.analysis
@@ -46,7 +46,6 @@ import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinAnnotations
 import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinDeclarationProviderFactory
 import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinDeclarationProviderMerger
 import org.jetbrains.kotlin.analysis.api.platform.declarations.KotlinDirectInheritorsProvider
-import org.jetbrains.kotlin.analysis.api.platform.lifetime.KotlinAlwaysAccessibleLifetimeTokenFactory
 import org.jetbrains.kotlin.analysis.api.platform.lifetime.KotlinLifetimeTokenFactory
 import org.jetbrains.kotlin.analysis.api.platform.modification.KotlinModificationTrackerFactory
 import org.jetbrains.kotlin.analysis.api.platform.modification.publishGlobalSourceModuleStateModificationEvent
@@ -376,9 +375,10 @@ internal class AaSession private constructor(
                     KotlinModificationTrackerFactory::class.java,
                     KotlinStandaloneModificationTrackerFactory::class.java,
                 )
+                // KSP2 は常にアクセスできる Token だが、analyze の外に持ち出した値の利用を検出するため、寿命を analyze の中に限る（LIF-02）
                 registerService(
                     KotlinLifetimeTokenFactory::class.java,
-                    KotlinAlwaysAccessibleLifetimeTokenFactory::class.java,
+                    AnalysisScopeLifetimeTokenFactory::class.java,
                 )
 
                 // Despite being a static implementation, this is only used by IDE tests
