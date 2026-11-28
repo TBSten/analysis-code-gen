@@ -29,6 +29,8 @@ internal class RoundFiles(
     private val previousGenerated: Set<String>?,
     /** 増分処理のラウンド 1 の入力（ADR-075）。全件処理なら null。 */
     private val firstRound: FirstRound? = null,
+    /** true なら実行単位の processingScope に関わらず、上流の SourceSet も含める（Bridge の Compatible モード。ADR-077）。 */
+    private val widenToVisible: Boolean = false,
 ) {
     /** 増分処理のラウンド 1 で、処理すべきソース（[dirty]）、内容が変わったもの、消えたもの（いずれも rootDir 相対）。 */
     class FirstRound(
@@ -70,7 +72,7 @@ internal class RoundFiles(
 
     fun sourceSetContext(name: String): SourceSetContextImpl = contexts.getOrPut(name) { SourceSetContextImpl(name, this) }
 
-    private val includeDependsOn: Boolean get() = unit.processingScope == ProcessingScopeModel.IncludeDependsOn
+    private val includeDependsOn: Boolean get() = widenToVisible || unit.processingScope == ProcessingScopeModel.IncludeDependsOn
 
     val allKotlin: List<KtFile> by lazy { if (includeDependsOn) visibleKotlin(owner) else ownKotlin(owner) }
 
