@@ -27,7 +27,7 @@
 
 ## 実用 Processor のサンプル
 
-`real-world/<Processor>/<サンプル>`（`crm/jvm`・`msh/jvm`・`kin/jvm`・`koi/jvm`・`cmb/koin-cream`）。スクリプトは 3 つで、`-Pacg.fixture.engine` で切り替える。
+`real-world/<Processor>/<サンプル>`（`crm/jvm`・`msh/jvm`・`kin/jvm`・`kin/kmp`・`koi/jvm`・`cmb/koin-cream`）。スクリプトは 3 つで、`-Pacg.fixture.engine` で切り替える。
 
 - `build.gradle.kts`: N（Native 書き直し版）。まだ無い Processor は、ケース ID を書いたエラーで止まる
 - `build.bridge.gradle.kts`: B（Bridge + 元の Processor）。`engine=bridge`

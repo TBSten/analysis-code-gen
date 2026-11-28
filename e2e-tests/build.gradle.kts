@@ -50,6 +50,11 @@ tasks.withType<Test>().configureEach {
     // TestKit のフィクスチャが使う Kotlin（ADR-011）と Maven ミラー（クラウド環境向け、ADR-025）
     providers.gradleProperty("acg.kotlin").orNull?.let { systemProperty("acg.kotlin", it) }
     providers.gradleProperty("acg.mavenMirror").orNull?.let { systemProperty("acg.mavenMirror", it) }
+    // GRD-30: Windows の job が、Linux の job が残した F-JVM の生成物（期待値）の場所を渡す（ADR-089）
+    providers.gradleProperty("acg.e2e.linuxGolden").orNull?.let {
+        inputs.property("acg.e2e.linuxGolden", it)
+        systemProperty("acg.e2e.linuxGolden", it)
+    }
     // ACG-46: CLI の実行時 classpath（ADR-040）
     jvmArgumentProviders += CliClasspathArgument(acgCliRuntime)
     // GCC-04: ProjectBuilder が JDK 17 以降で Gradle の生成クラスを注入するのに要る

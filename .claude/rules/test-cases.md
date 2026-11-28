@@ -28,6 +28,12 @@ class IncrementalAddFileTest : E2ESpec({
 - `@Ignored`・`enabled = false`・`x` 接頭辞など PendingCase 以外の無効化は使わない（`checkCaseIds` と CI の test_guard が検出する）
 - 保留を外す PR でアサーションを変えない
 
+## OS 別のケース（ADR-089）
+
+- mac・Windows の実機でしか確かめられないケースは `case("GRD-30", "…", os = CaseOs.Windows) { }`（`CaseOs.Mac` も）で書く。動いている OS が違うと skip される。Tag は `os-mac` / `os-windows`
+- 保留を外して「有効」と数えてよいのは、その OS のランナーで `gradlew` を流す job が PR か定期実行（`nightly.yml` など）にあるときだけ。無いと `checkCaseIds` が落ちる。job が赤なら直すまで通っていないと数える
+- 手元（Linux）で中身を確かめるときは `-Pacg.osCases=all`。OS 別の job は `-Pacg.kotest.tags=os-windows` で絞る
+
 ## コマンド
 
 | やりたいこと | コマンド |

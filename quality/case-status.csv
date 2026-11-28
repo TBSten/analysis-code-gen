@@ -28,7 +28,7 @@ GRD-26,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.grd.GradleJvmE2ETest
 GRD-27,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.grd.GradleJvmE2ETest
 GRD-28,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.grd.GradleJvmE2ETest
 GRD-29,E,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.grd.GradleJvmE2ETest
-GRD-30,E,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.grd.GradleJvmE2ETest
+GRD-30,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.grd.GradleJvmE2ETest
 KMP-01,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
 KMP-02,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
 KMP-03,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
@@ -195,7 +195,7 @@ RW-MSH-N1,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
 RW-KIN-B1,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
 RW-KIN-B2,D,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldDiffTest
 RW-KIN-B3,E,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
-RW-KIN-B4,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldDiffTest
+RW-KIN-B4,D,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldDiffTest
 RW-KIN-N1,E,任意,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
 RW-KIN-N2,E,任意,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
 RW-KOI-B1,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest

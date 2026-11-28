@@ -12,7 +12,7 @@ import kotlin.system.exitProcess
  *
  * - `collect --classes <dir>[:<dir>...] --out <file>`: テストのクラス出力から宣言を集める
  * - `check --manifests <file>[:...] --inventory <csv> --status <csv> --exceptions <csv> [--base-ref <git ref>] [--repo <dir>]
- *    [--require-all true|false] [--write true|false]`: 突き合わせて状態ファイルを検査（--write true なら書き換え）
+ *    [--require-all true|false] [--workflows <.github/workflows>] [--write true|false]`: 突き合わせて状態ファイルを検査（--write true なら書き換え）
  */
 object Main {
     @JvmStatic
@@ -78,6 +78,7 @@ object Main {
                         }?.let { CaseChecker.parseExceptions(Files.readString(it)) }
                         .orEmpty(),
                 requireAllCases = opts["require-all"].toBoolean(),
+                osJobs = opts["workflows"]?.takeIf { it.isNotBlank() }?.let { OsJobs.detect(Paths.get(it)) },
             )
         val report = CaseChecker.check(input)
         val generated = CaseChecker.formatStatus(report.rows)

@@ -1,6 +1,7 @@
 package me.tbsten.analysis.code.gen.testfoundation.check
 
 import me.tbsten.analysis.code.gen.testfoundation.CaseDeclaration
+import me.tbsten.analysis.code.gen.testfoundation.CaseOs
 import me.tbsten.analysis.code.gen.testfoundation.Milestone
 
 /**
@@ -12,7 +13,8 @@ import me.tbsten.analysis.code.gen.testfoundation.Milestone
  * 3. 保留のマイルストーンが一覧の M 列（最初のマイルストーン）と違う
  * 4. 基準（main）で有効だったケースが、保留に戻った・テストごと消えた（例外ファイルに ADR があれば許す）
  * 5. `requireAllCases` のとき、一覧にあるのにテストが 1 本も無いケースがある
- * 6. spec を生成できない・@Ignored が付いているなど、集める段階の問題
+ * 6. OS 別のケース（`os = CaseOs.…`）が有効なのに、その OS を PR か定期実行で流す job が workflow に無い（ADR-089）
+ * 7. spec を生成できない・@Ignored が付いているなど、集める段階の問題
  */
 object CaseChecker {
     enum class Status { Enabled, Pending, Missing }
@@ -38,6 +40,8 @@ object CaseChecker {
         /** 例外ファイル（id → ADR 番号の文字列）。 */
         val exceptions: Map<String, String> = emptyMap(),
         val requireAllCases: Boolean = false,
+        /** OS ごとにそのケースを流す job（[OsJobs.detect]）。null なら OS 別のケースの検査を飛ばす。 */
+        val osJobs: Map<CaseOs, List<String>>? = null,
     )
 
     data class Report(val rows: List<StatusRow>, val errors: List<String>, val notices: List<String>) {
@@ -67,6 +71,16 @@ object CaseChecker {
                 if (expected != null && p.milestone != expected) {
                     errors += "$id: 保留のマイルストーン ${p.milestone.label} が一覧の M 列「${inv.milestone}」（${expected.label}）と違う（${d.specClass}）"
                 }
+            }
+        }
+
+        input.osJobs?.let { jobs ->
+            for ((id, decls) in declsById) {
+                val os = decls.firstOrNull { it.os != null }?.os ?: continue
+                // 保留のうちは数えないので、job が無くてもよい。有効にするなら、その OS の job が動いている必要がある
+                if (decls.any { it.pending != null } || jobs[os].orEmpty().isNotEmpty()) continue
+                errors += "$id: ${os.label} 専用のケースを有効にしているが、${os.label} のランナーで gradlew を流す job が" +
+                    " .github/workflows の PR（pull_request）か定期実行（schedule）に無い。job を足すまで保留にしておく（ADR-089）"
             }
         }
 
