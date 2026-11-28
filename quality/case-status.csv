@@ -78,7 +78,7 @@ ANA-06,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapab
 ANA-07,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
 ANA-08,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
 ANA-09,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.ana.AnaE2ETest
-ANA-10,I,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
+ANA-10,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
 RND-01,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.rnd.RoundsIntegrationTest
 RND-02,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.rnd.RndE2ETest
 RND-03,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.rnd.RoundsIntegrationTest
