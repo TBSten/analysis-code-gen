@@ -11,8 +11,6 @@ import me.tbsten.analysis.code.gen.incremental.OutputDependencyKind
 import me.tbsten.analysis.code.gen.incremental.OutputRecord
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
 import me.tbsten.analysis.code.gen.testfoundation.IntegrationSpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 
 // 5.15 Bridge の増分互換（BINC）のうち I。Bridge の Lookup 追跡は IncrementalParticipant として dirty 計算に加わり、
 // 追跡できない操作があったら null（= 全件処理）を返す（ADR-017）
@@ -23,7 +21,7 @@ private data class State(
 ) : IncrementalState
 
 class BridgeIncrementalEngineTest : IntegrationSpec({
-    case("BINC-05", "追跡できない操作があったら、保守的に全件処理する", pending = PendingCase(Milestone.M2)) {
+    case("BINC-05", "追跡できない操作があったら、保守的に全件処理する") {
         val sources = mapOf("A.kt" to "1", "B.kt" to "1", "C.kt" to "1")
         val previous =
             State(

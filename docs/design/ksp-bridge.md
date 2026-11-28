@@ -12,6 +12,12 @@ KSP の Processor を共通エンジンで回す analysis-code-gen-ksp-bridge �
 - KSPConfig は KSP の `symbol-processing-common-deps` のものを使う。移植コードが読むのは `experimentalPsiResolution` だけ
 - AA の実装側の jar は compileOnly。足すときは `analysis-code-gen-ksp-bridge/build.gradle.kts` の一覧に足す
 
+## 増分（ADR-088）
+
+- Bridge の KSP Processor は `supportsLevel2 = true`。出力の依存は `Dependencies` をエンジンが記録する
+- 型解決を通じた暗黙の依存は `BridgeNameReferenceParticipant` が「ソースが書いている名前」の閉包で追う。メンバー名は広げない。`operator` を使うファイルが変わったときは全件処理
+- KSP の `IncrementalContextAA` の Lookup 記録は Java のファイル用。Kotlin のファイルの追跡はこちらが受け持つ。KSP2 と同じ dirty の集合にする（BINC-03）ときは名前（scope + name）の単位に細かくする
+
 ## テストでの動かし方（ADR-065）
 
 - AA を動かすテストモジュールは、AA の一式（bundle `aa-runtime`）をテストの classpath の先頭に置く

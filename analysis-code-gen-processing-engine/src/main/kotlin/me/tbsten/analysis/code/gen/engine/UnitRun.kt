@@ -3,6 +3,7 @@
 package me.tbsten.analysis.code.gen.engine
 
 import me.tbsten.analysis.code.gen.analysis.AnalysisEnvironment
+import me.tbsten.analysis.code.gen.analysis.AnalysisLifetimePolicy
 import me.tbsten.analysis.code.gen.analysis.ModuleId
 import me.tbsten.analysis.code.gen.analysis.SourceChangeSet
 import me.tbsten.analysis.code.gen.analysis.SourceFileId
@@ -101,7 +102,7 @@ internal class UnitRun(
         val firstRound = prepareIncremental(decision)
         writeKspIncrementalLog()
 
-        val roots = RoundFiles.rootsOf(model, OutputKind.entries.map { outputs.stagingDir(it).relativeTo(rootDir).invariantSeparatorsPath })
+        val roots = RoundFiles.rootsOf(model, OutputKind.entries.map(outputs::stagingRootPath))
         val maxRounds = model.analysis.maxRounds
         var previousGenerated: Set<String>? = null
         var pending: Map<EngineProcessor, List<DeferredSymbol>> = emptyMap()
@@ -139,7 +140,9 @@ internal class UnitRun(
                         deferOrigins = deferOrigins,
                     )
                 try {
-                    processor.process(EngineRoundContextImpl(native, sink, access))
+                    AnalysisLifetimePolicy.strict(
+                        processor.lifetimeInternalPackages,
+                    ) { processor.process(EngineRoundContextImpl(native, sink, access)) }
                 } catch (t: Throwable) {
                     diagnostics.exception(processor.name, "ラウンド $rounds の process", t)
                 } finally {
@@ -177,7 +180,9 @@ internal class UnitRun(
 
         for (processor in ordered) {
             try {
-                processor.finish(EngineFinishContextImpl(ProcessorOutputSink(processor.name, rounds, outputs)))
+                AnalysisLifetimePolicy.strict(processor.lifetimeInternalPackages) {
+                    processor.finish(EngineFinishContextImpl(ProcessorOutputSink(processor.name, rounds, outputs)))
+                }
             } catch (t: Throwable) {
                 diagnostics.exception(processor.name, "finish", t)
             }
@@ -208,7 +213,14 @@ internal class UnitRun(
     private fun prepareIncremental(decision: UnitIncremental.Decision): RoundFiles.FirstRound? =
         when (val plan = decision.plan) {
             is IncrementalPlan.Full -> {
-                if (!forceFull) diagnostics.report(Diagnostic.Severity.Info, "増分: 全件処理にする（${plan.reason}）", null)
+                if (!forceFull) {
+                    // ⭐️ ADR-039 の書式（観察ログ。CCH-04 などのテストが読む）
+                    diagnostics.report(
+                        Diagnostic.Severity.Info,
+                        "analysisCodeGen[${unit.name}]: plan=full reason=${plan.reason} dirty=${decision.snapshot.sources.size}",
+                        null,
+                    )
+                }
                 null
             }
             is IncrementalPlan.Incremental -> {
@@ -216,8 +228,9 @@ internal class UnitRun(
                 outputs.retain(previousOutputs.filter { it.outputPath !in plan.staleOutputs })
                 diagnostics.report(
                     Diagnostic.Severity.Info,
-                    "増分: ${plan.dirtySources.size} 件のソースを処理する（変更 ${plan.changedSources.size}、削除 ${plan.removedSources.size}、" +
-                        "作り直す出力 ${plan.staleOutputs.size}、引き継ぐ出力 ${previousOutputs.size - plan.staleOutputs.size}）",
+                    "analysisCodeGen[${unit.name}]: plan=incremental " +
+                        "reason=変更 ${plan.changedSources.size} 件・削除 ${plan.removedSources.size} 件 " +
+                        "dirty=${plan.dirtySources.size} staleOutputs=${plan.staleOutputs.size} retainedOutputs=${previousOutputs.size - plan.staleOutputs.size}",
                     null,
                 )
                 RoundFiles.FirstRound(plan.dirtySources, plan.changedSources, plan.removedSources)
@@ -297,7 +310,7 @@ internal class UnitRun(
                 add("ksp.incremental.log=${config.incrementalLog}")
                 add(
                     if (config.incremental) {
-                        "plan: 増分の判断は M2（ADR-054）まで全件処理"
+                        "plan: 増分の判断は Level 2 の依存と名前の参照の追跡（ADR-075・088）で決める"
                     } else {
                         "plan: Full（理由: ksp.incremental=false）"
                     },

@@ -12,6 +12,7 @@ import me.tbsten.analysis.code.gen.engine.spi.EngineFinishContext
 import me.tbsten.analysis.code.gen.engine.spi.EngineProcessor
 import me.tbsten.analysis.code.gen.engine.spi.EngineProcessorEnvironment
 import me.tbsten.analysis.code.gen.engine.spi.EngineRoundContext
+import me.tbsten.analysis.code.gen.engine.spi.IncrementalParticipant
 import me.tbsten.analysis.code.gen.ksp.bridge.common.AnyChanges
 import me.tbsten.analysis.code.gen.ksp.bridge.common.KSObjectCacheManager
 import me.tbsten.analysis.code.gen.ksp.bridge.common.impl.AAResolutionStrategy
@@ -42,6 +43,10 @@ internal class KspEngineProcessor(
     private val environment: EngineProcessorEnvironment,
 ) : EngineProcessor {
     override val name: String = provider::class.java.name
+
+    // 出力の依存は Dependencies をエンジンが記録し、型の解決を通じた暗黙の依存は名前の参照で追う（ADR-088）
+    override val supportsLevel2: Boolean get() = true
+    override val incremental: IncrementalParticipant = BridgeNameReferenceParticipant()
 
     private val codeGenerator = BridgeCodeGenerator()
     private val logger = BridgeKspLogger(environment.logger)
@@ -120,6 +125,9 @@ internal class KspEngineProcessor(
                 }
         }
     }
+
+    // KS 実装（KSFile など）は遅延して KaSymbol を使う。Processor のコードが直接 KaSymbol を持ち出す場合だけを検出する（ADR-090）
+    override val lifetimeInternalPackages: List<String> = listOf("me.tbsten.analysis.code.gen.ksp.bridge.")
 
     override fun finish(context: EngineFinishContext) {
         val processor = processor ?: return

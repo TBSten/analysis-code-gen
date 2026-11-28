@@ -34,11 +34,14 @@ internal class AnalysisScopeLifetimeToken(
         return "解析環境が更新された（前のラウンドの値は次のラウンドで使えない）"
     }
 
-    override fun isAccessible(): Boolean = !AnalysisLifetimePolicy.isStrict || KaLifetimeTracker.getInstance(project).currentToken != null
+    override fun isAccessible(): Boolean =
+        !AnalysisLifetimePolicy.isStrict ||
+            KaLifetimeTracker.getInstance(project).currentToken != null ||
+            AnalysisLifetimePolicy.isInternalAccess()
 
     override fun getInaccessibilityReason(): String {
         check(!isAccessible()) { "アクセスできる寿命 Token の理由は取れない" }
-        return "analyze { } の外で使われた。KaSymbol・KaType は analyze { } の中でだけ使える（持ち出す必要があれば createPointer() を使う）"
+        return "lifetime の外で使われた（analyze { } の外）。KaSymbol・KaType は analyze { } の中でだけ使える（持ち出す必要があれば createPointer() を使う）"
     }
 }
 
@@ -51,19 +54,55 @@ internal class AnalysisScopeLifetimeTokenFactory : KotlinLifetimeTokenFactory {
     ): KaLifetimeToken = AnalysisScopeLifetimeToken(project, modificationTracker)
 }
 
-/** `analyze { }` の外での利用を検出する範囲（LIF-02）。Native Processor の process / finish の間だけ strict にする。 */
+/**
+ * `analyze { }` の外での利用を検出する範囲（LIF-02、ADR-081、ADR-090）。Processor の process / finish の間だけ strict にする。
+ *
+ * KSP Bridge の KS 実装（KSFile など）は KSP2 と同じく遅延して `KaSymbol` を使う。そこで Bridge は
+ * [strict] に内部のパッケージ接頭辞を渡し、`analyze { }` の外での利用のうち、AA の呼び出しを除いた直近の呼び出し元が
+ * そのパッケージのクラスなら許す。Processor のコードが直接使う場合（Hybrid API で持ち出した `KaSymbol` など。HYB-03）は検出する。
+ */
 @InternalAnalysisCodegenApi
 public object AnalysisLifetimePolicy {
-    private val depth = ThreadLocal.withInitial { 0 }
+    private val internalPackages = ThreadLocal<List<String>?>()
 
-    internal val isStrict: Boolean get() = depth.get() > 0
+    internal val isStrict: Boolean get() = internalPackages.get() != null
 
-    public fun <T> strict(block: () -> T): T {
-        depth.set(depth.get() + 1)
+    public fun <T> strict(
+        internalCallerPackages: List<String> = emptyList(),
+        block: () -> T,
+    ): T {
+        val previous = internalPackages.get()
+        internalPackages.set(internalCallerPackages)
         try {
             return block()
         } finally {
-            depth.set(depth.get() - 1)
+            internalPackages.set(previous)
         }
     }
+
+    /**
+     * AA（と IntelliJ、この Token）のフレームを除いた直近の呼び出し元が、許されたパッケージのクラスか。
+     *
+     * 呼び出し元が Kotlin の標準ライブラリ・JDK（`HashMap` の hashCode、`Sequence` の iterator など）なら許す。
+     * KS 実装が返す遅延した値（`Sequence` やコレクション）を Processor が回したときに、`analyze { }` の外で AA が呼ばれるだけで、
+     * Processor が `KaSymbol` のメンバーを直接呼んだのではないため（KSPT）。直接呼んだ場合（Hybrid API で持ち出した `KaSymbol` の
+     * `psi` など。HYB-03）は、呼び出し元が Processor のクラスなので検出する。
+     */
+    internal fun isInternalAccess(): Boolean {
+        val packages = internalPackages.get().orEmpty()
+        if (packages.isEmpty()) return false
+        val caller =
+            StackWalker.getInstance().walk { frames ->
+                frames
+                    .map { it.className }
+                    .filter { name -> !name.startsWith(thisPackage) && analysisPrefixes.none { name.startsWith(it) } }
+                    .findFirst()
+                    .orElse(null)
+            } ?: return true
+        return libraryPrefixes.any { caller.startsWith(it) } || packages.any { caller.startsWith(it) }
+    }
+
+    private val thisPackage = AnalysisLifetimePolicy::class.java.packageName + "."
+    private val analysisPrefixes = listOf("org.jetbrains.kotlin.", "com.intellij.")
+    private val libraryPrefixes = listOf("kotlin.", "kotlinx.", "java.", "jdk.", "sun.")
 }

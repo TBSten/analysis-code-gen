@@ -12,6 +12,9 @@
 // プロパティ:
 //   acg.fixture.engine  acg（既定。公開 DSL）/ native（acg と同じ。実用 Processor の Native 書き直し版）/
 //                       bridge（公開 DSL + KSP の Processor を Bridge で）/ ksp（KSP2 + テスト用 Processor の KSP 版）
+//   acg.kotlin          利用者の Kotlin（KGP）の版。省略時は catalog の kotlin（ADR-011）。存在しない新しすぎる版（対応一覧の最新より
+//                       新しいメジャー）は KGP を取れないので catalog の版で動かし、plugin には -Pacg.kotlin のとおりの版として診断させる（VER-01）
+//   acg.agp             AGP の版。省略時は catalog の agp（VER-03、gradle/agp-versions.txt）
 //   acg.mavenMirror     Maven Central のミラー。あれば最初に見る（429 を返すクラウド環境向け。ADR-025）
 //   acg.processor.<ID>.version  実用 Processor の版。省略時は <repoRoot>/fixtures/processors/processors.toml の値
 //   acg.repoRoot        リポジトリのルート。省略時は上へたどって探す
@@ -51,6 +54,39 @@ fun processorVersion(id: String): String =
     providers.gradleProperty("acg.processor.$id.version").orNull
         ?: processorVersionsInToml[id]
         ?: error("processors.toml に $id が無い")
+
+// -Pacg.kotlin / -Pacg.agp で catalog の版を差し替えた写しを作る。版の指定が無ければ catalog をそのまま使う
+val libsCatalog: File =
+    run {
+        val kotlin = providers.gradleProperty("acg.kotlin").orNull?.takeIf { it.isNotBlank() }
+        val agp = providers.gradleProperty("acg.agp").orNull?.takeIf { it.isNotBlank() }
+        val original = File(repoRoot, "gradle/libs.versions.toml")
+        // KGP が存在しない新しすぎる版は取れない。対応一覧の最新より大きいメジャーは差し替えない
+        val latestMajor =
+            File(repoRoot, "gradle/kotlin-versions.txt")
+                .readLines()
+                .map { it.substringBefore('#').trim() }
+                .filter { it.isNotEmpty() }
+                .maxOf { it.substringBefore('.').toInt() }
+        val replaceKotlin = kotlin?.takeIf { (it.substringBefore('.').toIntOrNull() ?: Int.MAX_VALUE) <= latestMajor }
+        if (replaceKotlin == null && agp == null) {
+            original
+        } else {
+            var text = original.readText()
+            fun replaceVersion(
+                key: String,
+                value: String?,
+            ) {
+                if (value != null) text = text.replace(Regex("""(?m)^$key\s*=\s*"[^"]*""""), "$key = \"$value\"")
+            }
+            replaceVersion("kotlin", replaceKotlin)
+            replaceVersion("agp", agp)
+            File(settingsDir, ".acg/libs.versions.toml").also { file ->
+                file.parentFile.mkdirs()
+                if (!file.isFile || file.readText() != text) file.writeText(text)
+            }
+        }
+    }
 
 val mavenMirror: String? = providers.gradleProperty("acg.mavenMirror").orNull?.takeIf { it.isNotBlank() }
 
@@ -99,7 +135,7 @@ dependencyResolutionManagement {
     }
     versionCatalogs {
         create("libs") {
-            from(files(File(repoRoot, "gradle/libs.versions.toml")))
+            from(files(libsCatalog))
         }
         create("acg") {
             version("acg", acgVersion)

@@ -3,6 +3,8 @@
 package me.tbsten.analysis.code.gen.engine
 
 import me.tbsten.analysis.code.gen.engine.spi.EngineProcessor
+import me.tbsten.analysis.code.gen.engine.spi.IncrementalInputs
+import me.tbsten.analysis.code.gen.engine.spi.IncrementalParticipant
 import me.tbsten.analysis.code.gen.incremental.DirtyFileCalculator
 import me.tbsten.analysis.code.gen.incremental.Hashes
 import me.tbsten.analysis.code.gen.incremental.IncrementalPlan
@@ -44,6 +46,17 @@ internal class UnitIncremental(
     )
 
     private val compilation = model.compilations.firstOrNull { it.name == unit.analysisCompilation }
+
+    /** 増分処理に参加する Processor（Bridge の名前の参照の追跡など。ADR-088）と、その状態の置き場。 */
+    private class Participant(
+        val processor: EngineProcessor,
+        val participant: IncrementalParticipant,
+        val stateDir: File,
+        /** load が失敗した。追跡できないので増分にしない。 */
+        var broken: Boolean = false,
+    )
+
+    private var participants: List<Participant> = emptyList()
 
     /** Processing Scope の SourceSet（own か、dependsOn を遡ったもの）。 */
     private val scopeSourceSets: List<String> by lazy {
@@ -117,6 +130,7 @@ internal class UnitIncremental(
                 projectClasses = projectClasses,
             )
         val prev = previous
+        participants = loadParticipants(processors, current)
         val plan: IncrementalPlan =
             when {
                 forceFull -> IncrementalPlan.Full("増分を使わない指定（--rerun-tasks など）")
@@ -129,9 +143,54 @@ internal class UnitIncremental(
                     calculator.plan(
                         prev,
                         current,
-                    ) { changed, removed -> classpathDirty(prev!!, current, projectEntries, changed + removed) }
+                    ) { changed, removed ->
+                        val byClasspath = classpathDirty(prev!!, current, projectEntries, changed + removed)
+                        val byParticipants = participantDirty(changed, removed)
+                        if (byClasspath == null || byParticipants == null) null else byClasspath + byParticipants
+                    }
             }
         return Decision(plan, current)
+    }
+
+    /** 参加する Processor に前回の状態を読ませる。読めなかったものは追跡できない扱いにする。 */
+    private fun loadParticipants(
+        processors: List<EngineProcessor>,
+        current: InputSnapshot,
+    ): List<Participant> {
+        val inputs =
+            object : IncrementalInputs {
+                override val sources: Set<String> = current.sources.keys
+
+                override fun read(path: String): String? =
+                    if (path in
+                        sources
+                    ) {
+                        runCatching { resolve(path).readText() }.getOrNull()
+                    } else {
+                        null
+                    }
+            }
+        return processors.mapNotNull { p ->
+            val participant = p.incremental ?: return@mapNotNull null
+            val dir = File(File(File(rootDir, unit.cacheDir), PARTICIPANTS_DIR), p.name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+            Participant(p, participant, dir).also { entry ->
+                entry.broken = runCatching { participant.load(dir, inputs) }.isFailure
+            }
+        }
+    }
+
+    /** 参加する Processor が追加で dirty にするソース。どれかが追跡できなければ null（全件処理）。 */
+    private fun participantDirty(
+        changed: Set<String>,
+        removed: Set<String>,
+    ): Set<String>? {
+        val result = linkedSetOf<String>()
+        for (entry in participants) {
+            if (entry.broken) return null
+            val extra = runCatching { entry.participant.expandDirtyFiles(changed, removed) }.getOrNull() ?: return null
+            result += extra
+        }
+        return result
     }
 
     /** プロジェクト内の依存が変わったとき、その名前を参照するソースを dirty にする。追えなければ null（全件処理）。 */
@@ -163,7 +222,10 @@ internal class UnitIncremental(
         return StoredState(decision.snapshot.copy(externalInputs = external), records)
     }
 
-    fun save(state: IncrementalState) = cache.save(FORMAT, state)
+    fun save(state: IncrementalState) {
+        cache.save(FORMAT, state)
+        participants.forEach { entry -> runCatching { entry.participant.save(entry.stateDir) } }
+    }
 
     /**
      * 変わったら全件処理にするものの指紋。バージョン、ライブラリのクラスパス（プロジェクト内の依存は別に追う）、コンパイラオプション、
@@ -212,6 +274,7 @@ internal class UnitIncremental(
     companion object {
         /** 永続キャッシュの形式。上げると、古いキャッシュは読まれず全件処理になる（INC-15）。 */
         const val FORMAT: String = "acg-incremental-1"
+        private const val PARTICIPANTS_DIR = "participants"
         val SOURCE_EXTENSIONS = setOf("kt", "java", "kts")
     }
 }
