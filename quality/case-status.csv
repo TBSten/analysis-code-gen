@@ -275,7 +275,7 @@ XD-14,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.xd.Different
 XD-15,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.xd.DifferentialDiffTest
 XD-16,U,M1,enabled,,1,me.tbsten.analysis.code.gen.differential.NormalizationTest
 XD-17,U,M2,enabled,,1,me.tbsten.analysis.code.gen.differential.KResultCacheTest
-XD-18,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.xd.DifferentialDiffTest
+XD-18,D,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.xd.DifferentialDiffTest
 KSPT-AliasedAnnotations,D,M1,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-AnnotatedUtil,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-JavaAnnotatedUtil,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
