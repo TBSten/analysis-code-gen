@@ -90,6 +90,15 @@ internal fun measure(
     return Timing(label, samples)
 }
 
+/**
+ * Cold start・ヒープの計測用に、新しい daemon で始めるための印。[stopDaemons] が付け替える。
+ *
+ * `-D` のシステムプロパティは daemon の互換判定に使われず、同じ daemon が再利用される。値の違う `-XX` オプションなら別の daemon になる
+ */
+private const val DAEMON_MARKER = "-XX:ErrorFile=/tmp/acg-bench-daemon-"
+
+@Volatile private var daemonMarker: String? = null
+
 /** プロジェクトを [engine] で動かす TestKit。初期化スクリプトで acgCodegen・acgHeap を足す。 */
 internal fun benchRunner(
     projectDir: File,
@@ -99,15 +108,42 @@ internal fun benchRunner(
     GradleRunner
         .create()
         .withProjectDir(projectDir)
-        .withArguments(tasks.toList() + listOf("--init-script", benchInitScript.absolutePath, "--no-build-cache") + gradleArgs(engine))
+        .withArguments(
+            tasks.toList() +
+                listOf("--init-script", benchInitScript.absolutePath, "--no-build-cache") +
+                // 印を付けると、daemon の JVM の引数が変わって別の daemon になる（依存のキャッシュは Gradle ユーザーホームに残る）
+                listOfNotNull(daemonMarker?.let { "-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 $DAEMON_MARKER$it.log" }) +
+                gradleArgs(engine),
+        )
 
-/** daemon を止める。次のビルドは新しい daemon で始まる（Cold start の計測。依存のキャッシュは残る）。 */
-internal fun stopDaemons(projectDir: File) {
-    GradleRunner
-        .create()
-        .withProjectDir(projectDir)
-        .withArguments("--stop")
-        .build()
+/**
+ * 計測用の daemon を止め、次の [benchRunner] からは新しい daemon で始める（Cold start の計測。依存のキャッシュは残る）。
+ *
+ * TestKit は `--stop` を受けないので、印（[DAEMON_MARKER]）を付けた daemon を自分で止め、別の印で次の daemon を起こす。
+ */
+internal fun stopDaemons(
+    @Suppress("UNUSED_PARAMETER") projectDir: File,
+) {
+    killMarkedDaemons()
+    daemonMarker =
+        java.util.UUID
+            .randomUUID()
+            .toString()
+}
+
+private val killOnExit: Unit by lazy { Runtime.getRuntime().addShutdownHook(Thread { killMarkedDaemons() }) }
+
+private fun killMarkedDaemons() {
+    ProcessHandle
+        .allProcesses()
+        .filter { p ->
+            p
+                .info()
+                .commandLine()
+                .map { it.contains("GradleDaemon") && it.contains(DAEMON_MARKER) }
+                .orElse(false)
+        }.forEach { it.destroyForcibly() }
+    killOnExit
 }
 
 /** 全件処理の時間: `clean acgCodegen` を計測する。 */

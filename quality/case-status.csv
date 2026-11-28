@@ -106,7 +106,7 @@ DET-03,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.det.DetE2ETest
 CCH-01,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.cch.CacheReuseIntegrationTest
 CCH-02,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.cch.CacheReuseIntegrationTest
 CCH-03,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.cch.CacheReuseIntegrationTest
-CCH-04,E,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.cch.WorkerReuseE2ETest
+CCH-04,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.cch.WorkerReuseE2ETest
 CCH-05,D,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.cch.CacheReuseDiffTest
 MOD-01,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.cch.CacheReuseIntegrationTest
 MOD-02,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.cch.CacheReuseIntegrationTest
@@ -239,14 +239,14 @@ MEM-03,B,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.mem.MemoryB
 MEM-04,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.mem.MemoryIntegrationTest
 PERF-01,B,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
 PERF-02,B,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
-PERF-03,B,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
-PERF-04,B,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
+PERF-03,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
+PERF-04,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
 PERF-05,B,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
-PERF-06,B,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
+PERF-06,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
 PERF-07,B,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
 PERF-08,B,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
 PERF-09,B,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
-PERF-10,B,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
+PERF-10,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
 DOC-01,U,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.doc.DocumentationUnitTest
 DOC-02,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.doc.DocumentationE2ETest
 DOC-03,E,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.doc.DocumentationE2ETest

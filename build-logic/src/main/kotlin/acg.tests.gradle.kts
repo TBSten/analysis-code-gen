@@ -46,7 +46,13 @@ val osCases = providers.gradleProperty("acg.osCases")
 val kotestTags = providers.gradleProperty("acg.kotest.tags")
 val pendingResultsDir = layout.buildDirectory.dir("acg")
 
+// ベンチマーク（種別 B、PERF・MEM-03 など）は 1 ケースで何十回もビルドを流し、共有ランナーでは時間が揺れる（ADR-084）。
+// 既定のテスト（PR の build・夜間）には含めず、-Pacg.bench=true のときだけ流す。そのときは B だけを流す（定期ベンチ bench.yml が使う）
+val runBench = providers.gradleProperty("acg.bench").orElse("false")
+
 tasks.withType<Test>().configureEach {
+    inputs.property("acg.bench", runBench)
+    systemProperty("kotest.tags", if (runBench.get().toBoolean()) "kind-B" else "!kind-B")
     inputs.property("acg.runPending", runPending)
     systemProperty("acg.runPending", runPending.get())
     pendingTimeoutSeconds.orNull?.let { systemProperty("acg.pendingTimeoutSeconds", it) }

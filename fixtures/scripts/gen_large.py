@@ -104,7 +104,7 @@ rootProject.name = "{name}"
 """
 
 
-def build_files(deps: list[str]) -> tuple[str, str]:
+def build_files(deps: list[str]) -> tuple[str, str, str]:
     dep_lines = "".join(f'    implementation("{d}")\n' for d in deps)
     acg = f"""plugins {{
     alias(libs.plugins.kotlin.jvm)
@@ -134,7 +134,23 @@ dependencies {{
     ksp(acg.testProcessors.ksp)
 {dep_lines}}}
 """
-    return acg, ksp
+    # B: KSP 版のテスト用 Processor を Bridge で動かす。KSP2（K）と同じ Processor・同じ入力で比べるため、Processor は K と同じ（ADR-037）
+    bridge = f"""plugins {{
+    alias(libs.plugins.kotlin.jvm)
+    id("me.tbsten.analysis.code.gen")
+}}
+
+analysisCodeGen {{
+    arg("tp.processors", "Mapper,Registry")
+    sourceSets {{
+        main {{ processor(acg.testProcessors.ksp) }}
+    }}
+}}
+
+dependencies {{
+{dep_lines}}}
+"""
+    return acg, ksp, bridge
 
 
 def main() -> None:
@@ -162,9 +178,10 @@ def main() -> None:
         (pkg_dir / f"{model_name(i)}.kt").write_text(kotlin_file(i, deps))
 
     (out / "settings.gradle.kts").write_text(settings(out, f"fixture-{name}"))
-    acg, ksp = build_files(deps)
+    acg, ksp, bridge = build_files(deps)
     (out / "build.gradle.kts").write_text(acg)
     (out / "build.ksp.gradle.kts").write_text(ksp)
+    (out / "build.bridge.gradle.kts").write_text(bridge)
     (out / "gradle.properties").write_text(
         "org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8\norg.gradle.configuration-cache=true\nkotlin.code.style=official\n"
     )

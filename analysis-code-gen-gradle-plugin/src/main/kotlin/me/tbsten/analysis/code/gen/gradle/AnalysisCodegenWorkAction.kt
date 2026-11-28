@@ -1,6 +1,7 @@
 package me.tbsten.analysis.code.gen.gradle
 
 import org.gradle.api.GradleException
+import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.logging.Logging
 import org.gradle.api.provider.Property
@@ -10,11 +11,14 @@ import java.lang.reflect.InvocationTargetException
 import java.util.function.BiConsumer
 
 /**
- * Worker の中でエンジンを動かす（ADR-016、ADR-063）。
+ * Worker の中でエンジンを動かす（ADR-016、ADR-063、ADR-084）。
  *
- * このクラスは Worker の隔離 ClassLoader（エンジンと AA を含む）で読み込まれる。gradle-plugin はエンジンを import しない
- * （ADR-012、GRD-21）ので、入口 `EngineEntryPoint.run(modelJson, unitName, forceFull, log)` をリフレクションで呼ぶ。
- * 受け渡しは JDK の型だけにし、ClassLoader をまたいでも型がずれないようにする。
+ * - [WorkerIsolation.ClassLoader]: Gradle の隔離 Worker は実行ごとに ClassLoader を作り直すので使わず、`EngineClassLoaderPool` から
+ *   エンジンと AA を含む ClassLoader を借りる。同じ daemon の次のビルドで再利用される（CCH-04）
+ * - [WorkerIsolation.Process]: Worker のプロセスのクラスパス（エンジンと AA を含む）でそのまま動かす
+ *
+ * gradle-plugin はエンジンを import しない（ADR-012、GRD-21）ので、入口 `EngineEntryPoint.run(modelJson, unitName, forceFull, log)` を
+ * リフレクションで呼ぶ。受け渡しは JDK の型だけにし、ClassLoader をまたいでも型がずれないようにする。
  */
 public abstract class AnalysisCodegenWorkAction : WorkAction<AnalysisCodegenWorkAction.Parameters> {
     public interface Parameters : WorkParameters {
@@ -22,18 +26,52 @@ public abstract class AnalysisCodegenWorkAction : WorkAction<AnalysisCodegenWork
         public val unitName: Property<String>
         public val forceFull: Property<Boolean>
         public val isolation: Property<String>
+
+        /** [WorkerIsolation.ClassLoader] のとき、エンジンと AA を含む ClassLoader の元になるクラスパス。 */
+        public val engineClasspath: ConfigurableFileCollection
+
+        /** 再利用する ClassLoader の持ち主（ビルドのルートプロジェクトのディレクトリ）。 */
+        public val buildRoot: Property<String>
     }
 
     override fun execute() {
         val unit = parameters.unitName.get()
         val logger = Logging.getLogger(AnalysisCodegenWorkAction::class.java)
-        val loader = AnalysisCodegenWorkAction::class.java.classLoader
+        val isolation = parameters.isolation.get()
+        val lease =
+            if (isolation == WorkerIsolation.ClassLoader.name) {
+                EngineClassLoaderPool.acquire(parameters.buildRoot.get(), parameters.engineClasspath.files.toList())
+            } else {
+                null
+            }
+        val loader = lease?.loader ?: AnalysisCodegenWorkAction::class.java.classLoader
         // ADR-039: Worker と ClassLoader の再利用を --info で追えるようにする
         logger.info(
-            "analysisCodeGen[$unit]: engineClassLoader=${System.identityHashCode(loader)} worker=${
-                parameters.isolation.get().replaceFirstChar { it.lowercaseChar() }
-            }",
+            "analysisCodeGen[$unit]: engineClassLoader=${Integer.toHexString(System.identityHashCode(loader))} " +
+                "reused=${lease?.reused ?: false} worker=${isolation.replaceFirstChar { it.lowercaseChar() }}",
         )
+        val thread = Thread.currentThread()
+        val previousContext = thread.contextClassLoader
+        // Processor や AA が ServiceLoader で探すとき、エンジンの ClassLoader から見えるようにする
+        thread.contextClassLoader = loader
+        var keep = true
+        try {
+            run(loader, unit, logger)
+        } catch (e: Throwable) {
+            // エンジンが想定外の例外で止まった。状態が分からないので ClassLoader は返さず捨てる
+            keep = false
+            throw e
+        } finally {
+            thread.contextClassLoader = previousContext
+            if (keep) lease?.close() else lease?.discard()
+        }
+    }
+
+    private fun run(
+        loader: ClassLoader,
+        unit: String,
+        logger: org.gradle.api.logging.Logger,
+    ) {
         val entry =
             try {
                 Class.forName(ENTRY_POINT, true, loader)
