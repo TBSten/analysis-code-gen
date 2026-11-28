@@ -13,7 +13,7 @@ import java.util.function.BiConsumer
 /**
  * Worker の中でエンジンを動かす（ADR-016、ADR-063、ADR-084）。
  *
- * - [WorkerIsolation.ClassLoader]: Gradle の隔離 Worker は実行ごとに ClassLoader を作り直すので使わず、[EngineClassLoaderPool] から
+ * - [WorkerIsolation.ClassLoader]: Gradle の隔離 Worker は実行ごとに ClassLoader を作り直すので使わず、`EngineClassLoaderPool` から
  *   エンジンと AA を含む ClassLoader を借りる。同じ daemon の次のビルドで再利用される（CCH-04）
  * - [WorkerIsolation.Process]: Worker のプロセスのクラスパス（エンジンと AA を含む）でそのまま動かす
  *
