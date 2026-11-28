@@ -246,6 +246,14 @@ private fun DeclarationContainerScope.kspCompatibilityGroup() = "KspCompatibilit
         layout { "ksp-compatibility-tests/src/kspt/kotlin/com/google/devtools/ksp/processor" / "*".ktFile() }
         portedFromHeader()
     }
+    "KsptBridgeProcessor".role {
+        summary = "KSP2 の実装型に依存する KSPT のテスト用 Processor を、Bridge の型に替えて写したもの（ADR-078）"
+        documented = false
+        layout {
+            "ksp-compatibility-tests/src/kspt/kotlin/me/tbsten/analysis/code/gen/kspcompatibilitytests/kspt/bridge" / "*".ktFile()
+        }
+        portedFromHeader()
+    }
     "KsptTest".role {
         summary = "KSPT-* を KSP2 と Bridge で走らせるテストとランナー"
         layout { testKotlin("ksp-compatibility-tests", "kspcompatibilitytests/kspt") / "{Kspt*,*Runner}".ktFile() }

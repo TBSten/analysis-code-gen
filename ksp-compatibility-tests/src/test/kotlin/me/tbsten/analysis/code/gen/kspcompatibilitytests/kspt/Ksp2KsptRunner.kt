@@ -20,6 +20,9 @@ object Ksp2KsptRunner {
     /** KSP2 2.3.14 の AA（2.4.20-dev）が既定で使う言語バージョン。上流のテストもこの値になる。 */
     const val LANGUAGE_VERSION = "2.4"
 
+    /** KSP2 の実装型に依存する Processor を Bridge の型に替えた版の置き場（src/kspt、ADR-078）。 */
+    const val BRIDGE_PROCESSOR_PACKAGE = "me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.bridge"
+
     fun run(
         data: KsptTestData,
         features: KsptFeatures,
@@ -110,8 +113,12 @@ object Ksp2KsptRunner {
     fun newProcessor(
         data: KsptTestData,
         features: KsptFeatures,
+        bridge: Boolean = false,
     ): AbstractTestProcessor {
-        val cls = Class.forName("com.google.devtools.ksp.processor.${data.processorName}")
+        // KSP2 の実装型（com.google.devtools.ksp.impl.*）に依存する Processor は、Bridge では同じ処理で型だけ替えた版を使う（ADR-078）
+        val bridgeClass =
+            if (bridge) runCatching { Class.forName("$BRIDGE_PROCESSOR_PACKAGE.${data.processorName}") }.getOrNull() else null
+        val cls = bridgeClass ?: Class.forName("com.google.devtools.ksp.processor.${data.processorName}")
         val apiFeatures =
             buildApiFeatures {
                 enableBackingFields = features.enableBackingFields
