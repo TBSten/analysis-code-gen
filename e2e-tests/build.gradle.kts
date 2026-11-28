@@ -52,6 +52,8 @@ tasks.withType<Test>().configureEach {
     providers.gradleProperty("acg.mavenMirror").orNull?.let { systemProperty("acg.mavenMirror", it) }
     // ACG-46: CLI の実行時 classpath（ADR-040）
     jvmArgumentProviders += CliClasspathArgument(acgCliRuntime)
+    // GCC-04: ProjectBuilder が JDK 17 以降で Gradle の生成クラスを注入するのに要る
+    jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
     jvmArgumentProviders += Ksp2ImplArgument(ksp2Impl)
     // KSP の jar が app classpath に無いので、K の結果キャッシュのキー（differential）に使う KSP の版は渡す
     systemProperty("acg.ksp.version", libs.versions.ksp.get())

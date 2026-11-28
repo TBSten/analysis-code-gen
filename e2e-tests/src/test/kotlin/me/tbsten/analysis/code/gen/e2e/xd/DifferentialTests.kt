@@ -246,7 +246,6 @@ class DifferentialDiffTest : DiffSpec({
     case(
         "XD-18",
         "KMP の配置（commonMain / プラットフォーム）を入力の次元に加えても、K（Compatible モード）と B の出力が一致する",
-        pending = PendingCase(Milestone.M3),
     ) {
         // KMP に置ける Processor のパターンを commonMain と jvmMain に置く。K は Gradle フィクスチャのランナーで動かす（ADR-023）
         val h = harness(bridge = ComparisonPolicy.forBridge(DiffMilestone.M3))

@@ -203,6 +203,12 @@ private fun DeclarationContainerScope.engineGroup() = "Engine".group {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
             `import`("java.io.**")
+            // 内容のハッシュ・クラスパスの JAR の読み取り・永続キャッシュの書き込み・JSON（ADR-075）。いずれも JDK と kotlinx.serialization だけ
+            `import`("java.security.**")
+            `import`("java.util.concurrent.**")
+            `import`("java.util.zip.**")
+            `import`("java.nio.file.**")
+            `import`("kotlinx.serialization.**")
             `import`("me.tbsten.analysis.code.gen.processor.**")
             `import`("me.tbsten.analysis.code.gen.model.**")
             `import`("me.tbsten.analysis.code.gen.incremental.**")

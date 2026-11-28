@@ -34,7 +34,6 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.SkipWhenEmpty
 import org.gradle.api.tasks.TaskAction
 import org.gradle.jvm.toolchain.JavaLauncher
-import org.gradle.work.InputChanges
 import org.gradle.workers.WorkerExecutor
 import java.io.File
 import java.util.zip.ZipFile
@@ -62,6 +61,26 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
 
     @get:CompileClasspath
     public abstract val compileClasspath: ConfigurableFileCollection
+
+    /**
+     * [compileClasspath] のうち、同じビルドの別プロジェクトの出力。入力には数えない（[compileClasspath] が入力）。エンジンが、変わったときに
+     * 影響を受けるソースだけを再処理するために使う（ADR-075）。
+     */
+    @get:Internal
+    public abstract val projectClasspath: ConfigurableFileCollection
+
+    /** リソースのディレクトリ。Processor が外部入力として読むことがある（ADR-015、INC-12）。変わるとタスクを再実行し、エンジンが影響する出力だけを作り直す。 */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    public abstract val resourceInputs: ConfigurableFileCollection
+
+    /** コンパイラの追加引数。変わると再処理する（INC-10）。 */
+    @get:Input
+    public abstract val freeCompilerArgs: ListProperty<String>
+
+    /** `--rerun-tasks`。増分キャッシュを使わず全件処理する（INC-01）。 */
+    @get:Internal
+    public abstract val rerunTasks: Property<Boolean>
 
     /** friend 依存（テストから main の internal を見る）。 */
     @get:CompileClasspath
@@ -169,7 +188,7 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
     protected abstract val workerExecutor: WorkerExecutor
 
     @TaskAction
-    public fun generate(inputChanges: InputChanges) {
+    public fun generate() {
         val root = projectDirectory.get().asFile
         val model = buildModel(root)
         val modelJson = MODEL_JSON.encodeToString(ProjectModel.serializer(), model)
@@ -192,8 +211,8 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
         queue.submit(AnalysisCodegenWorkAction::class.java) { params ->
             params.modelFile.set(modelFile)
             params.unitName.set(unitName)
-            // ksp.incremental=false のときは毎回全件処理する（ADR-035）
-            params.forceFull.set(!inputChanges.isIncremental || !kspIncremental.get())
+            // ksp.incremental=false のときは毎回全件処理する（ADR-035）。--rerun-tasks も全件（ADR-075）
+            params.forceFull.set(rerunTasks.getOrElse(false) || !kspIncremental.get())
             params.isolation.set(workerIsolation.get().name)
             params.engineClasspath.from(runtimeClasspath, kspBridgeClasspath)
             params.buildRoot.set(buildRootDirectory.get().asFile.absolutePath)
@@ -233,8 +252,11 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
                 },
             compilations =
                 skeleton.compilations.map {
+                    val projectFiles = projectClasspath.files
                     it.copy(
                         classpath = compileClasspath.files.filter(File::exists).map(::rel),
+                        projectClasspath = compileClasspath.files.filter { f -> f.exists() && f in projectFiles }.map(::rel),
+                        compilerOptions = it.compilerOptions.copy(freeArgs = freeCompilerArgs.getOrElse(emptyList())),
                         friendPaths = friendPaths.files.filter(File::exists).map(::rel),
                         jdkHome =
                             javaLauncher.orNull

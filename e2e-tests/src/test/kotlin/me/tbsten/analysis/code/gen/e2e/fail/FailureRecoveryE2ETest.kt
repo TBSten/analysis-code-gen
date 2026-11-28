@@ -11,8 +11,6 @@ import me.tbsten.analysis.code.gen.e2e.support.generatedFiles
 import me.tbsten.analysis.code.gen.e2e.support.generatedNames
 import me.tbsten.analysis.code.gen.e2e.support.mappedClass
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testprocessors.BadRender
 import org.gradle.testkit.runner.TaskOutcome
 import java.util.concurrent.TimeUnit
@@ -45,7 +43,7 @@ class FailureRecoveryE2ETest : E2ESpec({
         fixture.generatedFiles(native) shouldBe emptyMap()
     }
 
-    case("FAIL-02", "失敗のあとソースを直して再ビルドすると、正しく成功する（増分キャッシュが汚れていない）", pending = PendingCase(Milestone.M2)) {
+    case("FAIL-02", "失敗のあとソースを直して再ビルドすると、正しく成功する（増分キャッシュが汚れていない）") {
         val fixture =
             acg45Project(processors = "Mapper,Registry,Bad", dsl = "arg(\"tp.bad.modes\", \"throw\")") {
                 kotlin("src/main/kotlin/com/example/A.kt", mappedClass("A"))
@@ -70,7 +68,7 @@ class FailureRecoveryE2ETest : E2ESpec({
         fixture.generatedFiles(native) shouldBe clean.generatedFiles(native)
     }
 
-    case("FAIL-03", "ビルドを強制終了（kill -9）したあとの次のビルドで、出力とキャッシュが整合している", pending = PendingCase(Milestone.M2)) {
+    case("FAIL-03", "ビルドを強制終了（kill -9）したあとの次のビルドで、出力とキャッシュが整合している") {
         val fixture =
             acg45Project(processors = "Mapper,Registry") {
                 kotlin("src/main/kotlin/com/example/A.kt", mappedClass("A"))

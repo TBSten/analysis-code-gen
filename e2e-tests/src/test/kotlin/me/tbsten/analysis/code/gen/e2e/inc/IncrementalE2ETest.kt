@@ -19,8 +19,6 @@ import me.tbsten.analysis.code.gen.e2e.support.probeArray
 import me.tbsten.analysis.code.gen.e2e.support.probeValue
 import me.tbsten.analysis.code.gen.e2e.support.readProbeLines
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testing.gradle.GradleFixture
 import me.tbsten.analysis.code.gen.testprocessors.TpAnnotationsSource
 import org.gradle.testkit.runner.TaskOutcome
@@ -79,7 +77,7 @@ class IncrementalE2ETest : E2ESpec({
         fixture.build(task).task(task)?.outcome shouldBe TaskOutcome.UP_TO_DATE
     }
 
-    case("INC-03", "Level 2 isolating: A.kt を変えると AImpl だけ再生成し、BImpl は再利用する（処理ログで確認）", pending = PendingCase(Milestone.M2)) {
+    case("INC-03", "Level 2 isolating: A.kt を変えると AImpl だけ再生成し、BImpl は再利用する（処理ログで確認）") {
         val probe = probeFile()
         val fixture =
             acg45Project(processors = "Mapper,Probe", probeOut = probe) {
@@ -232,7 +230,7 @@ class IncrementalE2ETest : E2ESpec({
         lastRound1Files(probe) shouldContainExactlyInAnyOrder setOf("A.kt", "B.kt")
     }
 
-    case("INC-10", "コンパイラオプションが変わると再処理される", pending = PendingCase(Milestone.M2)) {
+    case("INC-10", "コンパイラオプションが変わると再処理される") {
         val probe = probeFile()
         val fixture =
             acg45Project(processors = "Mapper,Probe", probeOut = probe) {
@@ -245,7 +243,7 @@ class IncrementalE2ETest : E2ESpec({
         lastRound1Files(probe) shouldContainExactlyInAnyOrder setOf("A.kt", "B.kt")
     }
 
-    case("INC-11", "上流 SourceSet の生成物が変わると下流が再処理される", pending = PendingCase(Milestone.M2)) {
+    case("INC-11", "上流 SourceSet の生成物が変わると下流が再処理される") {
         // F-KMP 相当の最小構成（commonMain → jvmMain）。commonMain の生成物が変わると jvmMain のタスクが再実行される
         val fixture =
             acg45Project {
@@ -277,7 +275,7 @@ class IncrementalE2ETest : E2ESpec({
         result.task(":analysisCodeGenJvmMainSourceSet")?.outcome shouldBe TaskOutcome.SUCCESS
     }
 
-    case("INC-12", "Processor が宣言した外部入力（リソースファイル）が変わると再処理される", pending = PendingCase(Milestone.M2)) {
+    case("INC-12", "Processor が宣言した外部入力（リソースファイル）が変わると再処理される") {
         // 外部入力（src/main/resources/tp-resource.properties）を Processor が宣言して読む。
         // TP-Resource にはまだ外部入力の宣言が無い。保留を外す前に TP-Resource に足す（ADR-027 の後継、テストの期待は変えない）
         val probe = probeFile()
@@ -302,7 +300,7 @@ class IncrementalE2ETest : E2ESpec({
         lastRound1Files(probe) shouldContain "G.kt"
     }
 
-    case("INC-16", "マルチモジュールで :lib を変えると :app が必要な分だけ再処理される", pending = PendingCase(Milestone.M2)) {
+    case("INC-16", "マルチモジュールで :lib を変えると :app が必要な分だけ再処理される") {
         val probe = probeFile()
         val fixture =
             acg45Project(processors = "Mapper,Probe", probeOut = probe) {
