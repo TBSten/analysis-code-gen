@@ -677,6 +677,25 @@ internal class AnalysisCodegenKotlinWiring(
             return static.map { value -> directories(value).filterNot(::isGenerated).distinct().sorted() }
         }
         androidVariantSources[name] = AndroidVariantSources(kotlin = staticDirs("getKotlin"), java = staticDirs("getJava"))
+        registerGeneratedDirToVariant(name, sources)
+    }
+
+    /**
+     * この Variant の生成ディレクトリを Variant API のソース（`variant.sources.kotlin`）にも登録する（GRD-14）。
+     * 生成タスクは評価のあとに登録するので、タスクを渡す `addGeneratedSourceDirectory` は使えず、決まったパスを静的に足す。
+     * 生成タスクと compile の順序は、Compilation の compile タスクの入力（[registerCompilationUnit]）が保つ。
+     */
+    private fun registerGeneratedDirToVariant(
+        variantName: String,
+        sources: Any,
+    ) {
+        runCatching {
+            val kotlin = sources.javaClass.getMethod("getKotlin").invoke(sources) ?: return
+            val dir = generatedRoot.get().asFile.resolve("${AnalysisCodegenNaming.compilationOutputDir(variantName)}/kotlin")
+            kotlin.javaClass.getMethod("addStaticSourceDirectory", String::class.java).invoke(kotlin, dir.absolutePath)
+        }.onFailure { e ->
+            project.logger.warn("analysisCodeGen: Variant '$variantName' のソースに生成ディレクトリを登録できなかった（${e.javaClass.simpleName}: ${e.message}）")
+        }
     }
 
     private fun directories(value: Any?): List<File> =
