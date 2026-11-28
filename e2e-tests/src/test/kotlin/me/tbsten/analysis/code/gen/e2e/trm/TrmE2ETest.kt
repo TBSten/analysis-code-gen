@@ -5,13 +5,11 @@ import io.kotest.matchers.string.shouldContain
 import me.tbsten.analysis.code.gen.e2e.support.Fixture
 import me.tbsten.analysis.code.gen.e2e.support.fixtureProject
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import org.gradle.testkit.runner.TaskOutcome
 
 // 5.7 停止と出力の検証（TRM）のうち E2E のケース。I は engine-tests
 class TrmE2ETest : E2ESpec({
-    case("TRM-07", "既存ソースと同じ FQN の宣言を生成したら、原因が分かる診断を出す", PendingCase(Milestone.M2)) {
+    case("TRM-07", "既存ソースと同じ FQN の宣言を生成したら、原因が分かる診断を出す") {
         val p =
             fixtureProject(Fixture.JVM) {
                 // TP-Mapper が作る fixture.jvm.UserMapper を手で書いておく

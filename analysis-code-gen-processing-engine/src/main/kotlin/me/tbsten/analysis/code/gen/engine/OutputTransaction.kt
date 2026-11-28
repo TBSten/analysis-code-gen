@@ -242,10 +242,14 @@ internal class OutputTransaction(
     /**
      * ラウンドの Validate と Round Commit。重複は error を出して null を返す（その場合、このラウンドの生成物は staging に書かない）。
      */
-    fun validateAndCommit(): RoundCommit? {
+    fun validateAndCommit(declarationConflicts: (List<Entry>) -> Boolean = { false }): RoundCommit? {
         val entries = synchronized(this) { staged.toList().also { staged.clear() } }
         val added = mutableListOf<Entry>()
-        var failed = false
+        // 既存ソースとの FQN の衝突（TRM-07）。新しいパスの Kotlin だけ見る（書き直しの検査は下の when が持つ）
+        // 同じキーに複数書いたものは、下の when が「同じ出力先」の error にするので、FQN の衝突は見ない
+        val duplicatedKeys = entries.groupBy { it.key }.filterValues { it.size > 1 }.keys
+        var failed =
+            declarationConflicts(entries.filter { it.kind == OutputKind.Kotlin && it.key !in committed && it.key !in duplicatedKeys })
         for ((key, group) in entries.groupBy { it.key }) {
             val processors = group.map { it.processorName }.distinct()
             val previous = committed[key]

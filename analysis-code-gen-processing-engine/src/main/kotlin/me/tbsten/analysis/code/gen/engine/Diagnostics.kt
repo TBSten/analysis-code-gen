@@ -45,8 +45,20 @@ internal class DiagnosticCollector(
             } else {
                 ""
             }
-        report(Diagnostic.Severity.Error, "$phase で例外が出た: ${cause.stackTraceToString().trimEnd()}$hint", processorName)
+        val mutation =
+            if (generateSequence(cause) { it.cause }.any(::isPsiMutationAttempt)) {
+                "\nProcessor が解析環境（PSI）を書き換えようとした。Processor に公開しているのは読み取りだけで、" +
+                    "ソースを変えるときは CodeGenerator で生成する（API-10）。"
+            } else {
+                ""
+            }
+        report(Diagnostic.Severity.Error, "$phase で例外が出た: ${cause.stackTraceToString().trimEnd()}$hint$mutation", processorName)
     }
+
+    /** PSI の書き換えが失敗した例外か。解析環境には書き換えの実装（KtPsiMutationService など）を入れていないので、この形で落ちる。 */
+    private fun isPsiMutationAttempt(t: Throwable): Boolean =
+        t.message.orEmpty().let { "Cannot mutate" in it || "KtPsiMutationService" in it } ||
+            t::class.java.name.endsWith("IncorrectOperationException")
 
     private fun locate(element: PsiElement): Pair<String?, Int?> =
         runCatching {

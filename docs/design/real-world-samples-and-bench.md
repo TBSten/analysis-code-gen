@@ -12,6 +12,7 @@
 - 生成コードを使う実行時テストを `src/test` に置く。Native 版は KSP2 と同じ件数のテストを通す
 - `src/main/kotlin` は 1 ファイル 1 宣言・ファイル名 = 宣言名
 - 上流のテストスイートは `fixtures/real-world/init/ksp-to-bridge.init.gradle.kts` で KSP を Bridge に差し替えて流す
+- Native 書き直し版は `real-world-ports/<id>`（cream・moshi・koin）。範囲外は error にする（ADR-071・079）。混在は `-Pacg.fixture.mix=KOI:native,CRM:bridge`（ADR-080）
 
 ## ベンチ
 

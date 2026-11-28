@@ -56,7 +56,10 @@ public interface AnalysisEnvironmentFactory {
 public interface AnalysisModuleGraph {
     public val modules: Set<ModuleId>
 
-    /** [module] に dependsOn で（直接・間接に）依存するモジュール。[module] 自身は含まない。 */
+    /**
+     * [module] の変更で無効化が要るモジュール（dependsOn の下流と、friend の関係にある test など。[module] 自身は含まない）。
+     * 環境に入っていない SourceSet（兄弟の Compilation のもの）も含む（ADR-081）。
+     */
     public fun dependents(module: ModuleId): Set<ModuleId>
 }
 

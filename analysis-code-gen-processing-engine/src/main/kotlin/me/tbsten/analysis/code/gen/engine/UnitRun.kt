@@ -59,6 +59,9 @@ internal class UnitRun(
 
     private var rounds = 0
 
+    /** defer を呼んだ場所（DeferredSymbol は同じインスタンスがラウンドをまたいで持ち越される）。 */
+    private val deferOrigins: MutableMap<DeferredSymbol, String> = java.util.Collections.synchronizedMap(java.util.IdentityHashMap())
+
     /** 作れた Processor（失敗時に onError を呼ぶ相手）。 */
     private val processors = mutableListOf<EngineProcessor>()
 
@@ -133,6 +136,7 @@ internal class UnitRun(
                         options = processorOptions,
                         deferred = restored[processor].orEmpty(),
                         sink = sink,
+                        deferOrigins = deferOrigins,
                     )
                 try {
                     processor.process(EngineRoundContextImpl(native, sink, access))
@@ -143,7 +147,10 @@ internal class UnitRun(
                 }
                 native.deferredByProcessor.takeIf { it.isNotEmpty() }?.let { defers[processor] = it }
             }
-            val commit = outputs.validateAndCommit()
+            val commit =
+                outputs.validateAndCommit { entries ->
+                    DeclarationConflicts(env, diagnostics).report(files.visibleKotlin(owner), entries)
+                }
             if (commit == null || diagnostics.hasErrors) return fail()
             pending = defers
 
@@ -334,7 +341,9 @@ internal class UnitRun(
                 if (!ok) {
                     diagnostics.report(
                         Diagnostic.Severity.Warning,
-                        "defer したシンボルを復元できないので落とす（元の宣言が消えた可能性）: ${d.pointer}${d.payload?.let { "（payload: $it）" } ?: ""}",
+                        "${processor.name} が defer したシンボルを復元できないので落とす（元の宣言が消えた可能性）: ${d.pointer}${d.payload?.let {
+                            "（payload: $it）"
+                        } ?: ""}（defer した場所: ${deferOrigins[d] ?: "不明"}）",
                         processor.name,
                     )
                 }
