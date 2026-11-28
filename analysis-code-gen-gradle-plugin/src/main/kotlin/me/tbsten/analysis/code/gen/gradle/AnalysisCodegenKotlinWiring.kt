@@ -314,8 +314,9 @@ internal class AnalysisCodegenKotlinWiring(
         androidVariantSources[compilation.name]?.takeIf { compilation.platformType == KotlinPlatformType.androidJvm }?.let { android ->
             t.sources.from(project.files(android.all).asFileTree.matching { it.include("**/*.kt", "**/*.java") })
         }
+        val upstream = upstreamNames(closure, ownSourceSet)
         closure
-            .filter { it.name != ownSourceSet }
+            .filter { it.name != ownSourceSet && (upstream == null || it.name in upstream) }
             .mapNotNull { sourceSetUnits[it.name] }
             .forEach { upstream ->
                 t.upstreamGenerated.from(upstream.flatMap { it.kotlinOutputDir }, upstream.flatMap { it.javaOutputDir })
@@ -324,6 +325,25 @@ internal class AnalysisCodegenKotlinWiring(
         t.compileClasspath.from(androidBootClasspath(compilation))
         t.friendPaths.from(compilation.associatedCompilations.map { it.output.classesDirs })
         jvmLauncher(compilation)?.let(t.javaLauncher::convention)
+    }
+
+    /**
+     * SourceSet 単位の実行が上流として読む SourceSet の名前（自分の `dependsOn` を遡ったもの）。Compilation 単位なら null（全部）。
+     * Compilation に含まれる下流の SourceSet まで上流にすると、1 ターゲットだけの階層で commonMain と jvmMain のタスクが循環する（PBT-04）。
+     */
+    private fun upstreamNames(
+        closure: Set<KotlinSourceSet>,
+        ownSourceSet: String?,
+    ): Set<String>? {
+        if (ownSourceSet == null) return null
+        val own = closure.firstOrNull { it.name == ownSourceSet } ?: return emptySet()
+        val names = linkedSetOf<String>()
+        val queue = ArrayDeque(own.dependsOn)
+        while (queue.isNotEmpty()) {
+            val next = queue.removeFirst()
+            if (names.add(next.name)) queue.addAll(next.dependsOn)
+        }
+        return names
     }
 
     /**
@@ -379,6 +399,7 @@ internal class AnalysisCodegenKotlinWiring(
         ownSourceSet: String?,
     ): String {
         val compilationName = AnalysisCodegenNaming.compilationUnitName(compilation.target.targetNameForModel(), compilation.name)
+        val upstream = upstreamNames(compilation.allKotlinSourceSets, ownSourceSet)
         val sourceSets =
             androidSourceSetModel(compilation)?.let(::listOf) ?: compilation.allKotlinSourceSets.sortedBy { it.name }.map { s ->
                 val javaRoots = javaRoots(s)
@@ -389,7 +410,7 @@ internal class AnalysisCodegenKotlinWiring(
                     javaSourceRoots = javaRoots.map(::rel),
                     dependsOn = s.dependsOn.map { it.name }.sorted(),
                     upstreamGeneratedRoots =
-                        if (s.name != ownSourceSet && s.name in sourceSetUnits) {
+                        if (s.name != ownSourceSet && s.name in sourceSetUnits && (upstream == null || s.name in upstream)) {
                             val dir = AnalysisCodegenNaming.sourceSetOutputDir(s.name)
                             listOf("$GENERATED/$dir/kotlin", "$GENERATED/$dir/java")
                         } else {

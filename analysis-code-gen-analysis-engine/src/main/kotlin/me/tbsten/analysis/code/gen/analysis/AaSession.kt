@@ -281,6 +281,7 @@ internal class AaSession private constructor(
                                         addFriendDependency(friends)
                                         if (jdk != null && sourceSet.platform != PlatformKind.Common) addRegularDependency(jdk)
                                         sourceSet.dependsOn.forEach { addDependsOnDependency(sourceModules.getValue(it)) }
+                                        sourceSet.friendOf.forEach { addFriendDependency(sourceModules.getValue(it)) }
                                         addSourceRoots(view.sourceRoots(sourceSet, includeJava = isJvm))
                                     }.build()
                             sourceModules[sourceSet.name] = module
@@ -501,6 +502,8 @@ internal class ModelView(
                 if (!visited.add(name)) return
                 val sourceSet = sourceSetsByName[name] ?: error("SourceSet $name が ProjectModel に無い")
                 sourceSet.dependsOn.forEach(::visit)
+                // friend は friend 依存として参照するので、先に作る
+                sourceSet.friendOf.forEach(::visit)
                 add(sourceSet)
             }
             compilation.sourceSets.forEach(::visit)

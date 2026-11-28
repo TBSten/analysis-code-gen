@@ -349,6 +349,9 @@ class KmpE2ETest : E2ESpec({
                     kmp.resolve("build.gradle.kts").readText().replace("namespace = \"fixture.kmp\"", "namespace = \"fixture.kmp.shared\""),
                 )
                 edit("settings.gradle.kts") { it.replace("include(\":lib\", \":app\")", "include(\":lib\", \":app\", \":shared\")") }
+                // ⭐️ 注釈のクラスが :lib と :shared で重なると D8 が落ちるので、注釈は :shared だけに置き :lib から使う
+                delete("lib/src/main/kotlin/me/tbsten/analysis/code/gen/tp/TpAnnotations.kt")
+                edit("lib/build.gradle.kts") { it + "\ndependencies {\n    api(project(\":shared\"))\n}\n" }
                 edit("app/build.gradle.kts") {
                     it.replace(
                         "implementation(project(\":lib\"))",
