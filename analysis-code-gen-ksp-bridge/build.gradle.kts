@@ -58,6 +58,8 @@ kotlin {
             "org.jetbrains.kotlin.analysis.api.KaPlatformInterface",
             "org.jetbrains.kotlin.analysis.api.permissions.KaAllowProhibitedAnalyzeFromWriteAction",
             "com.google.devtools.ksp.KspExperimental",
+            // KS 実装クラスが ksp-bridge-api の HybridAnalysisAccess を実装する（ADR-017）
+            "me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi",
         )
     }
 }

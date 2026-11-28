@@ -16,7 +16,7 @@
  */
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/symbol/kotlin/AbstractKSDeclarationImpl.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: パッケージ名のみ変更
+// Modifications: パッケージ名を変更。Hybrid API 用に HybridAnalysisAccess を実装（KSDeclaration、ADR-017・ADR-076）
 package me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin
 
 import me.tbsten.analysis.code.gen.ksp.bridge.InternalKSPException
@@ -25,6 +25,7 @@ import me.tbsten.analysis.code.gen.ksp.bridge.common.lazyMemoizedSequence
 import me.tbsten.analysis.code.gen.ksp.bridge.common.toKSModifiers
 import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.java.KSAnnotationJavaImpl
 import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.util.toKSModifiers
+import me.tbsten.analysis.code.gen.ksp.hybrid.HybridAnalysisAccess
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFile
@@ -53,8 +54,12 @@ import org.jetbrains.kotlin.analysis.api.symbols.typeParameters
 import org.jetbrains.kotlin.psi.KtAnnotated
 import org.jetbrains.kotlin.psi.KtModifierListOwner
 
-abstract class AbstractKSDeclarationImpl : KSDeclaration, Deferrable {
+abstract class AbstractKSDeclarationImpl : KSDeclaration, Deferrable, HybridAnalysisAccess {
     abstract val ktDeclarationSymbol: KaDeclarationSymbol
+
+    // Hybrid API: block には対応する KaDeclarationSymbol を渡す
+    override fun <R> withAnalysisOf(target: Any, block: org.jetbrains.kotlin.analysis.api.KaSession.(Any) -> R): R =
+        analyze { block(ktDeclarationSymbol) }
 
     override val origin: Origin by lazy {
         mapAAOrigin(ktDeclarationSymbol)

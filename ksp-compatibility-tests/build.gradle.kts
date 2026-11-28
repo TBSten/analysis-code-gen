@@ -13,6 +13,8 @@ dependencies {
     "ksptImplementation"(libs.ksp.api)
     "ksptImplementation"(libs.ksp.aa.embeddable)
     "ksptImplementation"(kotlin("reflect"))
+    // Bridge 用に実装型を替えた Processor（kspt/bridge/、ADR-078）が Bridge の ResolverAAImpl・KSTypeImpl を型として使う
+    "ksptImplementation"(project(":analysis-code-gen-ksp-bridge"))
 
     // K 側はコンパイラ（kct fork が持つ kotlin-compiler-embeddable）と KSP2 だけで動く
     testImplementation(project(":analysis-code-gen-testing-kct"))
@@ -35,7 +37,11 @@ dependencies {
 val aaRuntimeFirst: Configuration by configurations.creating {
     isTransitive = false
 }
-dependencies { aaRuntimeFirst(libs.bundles.aa.runtime) }
+dependencies {
+    aaRuntimeFirst(libs.bundles.aa.runtime)
+    // Bridge の型（ResolverAAImpl など）を使う kspt のコンパイルが AA の型を解決するため（実行時は test タスクが先頭に置く）
+    "ksptCompileOnly"(files(aaRuntimeFirst))
+}
 
 kotlin {
     compilerOptions {
