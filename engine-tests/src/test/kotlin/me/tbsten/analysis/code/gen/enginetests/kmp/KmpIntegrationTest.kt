@@ -43,7 +43,7 @@ class KmpIntegrationTest : IntegrationSpec({
         all shouldBe listOf("Jvm.kt")
     }
 
-    case("KMP-10", "Processing Scope を明示的に広げると上流（commonMain の expect）を処理できるが、出力先は jvmMain のまま", PendingCase(Milestone.M1)) {
+    case("KMP-10", "Processing Scope を明示的に広げると上流（commonMain の expect）を処理できるが、出力先は jvmMain のまま") {
         var all: List<String>? = null
         var owner: String? = null
         val result =
@@ -80,7 +80,8 @@ class KmpIntegrationTest : IntegrationSpec({
         result.isSuccess shouldBe true
         // 出力の所有者は jvmMain の実行単位（ADR-013）
         owner shouldBe "jvmMain"
-        result.generatedFiles.keys shouldBe setOf("kotlin/c/platformActual.kt")
+        // ⭐️ SourceSet が 2 つ以上なので、キーの先頭に出力先の SourceSet 名が付く（ADR-036・061・074）
+        result.generatedFiles.keys shouldBe setOf("jvmMain/kotlin/c/platformActual.kt")
     }
 
     case("KMP-15", "テストからの friend 依存: commonTest の解析で commonMain の internal が解決される", PendingCase(Milestone.M2)) {
