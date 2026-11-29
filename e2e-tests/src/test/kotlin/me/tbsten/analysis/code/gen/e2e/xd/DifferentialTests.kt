@@ -40,6 +40,7 @@ import me.tbsten.analysis.code.gen.testfoundation.DiffSpec
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
 import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PendingCase
+import me.tbsten.analysis.code.gen.testfoundation.PendingReason
 
 // 5.29 三者差分テスト（XD）。ハーネスは :differential（ADR-023）、入力はカタログ（ADR-020）と :pbt の Arb（ADR-022）
 // XD-01 は ACG-40、XD-03・16・17 は ACG-42 が書いた。XD-05・10 は Native の Provider の型に触れるので :engine-tests、
@@ -105,7 +106,6 @@ class DifferentialDiffTest : DiffSpec({
     case(
         "XD-04",
         "Processor 単体 × カタログの全パターンで、K と B の生成コード・リソースが正規化後に一致する",
-        pending = PendingCase(Milestone.M2),
     ) {
         val h = harness(bridge = ComparisonPolicy.forBridge(DiffMilestone.M2), withNative = false)
         acgCheckExhaustive("XD-04 単体 × 全パターンで K と B が一致", singleProcessorInputs(), id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
@@ -116,7 +116,7 @@ class DifferentialDiffTest : DiffSpec({
     case(
         "XD-06",
         "Processor 2 個の全ペア（順番の入れ替えを含む）で、K / B / N の出力が XD-04・XD-05 と同じ基準で一致する",
-        pending = PendingCase(Milestone.M2),
+        pending = PendingCase(Milestone.M2, PendingReason.Adr(99)),
     ) {
         val h = harness(ComparisonPolicy.forBridge(DiffMilestone.M2), ComparisonPolicy.forNative(DiffMilestone.M2))
         // 30 通りの順序付きペア × そのペアに合うパターン 1 つずつ（userProjectEdgecases）
@@ -138,7 +138,7 @@ class DifferentialDiffTest : DiffSpec({
     case(
         "XD-07",
         "Processor ごとの全オプション値と、オプション値の全ペアで、K / B / N の出力が一致する",
-        pending = PendingCase(Milestone.M2),
+        pending = PendingCase(Milestone.M2, PendingReason.Adr(99)),
     ) {
         val h = harness()
         val inputs =
@@ -161,7 +161,7 @@ class DifferentialDiffTest : DiffSpec({
     case(
         "XD-08",
         "ビルドの成否とコンパイラ診断（誤った入力を含む）が K / B / N で一致する",
-        pending = PendingCase(Milestone.M2),
+        pending = PendingCase(Milestone.M2, PendingReason.Adr(99)),
     ) {
         val strict = ComparisonPolicy(required = setOf(Aspect.BuildResult, Aspect.Diagnostics))
         val h = harness(strict, strict)
@@ -196,8 +196,8 @@ class DifferentialDiffTest : DiffSpec({
         }
     }
 
-    case("XD-13", "Logger 出力（レベル・位置・文言）が K と B で一致する", pending = PendingCase(Milestone.M3)) {
-        val h = harness(bridge = ComparisonPolicy(required = setOf(Aspect.Logs)))
+    case("XD-13", "Logger 出力（レベル・位置・文言）が K と B で一致する") {
+        val h = harness(bridge = ComparisonPolicy(required = setOf(Aspect.Logs)), withNative = false)
         acgCheckExhaustive("XD-13 Logger 出力が K と B で一致", singleProcessorInputs(), id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
             val result = h.run(p.toDiffInput(set))
             withClue(result.report()) {
@@ -223,8 +223,8 @@ class DifferentialDiffTest : DiffSpec({
         }
     }
 
-    case("XD-15", "ラウンド数と各ラウンドの生成ファイルが K と B で一致する", pending = PendingCase(Milestone.M3)) {
-        val h = harness(bridge = ComparisonPolicy(required = setOf(Aspect.Rounds)))
+    case("XD-15", "ラウンド数と各ラウンドの生成ファイルが K と B で一致する") {
+        val h = harness(bridge = ComparisonPolicy(required = setOf(Aspect.Rounds)), withNative = false)
         acgCheckExhaustive("XD-15 ラウンドが K と B で一致", singleProcessorInputs(), id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
             val result = h.run(p.toDiffInput(set))
             withClue(result.report()) {

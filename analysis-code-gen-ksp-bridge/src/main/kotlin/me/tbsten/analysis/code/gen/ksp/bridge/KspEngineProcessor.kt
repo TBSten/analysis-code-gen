@@ -119,17 +119,14 @@ internal class KspEngineProcessor(
             resolver.currentProcessor = processor
 
             deferred =
-                try {
-                    runProcessor {
-                        processor
-                            .process(resolver)
-                            .filter { it.origin == Origin.KOTLIN || it.origin == Origin.JAVA }
-                            .filterIsInstance<Deferrable>()
-                            .mapNotNull(Deferrable::defer)
-                    }
-                } finally {
-                    codeGenerator.closeUnclosed()
+                runProcessor {
+                    processor
+                        .process(resolver)
+                        .filter { it.origin == Origin.KOTLIN || it.origin == Origin.JAVA }
+                        .filterIsInstance<Deferrable>()
+                        .mapNotNull(Deferrable::defer)
                 }
+            codeGenerator.flushUnclosed()
         }
     }
 
@@ -143,8 +140,8 @@ internal class KspEngineProcessor(
         codeGenerator.begin(context.output, codeGenerator.knownFiles)
         try {
             runProcessor { processor.finish() }
+            codeGenerator.flushUnclosed()
         } finally {
-            codeGenerator.closeUnclosed()
             cleanUp()
         }
     }

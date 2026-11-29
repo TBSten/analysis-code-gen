@@ -99,7 +99,130 @@ class NormalizationTest : UnitSpec({
             output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Error, "bad", "com/a/A.kt:7", true))),
         ) shouldBe true
 
+        // K（kct）の `<作業>/sources/…` と B・N の `<作業>/project/src/<SourceSet>/kotlin/…`、生成物の `ksp/sources/kotlin/…` と
+        // `project/build/analysisCodeGen/staging/<単位>/kotlin/…` は、置き場所の違いなので同じ位置にそろえる
+        same(
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Error, "bad", "/runk/sources/com/a/A.kt:7", true)),
+                listOf("/runk"),
+            ),
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Error, "bad", "/runb/project/src/main/kotlin/com/a/A.kt:7", true)),
+                listOf("/runb"),
+            ),
+        ) shouldBe true
+        same(
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Warning, "w", "/runk/ksp/sources/kotlin/G.kt:2", true)),
+                listOf("/runk"),
+            ),
+            output(
+                emptyMap(),
+                listOf(
+                    DiagnosticRecord(
+                        DiagnosticRecord.Severity.Warning,
+                        "w",
+                        "/runb/project/build/analysisCodeGen/staging/main/kotlin/G.kt:2",
+                        true,
+                    ),
+                ),
+                listOf("/runb"),
+            ),
+        ) shouldBe true
+
+        // Logger の文言に出る Object の識別ハッシュ（実行のたびに変わる）
+        same(
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "skip definition -> Foo\$Bar@efcc45c3 -> module", null, true)),
+            ),
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "skip definition -> Foo\$Bar@1b2d9a07 -> module", null, true)),
+            ),
+        ) shouldBe true
+
+        // Logger の文言に出る所要時間（「in 2.96s」）
+        same(
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Warning, "Koin Configuration Generated in 4.165842924s", null, true)),
+            ),
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Warning, "Koin Configuration Generated in 573.930684ms", null, true)),
+            ),
+        ) shouldBe true
+
+        // Processor の例外の stack trace: Processor 側の frame は同じなので残り、KSP2・Bridge・テスト基盤の frame（実行系ごとに違う）は消える
+        val processorFrames = "Error preparing X: boom\ncom.squareup.Foo.run(Foo.kt:84)\ncom.squareup.Bar.process(Bar.kt:92)\n"
+        same(
+            output(
+                emptyMap(),
+                listOf(
+                    DiagnosticRecord(
+                        DiagnosticRecord.Severity.Error,
+                        processorFrames + "me.tbsten.analysis.code.gen.differential.ProcessorRecorder.process(ProcessorRecorder.kt:73)\n" +
+                            "com.google.devtools.ksp.impl.KotlinSymbolProcessing.execute(KotlinSymbolProcessing.kt:636)\n" +
+                            "java.base/java.lang.reflect.Method.invoke(Method.java:580)",
+                        null,
+                        true,
+                    ),
+                ),
+            ),
+            output(
+                emptyMap(),
+                listOf(
+                    DiagnosticRecord(
+                        DiagnosticRecord.Severity.Error,
+                        processorFrames + "me.tbsten.analysis.code.gen.differential.ProcessorRecorder.process(ProcessorRecorder.kt:73)\n" +
+                            "me.tbsten.analysis.code.gen.ksp.bridge.KspEngineProcessor.process(KspEngineProcessor.kt:122)\n" +
+                            "\tat me.tbsten.analysis.code.gen.engine.UnitRun.run(UnitRun.kt:87)\n... 12 more",
+                        null,
+                        true,
+                    ),
+                ),
+            ),
+        ) shouldBe true
+
         // ---- 残す: 本質的な差 ----
+
+        // 識別ハッシュ以外の違い（名前・ハッシュに見えない @ の後ろ）は残る
+        same(
+            output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "skip -> Foo@efcc45c3", null, true))),
+            output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "skip -> Bar@efcc45c3", null, true))),
+        ) shouldBe false
+        same(
+            output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "annotated @Inject here", null, true))),
+            output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "annotated @Named here", null, true))),
+        ) shouldBe false
+
+        // 所要時間に見えない数字（件数など）は残る
+        same(
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Warning, "found 1650 definitions in 4 modules", null, true)),
+            ),
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Warning, "found 1650 definitions in 5 modules", null, true)),
+            ),
+        ) shouldBe false
+
+        // Processor 自身の frame の違い（行番号・呼び出し元）と、例外の文言の違いは残る
+        for (other in listOf(
+            processorFrames.replace("Foo.kt:84", "Foo.kt:85"),
+            processorFrames.replace("Bar.process", "Baz.process"),
+            processorFrames.replace("boom", "bang"),
+        )) {
+            same(
+                output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Error, processorFrames, null, true))),
+                output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Error, other, null, true))),
+            ) shouldBe false
+        }
 
         // 中身の 1 文字の違い（行頭のインデントを含む）
         acgCheckAll("XD-16 中身の 1 文字の違いは残る", Arb.bind(linesArb, Arb.int(0..1000)) { l, i -> l to i }, prIterations = 200) { (lines, seed) ->
@@ -174,5 +297,43 @@ class NormalizationTest : UnitSpec({
         OutputComparator.compare(k, b, setOf(Aspect.GeneratedResources)).shouldBeEmpty()
         OutputComparator.compare(k, b, setOf(Aspect.GeneratedSources, Aspect.BuildResult)).shouldNotBeEmpty()
         k shouldNotBe b
+    }
+    // ADR-099: ビルドが両方とも失敗したときは、失敗するまでに残った生成物の違い（KSP2 は残し、出力のトランザクションは残さない）を比べない
+    "両方が失敗したビルドは生成物を比べず、成否と診断は比べる" {
+        val k = normalizer.normalize(output(mapOf("kotlin/A.kt" to "partial"), success = false))
+        val b = normalizer.normalize(output(emptyMap(), success = false))
+        OutputComparator.compare(k, b, setOf(Aspect.GeneratedSources, Aspect.GeneratedResources)).shouldBeEmpty()
+        // 片方だけが失敗したときは、成否の不一致と、生成物の不一致の両方が出る
+        val bOk = normalizer.normalize(output(emptyMap(), success = true))
+        OutputComparator
+            .compare(k, bOk, setOf(Aspect.BuildResult, Aspect.GeneratedSources))
+            .map { it.aspect }
+            .toSet() shouldBe setOf(Aspect.BuildResult, Aspect.GeneratedSources)
+    }
+    // ADR-099: kct は KSP のエラーのあともコンパイルを続けるが、analysisCodeGen は生成に失敗した時点で止まる
+    "Processor が失敗した両方失敗のビルドは、コンパイラの診断を比べず、Logger の出力は比べる" {
+        val log = DiagnosticRecord(DiagnosticRecord.Severity.Error, "bad", fromProcessor = true)
+        val kotlinc = DiagnosticRecord(DiagnosticRecord.Severity.Error, "One type argument expected", location = "source.kt:5")
+        val k = normalizer.normalize(output(emptyMap(), listOf(kotlinc, log), success = false))
+        val b = normalizer.normalize(output(emptyMap(), listOf(log), success = false))
+        OutputComparator.compare(k, b, setOf(Aspect.Diagnostics)).shouldBeEmpty()
+        // 例外は kct が診断に出さず、Bridge は Error の診断にする
+        val crash = DiagnosticRecord(DiagnosticRecord.Severity.Error, "ラウンド 1 の process で例外が出た: java.lang.NullPointerException")
+        val kCrash = normalizer.normalize(output(emptyMap(), emptyList(), success = false))
+        val bCrash = normalizer.normalize(output(emptyMap(), listOf(crash), success = false))
+        OutputComparator.compare(kCrash, bCrash, setOf(Aspect.Diagnostics)).shouldBeEmpty()
+        // Processor が失敗していない両方失敗（kotlinc のエラー）は、診断を比べる
+        val kPlain = normalizer.normalize(output(emptyMap(), listOf(kotlinc), success = false))
+        val bPlain = normalizer.normalize(output(emptyMap(), emptyList(), success = false))
+        OutputComparator.compare(kPlain, bPlain, setOf(Aspect.Diagnostics)).shouldNotBeEmpty()
+        // Logger の出力は比べる
+        val bNoLog = normalizer.normalize(output(emptyMap(), emptyList(), success = false))
+        OutputComparator.compare(k, bNoLog, setOf(Aspect.Logs)).shouldNotBeEmpty()
+    }
+    // ADR-099: 集合として使われる @MetaApplication の configurations の並びは本質ではない
+    "@MetaApplication の configurations の並びを揃え、中身は消さない" {
+        fun meta(list: String) = output(mapOf("kotlin/KoinMeta.kt" to "@MetaApplication(x=1,configurations=[$list],y=2)\nfun a() {}\n"))
+        same(meta("\"b\",\"a\""), meta("\"a\",\"b\"")) shouldBe true
+        same(meta("\"a\",\"b\""), meta("\"a\",\"c\"")) shouldBe false
     }
 })
