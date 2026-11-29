@@ -15,6 +15,7 @@ import me.tbsten.analysis.code.gen.pbt.run.acgCheckAll
 import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PbtSpec
 import me.tbsten.analysis.code.gen.testfoundation.PendingCase
+import me.tbsten.analysis.code.gen.testfoundation.PendingReason
 import me.tbsten.analysis.code.gen.testing.CodegenTestResult
 import me.tbsten.analysis.code.gen.testing.TestEngine
 import me.tbsten.analysis.code.gen.testing.runCodegenTest
@@ -107,7 +108,7 @@ class ProcessorConfigPbtTest : PbtSpec({
     case(
         "PBT-05",
         "ランダムな Processor 構成（連鎖の段数・defer・出力の形）で、必ず停止し、生成物が実行順に依存しない",
-        pending = PendingCase(Milestone.M2),
+        pending = PendingCase(Milestone.M2, PendingReason.Adr(99)),
     ) {
         acgCheckAll("PBT-05 Processor の構成によらず停止し、生成物が実行順に依存しない", Arb.processorConfig()) { config ->
             // withTimeout が切れたら停止しなかったとして失敗する

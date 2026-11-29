@@ -55,8 +55,17 @@ private object XdLoader
  * jar の一覧は system property `acg.realProcessors.<ID>`（パス区切り）で渡す。e2e-tests のビルドが processors.toml の版で解決して渡す（ADR-037）
  */
 internal fun loadRealKspProvider(id: ProcessorId): SymbolProcessorProvider {
-    // ClassLoader は Processor ごとに 1 つを使い回す。入力ごとに作ると、カタログの全件（ACG-68）を流すあいだにクラスの領域が溢れる
-    val loader = realProcessorLoaders.getOrPut(id) { realProcessorLoader(id) }
+    // ClassLoader は Processor ごとに 1 つを使い回す。入力ごとに作ると、カタログの全件（ACG-68）を流すあいだにクラスの領域が溢れる。
+    // ただし Koin の Processor は、前の実行で見たオプション（生成先のパッケージなど）をクラスの static に持ち越すので、
+    // 入力の順番で結果が変わり、K の結果のキャッシュも汚れる。Koin だけは実行ごとに新しい ClassLoader で読む（ADR-099）
+    val loader =
+        if (id in
+            FRESH_LOADER_PROCESSORS
+        ) {
+            realProcessorLoader(id)
+        } else {
+            realProcessorLoaders.getOrPut(id) { realProcessorLoader(id) }
+        }
     // 親（テストの classpath）にあるテスト用 Processor も ServiceLoader に見えるので、この jar から読んだものだけを取る
     val providers = ServiceLoader.load(SymbolProcessorProvider::class.java, loader).filter { it::class.java.classLoader === loader }
     check(providers.size == 1) { "${id.catalogName} の SymbolProcessorProvider が 1 つでない: ${providers.map { it::class.java.name }}" }
@@ -64,6 +73,9 @@ internal fun loadRealKspProvider(id: ProcessorId): SymbolProcessorProvider {
 }
 
 private val realProcessorLoaders = java.util.concurrent.ConcurrentHashMap<ProcessorId, ClassLoader>()
+
+/** 実行をまたいで状態を持ち越すので、実行ごとに ClassLoader を作り直す Processor。 */
+private val FRESH_LOADER_PROCESSORS = setOf(ProcessorId.KOI)
 
 private fun realProcessorLoader(id: ProcessorId): ClassLoader {
     val paths = systemPaths("acg.realProcessors.${id.name}")
@@ -141,13 +153,22 @@ internal fun ProjectSpec.toDiffInput(
         classpath = set.order.flatMap(::catalogRuntimeClasspath).distinct(),
     )
 
-/** 比べる強さを指定したハーネス。K は K 結果キャッシュ付き（ADR-023）。 */
+/**
+ * 比べる強さを指定したハーネス。K は K 結果キャッシュ付き（ADR-023）。
+ * [withNative] が false なら N を動かさない（K と B だけを比べるケース。N の結果で落ちたり、時間を使ったりしない）。
+ */
 internal fun harness(
     bridge: ComparisonPolicy = ComparisonPolicy.forBridge(),
     native: ComparisonPolicy = ComparisonPolicy.forNative(),
+    withNative: Boolean = true,
 ): DifferentialHarness =
     DifferentialHarness(
-        runners = listOf(KspReferenceRunner(FileKResultStore.default()), BridgeRunner(), NativeRunner()),
+        runners =
+            listOfNotNull(
+                KspReferenceRunner(FileKResultStore.default()),
+                BridgeRunner(),
+                NativeRunner().takeIf { withNative },
+            ),
         policies = mapOf(EngineKind.B to bridge, EngineKind.N to native),
     )
 
