@@ -1,0 +1,9 @@
+{
+"workflow": "ci",
+"runId": "46234709118",
+"sha": "116d97066fc366584b8169ba0ee56381fc76c921",
+"event": "push",
+"conclusion": "failure",
+"finishedAt": "2026-11-29T07:19:54Z",
+"cases": {}
+}
