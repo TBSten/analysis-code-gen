@@ -79,6 +79,23 @@ jobs:
           if [ -n "$TAGS" ]; then args+=("-Pacg.kotest.tags=$TAGS"); fi
           if [ "$RUN_PENDING" = "true" ]; then args+=(-Pacg.runPending=true -Pacg.pendingTimeoutSeconds=3000); fi
           ./gradlew :e2e-tests:test --continue --console=plain "${args[@]}"
+      - name: Show results
+        # アーティファクトを落とせない環境でも比率が読めるよう、ログと Job Summary に出す
+        if: always()
+        run: |
+          {
+            echo '### bench results.tsv'
+            echo '```'
+            cat build/acg/bench/results.tsv 2>/dev/null || echo "（結果なし）"
+            echo '```'
+            for f in e2e-tests/build/acg/pending-runs/*.tsv; do
+              [ -f "$f" ] || continue
+              echo "### $f"
+              echo '```'
+              cat "$f"
+              echo '```'
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Check regression
         id: regression
         if: always() && github.event.inputs.tags == ''
