@@ -30,8 +30,8 @@ import org.jetbrains.kotlin.platform.isWasm
 import org.jetbrains.kotlin.platform.jvm.isJvm
 import org.jetbrains.kotlin.platform.konan.isNative
 import org.jetbrains.kotlin.psi.KtClassOrObject
+import org.jetbrains.kotlin.psi.KtDeclarationContainer
 import org.jetbrains.kotlin.psi.KtFile
-import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.types.Variance
 
 /**
@@ -79,13 +79,25 @@ internal fun KaSession.classesWith(
     annotationFqn: String,
 ): List<Pair<KtClassOrObject, KaClassLikeSymbol>> {
     val classId = classIdOf(annotationFqn)
+    val shortName = classId.shortClassName.asString()
     return files
-        .flatMap { it.collectDescendantsOfType<KtClassOrObject>() }
-        .mapNotNull { psi ->
+        .flatMap { file ->
+            // ⭐️ 注釈の短い名前が PSI に無いクラスはシンボルを作らず飛ばす（Native の利点。import の別名があるファイルは全件を見る）
+            val aliased = file.importDirectives.any { it.aliasName != null }
+            // ⭐️ 宣言の木だけをたどる（collectDescendantsOfType は AST を読み込み直すので遅い）
+            file.nestedClasses().filter { aliased || it.hasAnnotationNamed(shortName) }.toList()
+        }.mapNotNull { psi ->
             val symbol = psi.symbol as? KaClassLikeSymbol ?: return@mapNotNull null
             if (classId in symbol.annotations) psi to symbol else null
         }.sortedBy { it.second.classId?.asFqNameString() }
 }
+
+/** ファイル・クラスの宣言から、入れ子のクラス（companion・enum entry を含む）まで順にたどる。関数の中のローカルクラスは含まない（KSP と同じ範囲）。 */
+private fun KtDeclarationContainer.nestedClasses(): Sequence<KtClassOrObject> =
+    declarations.asSequence().filterIsInstance<KtClassOrObject>().flatMap { sequenceOf(it) + it.nestedClasses() }
+
+/** PSI だけで見た、短い名前が [shortName] の注釈（`@a.b.Name` も末尾で比べる）。解決はしない。 */
+private fun KtClassOrObject.hasAnnotationNamed(shortName: String): Boolean = annotationEntries.any { it.shortName?.asString() == shortName }
 
 /** 名前付き引数の定数値。省略された引数（既定値）は null。 */
 internal fun annotationArgument(
