@@ -132,7 +132,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # e2e-tests のテストクラスを 3 個に分け、Kotlin ごとに並列に流す（ACG-86、ADR-106）。分け方は -Pacg.testShard=i/n（acg.tests.gradle.kts）。
+  # e2e-tests のテストクラスを 4 個に分け、Kotlin ごとに並列に流す（ACG-86、ADR-106）。分け方は -Pacg.testShard=i/n（acg.tests.gradle.kts）。
   # 分割を増やすときは matrix.shard と -Pacg.testShard の n を一緒に変える
   e2e:
     needs: plan
@@ -142,8 +142,8 @@ jobs:
       fail-fast: false
       matrix:
         kotlin: ${{ fromJSON(needs.plan.outputs.kotlin) }}
-        shard: [0, 1, 2]
-    name: e2e (Kotlin ${{ matrix.kotlin }}, ${{ matrix.shard }}/3)
+        shard: [0, 1, 2, 3]
+    name: e2e (Kotlin ${{ matrix.kotlin }}, ${{ matrix.shard }}/4)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -165,9 +165,9 @@ jobs:
       - name: メモリの記録を始める（ACG-86）
         run: |
           nohup bash -c 'while true; do echo "== $(date +%H:%M:%S) $(free -m | awk "/Mem:/ {print \"used=\" \$3 \"MB avail=\" \$7 \"MB\"}")"; ps -eo rss,args --sort=-rss | head -4 | cut -c1-160; sleep 60; done' > "$RUNNER_TEMP/mem.log" 2>&1 &
-      - name: e2e-tests（分割 ${{ matrix.shard }}/3）
+      - name: e2e-tests（分割 ${{ matrix.shard }}/4）
         timeout-minutes: 35
-        run: ./gradlew :e2e-tests:test -Pacg.kotlin=${{ matrix.kotlin }} -Pacg.testShard=${{ matrix.shard }}/3 --continue --console=plain
+        run: ./gradlew :e2e-tests:test -Pacg.kotlin=${{ matrix.kotlin }} -Pacg.testShard=${{ matrix.shard }}/4 --continue --console=plain
       - name: テストの所要時間とメモリの推移（ACG-86）
         if: always()
         run: |

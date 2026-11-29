@@ -15,10 +15,9 @@ import io.kotest.matchers.string.shouldContain
 import me.tbsten.analysis.code.gen.e2e.support.ANALYSIS_API_REPOSITORIES
 import me.tbsten.analysis.code.gen.e2e.support.TestReport
 import me.tbsten.analysis.code.gen.e2e.support.copyProject
+import me.tbsten.analysis.code.gen.e2e.support.docsFixtureInitScript
 import me.tbsten.analysis.code.gen.e2e.support.repoRoot
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testing.CodegenTestSpec
 import me.tbsten.analysis.code.gen.testing.TestEngine
 import me.tbsten.analysis.code.gen.testing.gradle.gradleFixture
@@ -273,7 +272,7 @@ class TestingFrameworkE2ETest : E2ESpec({
         report.failures shouldBe 0
     }
 
-    case("TST-08", "本家 kotlin-compile-testing からの移行手順がドキュメントどおりに動く", pending = PendingCase(Milestone.M3)) {
+    case("TST-08", "本家 kotlin-compile-testing からの移行手順がドキュメントどおりに動く") {
         // ドキュメントの移行ガイドのコード例の出所（ADR-031）: fixtures/docs/migrate-kct/{before,after}。
         // before は本家 kotlin-compile-testing、after はガイドの手順を当てたもの。同じテストが同じ件数だけ通る
         val docs = repoRoot.resolve("fixtures/docs/migrate-kct")
@@ -285,7 +284,8 @@ class TestingFrameworkE2ETest : E2ESpec({
                     GradleRunner
                         .create()
                         .withProjectDir(dir)
-                        .withArguments("test", "--stacktrace")
+                        // docs のフィクスチャは plugin・testing の成果物を build/fixture-repo から読む（docsFixtureInitScript、DOC-05 と同じ）
+                        .withArguments("test", "--stacktrace", "--init-script", docsFixtureInitScript(dir).absolutePath)
                         .forwardOutput()
                         .build()
                 result.task(":test")?.outcome shouldBe TaskOutcome.SUCCESS

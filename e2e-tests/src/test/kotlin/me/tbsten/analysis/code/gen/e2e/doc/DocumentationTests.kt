@@ -13,8 +13,6 @@ import me.tbsten.analysis.code.gen.e2e.support.docsFixtureInitScript
 import me.tbsten.analysis.code.gen.e2e.support.gradleArgs
 import me.tbsten.analysis.code.gen.e2e.support.repoRoot
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testfoundation.UnitSpec
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
@@ -41,7 +39,7 @@ private fun buildDocsFixture(
     name: String,
     vararg tasks: String,
 ): Pair<File, BuildResult> {
-    val dir = Files.createTempDirectory("acg-docs-$name").toFile()
+    val dir = Files.createTempDirectory("acg-docs-${name.replace('/', '-')}").toFile()
     copyProject(repoRoot.resolve("fixtures/docs/$name"), dir)
     val result =
         GradleRunner
@@ -173,7 +171,7 @@ class DocumentationE2ETest : E2ESpec({
         }
     }
 
-    case("DOC-05", "移行ガイドの手順どおりに選定 Processor を移行すると、RW の E2E が通る", pending = PendingCase(Milestone.M3)) {
+    case("DOC-05", "移行ガイドの手順どおりに選定 Processor を移行すると、RW の E2E が通る") {
         snippetsShouldMatch()
 
         // 1. ガイド本文の例（fixtures/docs/migration/README.md の期待どおり）: 移行前（KSP）と Bridge で同じ出力・同じ生成物
