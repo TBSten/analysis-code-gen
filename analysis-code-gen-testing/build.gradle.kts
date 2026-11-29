@@ -3,11 +3,18 @@
 plugins {
     id("acg.library")
     id("acg.dokka")
+    id("acg.fixture-publish")
 }
 
 dependencies {
     api(project(":analysis-code-gen-processor-api"))
-    api(project(":analysis-code-gen-testing-kct"))
+    // ksp(provider) の引数の型
+    api(libs.ksp.api)
+    // AnalysisCodegen のテストが AA Standalone を動かす実行時の一式（ADR-060）。利用者のテストの classpath に載せる。
+    // 同名の org.jetbrains.kotlin.cli.* は for-ide 側を読ませたいので、kotlin-compiler-embeddable（kct 経由）より前に並べる:
+    // POM の依存の順が利用者の classpath の順になるので、AA を先に、kct を後に宣言する（どちらも implementation = 利用者の compile には出さない）
+    implementation(libs.bundles.aa.runtime) { isTransitive = false }
+    implementation(project(":analysis-code-gen-testing-kct"))
     implementation(project(":analysis-code-gen-processing-engine"))
     // ksp(provider) を Bridge で回す（ADR-017・050）。エンジンは ServiceLoader で Frontend を見つける
     runtimeOnly(project(":analysis-code-gen-ksp-bridge"))
