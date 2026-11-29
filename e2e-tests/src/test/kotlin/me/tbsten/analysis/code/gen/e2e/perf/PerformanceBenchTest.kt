@@ -195,7 +195,6 @@ class PerformanceBenchTest : BenchSpec({
     case(
         "PERF-09",
         "同じ処理を Native 版で書いたとき、Bridge 版より速い（Bridge のオーバーヘッドを計測して表示）",
-        pending = PendingCase(Milestone.M2),
     ) {
         // TP-* の Native 版と KSP 版は同じ生成物を作る（ADR-027）。TP-Body は KSP 版が無いので両側から外す
         val dir = generateLarge(files = 1000)
