@@ -166,7 +166,12 @@ class BridgeSuiteDiffTest : DiffSpec({
     ) {
         // KSPT-* の 1 件 1 件は ksp-compatibility-tests の KsptBridgeTest がケースとして Bridge で流す（ADR-024・064・098）。
         // BRG-07 はその集計（ADR-117）: 取り込んだ全件（M1〜M3）が Bridge で保留なしに有効で、一覧（case-status.csv）と過不足がない
-        fun ids(path: String) = File(Acg45Repo.root, path).readLines().drop(1).filter { it.isNotBlank() }.map { it.substringBefore(',') }
+        fun ids(path: String) =
+            File(Acg45Repo.root, path)
+                .readLines()
+                .drop(1)
+                .filter { it.isNotBlank() }
+                .map { it.substringBefore(',') }
 
         val imported = ids("ksp-compatibility-tests/src/test/resources/kspt/cases.csv")
         imported.shouldNotBeEmpty()
