@@ -34,7 +34,8 @@ object BridgeKsptRunner {
         features: KsptFeatures,
         workDir: File,
     ): String {
-        require(data.nativeTarget == null) { "Kotlin/Native の KSPT は Bridge ではまだ流さない（M1 の範囲外、ADR-056）" }
+        // Kotlin/Native は Native のライブラリ（KLIB のメタデータ）と Native のプラットフォームで解析する（M3、ACG-85）
+        val native = data.nativeTarget != null
         workDir.deleteRecursively()
         val outDirs = mutableMapOf<String, File>()
         for (lib in data.libraryModules) {
@@ -45,11 +46,13 @@ object BridgeKsptRunner {
         val root = File(workDir, main.name)
         val (kotlinSrc, javaSrc) = Ksp2KsptRunner.writeSources(main, root)
         val processor = Ksp2KsptRunner.newProcessor(data, features, bridge = true)
-        val libraries = main.dependencies.map { outDirs.getValue(it) } + Ksp2KsptRunner.runtimeLibraries()
+        // Native は K（KSPNativeConfig）と同じく依存モジュールの KLIB だけを渡す。JVM の標準ライブラリは渡さない
+        val libraries = main.dependencies.map { outDirs.getValue(it) } + if (native) emptyList() else Ksp2KsptRunner.runtimeLibraries()
         val friends = main.friends.map { outDirs.getValue(it) }
         // 実行単位・SourceSet の名前を KSP2 に渡すモジュール名（`// COMPILER MODULE NAME:`）にそろえる。internal の名前の mangle に出るため
         val unitName = main.compilerModuleName
-        val model = model(unitName, root, kotlinSrc, javaSrc, libraries, friends, data.jvmTarget ?: "1.8")
+        val platform = if (native) PlatformKind.Native else PlatformKind.Jvm
+        val model = model(unitName, root, kotlinSrc, javaSrc, libraries, friends, data.jvmTarget ?: "1.8", platform)
         val component = InstanceProcessorComponent("kspt:${data.processorName}", listOf(processor))
         val result = AnalysisCodegenEngine().run(EngineRequest(model, unitName, forceFull = true, extraComponents = listOf(component)))
         val lines =
@@ -72,25 +75,27 @@ object BridgeKsptRunner {
         libraries: List<File>,
         friends: List<File>,
         jvmTarget: String,
+        platform: PlatformKind,
     ): ProjectModel {
+        val jvm = platform == PlatformKind.Jvm
         val compilation =
             CompilationModel(
                 name = unitName,
                 targetName = "",
                 compilationName = "main",
-                platform = PlatformKind.Jvm,
+                platform = platform,
                 defaultSourceSet = unitName,
                 sourceSets = listOf(unitName),
                 classpath = (libraries + friends).map { it.absolutePath },
                 friendPaths = friends.map { it.absolutePath },
-                jdkHome = Ksp2KsptRunner.jdkHome.absolutePath,
+                jdkHome = if (jvm) Ksp2KsptRunner.jdkHome.absolutePath else null,
                 compilerOptions =
                     CompilerOptionsModel(
                         languageVersion = Ksp2KsptRunner.LANGUAGE_VERSION,
                         apiVersion = Ksp2KsptRunner.LANGUAGE_VERSION,
                         optIns = emptyList(),
                         freeArgs = emptyList(),
-                        jvmTarget = jvmTarget,
+                        jvmTarget = if (jvm) jvmTarget else null,
                     ),
             )
         val out = "kspTest"
@@ -115,7 +120,7 @@ object BridgeKsptRunner {
                 listOf(
                     SourceSetModel(
                         name = unitName,
-                        platform = PlatformKind.Jvm,
+                        platform = platform,
                         kotlinSourceRoots = listOf(kotlinSrc.relativeTo(root).invariantSeparatorsPath),
                         javaSourceRoots = listOf(javaSrc.relativeTo(root).invariantSeparatorsPath),
                         dependsOn = emptyList(),

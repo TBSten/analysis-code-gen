@@ -159,3 +159,11 @@ KSPT-RecordJavaGetAllMembers
 KSPT-RecordJavaOverrides
 KSPT-RecordJavaResolutions
 KSPT-RecordJavaSupertypes
+# ACG-85（ADR-098）: Kotlin/Native の 6 件（KLIB のメタデータ + Native のプラットフォーム）と、PluginException を使う PluginProblemReporter
+KSPT-NativeContextParameterNames
+KSPT-NativeTest
+KSPT-NativePackageDeclarations
+KSPT-NativePackageDeclarationsMultiRound
+KSPT-NativeAnnotationDefaultValue
+KSPT-NativeAnnotationDefaultValueTypes
+KSPT-PluginProblemReporter
