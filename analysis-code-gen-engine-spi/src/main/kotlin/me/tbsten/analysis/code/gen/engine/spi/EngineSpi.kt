@@ -81,6 +81,12 @@ public interface EngineProcessor {
     public val supportsLevel2: Boolean get() = false
 
     /**
+     * `aggregating` な出力を「どれかの入力が変わったら」作り直すか（ADR-091）。
+     * false（既定）は ADR-015 の規則（列挙したファイルが変わった・Scope のファイルが増減した）。KSP2 は「どの入力が変わっても」と広いので、KSP Bridge は true にする。
+     */
+    public val aggregatingOnAnyChange: Boolean get() = false
+
+    /**
      * `KaSymbol` / `KaType` を `analyze { }` の外で使うことの検出（LIF-02、ADR-081）で、Processor の実装側（エンジンの内部）が
      * 遅延して使うことを許すクラスのパッケージ接頭辞。Processor のコードが直接使うことだけを検出したい Bridge が返す（ADR-090）。
      * 空なら、`analyze { }` の外での利用はすべて検出する。

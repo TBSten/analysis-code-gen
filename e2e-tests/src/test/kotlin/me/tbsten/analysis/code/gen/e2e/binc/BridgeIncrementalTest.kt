@@ -17,8 +17,6 @@ import me.tbsten.analysis.code.gen.e2e.support.probeValue
 import me.tbsten.analysis.code.gen.e2e.support.readProbeLines
 import me.tbsten.analysis.code.gen.testfoundation.DiffSpec
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testing.TestEngine
 import me.tbsten.analysis.code.gen.testing.gradle.GradleFixture
 import me.tbsten.analysis.code.gen.testing.runCodegenScenario
@@ -172,7 +170,7 @@ private fun dirtyAfterChange(
 }
 
 class BridgeIncrementalDiffTest : DiffSpec({
-    case("BINC-03", "同じ変更に対して KSP2 と同じ dirty なファイル集合を計算する", pending = PendingCase(Milestone.M3)) {
+    case("BINC-03", "同じ変更に対して KSP2 と同じ dirty なファイル集合を計算する") {
         val changes: List<Pair<String, GradleFixture.() -> Unit>> =
             listOf(
                 "isolating の入力を変える" to { kotlin("src/main/kotlin/com/example/A.kt", mappedClass("A", props = "val id: Long")) },

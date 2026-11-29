@@ -2,6 +2,7 @@
 
 package me.tbsten.analysis.code.gen.enginetests.binc
 
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.types.shouldBeInstanceOf
 import me.tbsten.analysis.code.gen.incremental.DirtyFileCalculator
 import me.tbsten.analysis.code.gen.incremental.IncrementalPlan
@@ -33,5 +34,20 @@ class BridgeIncrementalEngineTest : IntegrationSpec({
         DirtyFileCalculator().plan(previous, current) { _, _ -> null }.shouldBeInstanceOf<IncrementalPlan.Full>()
         // 追跡できたとき（空集合）は増分のまま
         DirtyFileCalculator().plan(previous, current) { _, _ -> emptySet() }.shouldBeInstanceOf<IncrementalPlan.Incremental>()
+    }
+
+    // ⭐️ ID の無い補助テスト（ADR-091）
+    "aggregating は、Bridge ならどの入力が変わっても依存ソースが dirty になり、それ以外は列挙したファイルが変わったときだけ" {
+        val sources = mapOf("A.kt" to "1", "B.kt" to "1", "Base.kt" to "1")
+        val previous =
+            State(
+                InputSnapshot(sources, "g", emptyMap()),
+                listOf(OutputRecord("kotlin/Registry.kt", "ksp:test", OutputDependencyKind.Aggregating, setOf("A.kt", "B.kt"), emptySet())),
+            )
+        val current = InputSnapshot(sources + ("Base.kt" to "2"), "g", emptyMap())
+        val bridge = DirtyFileCalculator().plan(previous, current, setOf("ksp:test")) { _, _ -> emptySet() }
+        bridge.shouldBeInstanceOf<IncrementalPlan.Incremental>().dirtySources.shouldContainExactlyInAnyOrder("A.kt", "B.kt", "Base.kt")
+        val native = DirtyFileCalculator().plan(previous, current) { _, _ -> emptySet() }
+        native.shouldBeInstanceOf<IncrementalPlan.Incremental>().dirtySources.shouldContainExactlyInAnyOrder("Base.kt")
     }
 })

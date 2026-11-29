@@ -46,6 +46,9 @@ internal class KspEngineProcessor(
 
     // 出力の依存は Dependencies をエンジンが記録し、型の解決を通じた暗黙の依存は名前の参照で追う（ADR-088）
     override val supportsLevel2: Boolean get() = true
+
+    /** KSP2 の aggregating は、どの入力が変わっても作り直す（ADR-091）。 */
+    override val aggregatingOnAnyChange: Boolean get() = true
     override val incremental: IncrementalParticipant = BridgeNameReferenceParticipant()
 
     private val codeGenerator = BridgeCodeGenerator()
