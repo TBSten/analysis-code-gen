@@ -40,12 +40,14 @@ abstract class AcgSpec(
      * テスト名は `[ID] title` になり、kotest Tag に ID・種別（`kind-E` など）・保留なら `pending` とマイルストーンが付く。
      * [pending] を渡すと skip される（`-Pacg.runPending=true` のときだけ中身を実行し、結果を記録する）。
      * [os] を渡すと、その OS で動いているときだけ流れる（[CaseOs]、ADR-089）。
+     * [slow] を渡すと kotest Tag `slow` が付き、PR の build からは外れて `-Pacg.slow=true` の専用 job だけが流す（ADR-092）。
      */
     fun case(
         id: String,
         title: String,
         pending: PendingCase? = null,
         os: CaseOs? = null,
+        slow: Boolean = false,
         test: suspend TestScope.() -> Unit,
     ) {
         require(CaseDeclaration.ID_PATTERN.matches(id)) { "ケース ID の書式が違う: '$id'（例: INC-14, RW-ALL-I1, INC-14a, KSPT-Hello）" }
@@ -62,6 +64,7 @@ abstract class AcgSpec(
                     add(NamedTag("pending-${pending.milestone.name}"))
                 }
                 if (os != null) add(NamedTag(os.tag))
+                if (slow) add(NamedTag("slow"))
             }
         val runPending = CaseRuntime.runPending
         val shard = if (runPending) CaseRuntime.pendingShard else null

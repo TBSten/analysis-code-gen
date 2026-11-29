@@ -7,9 +7,7 @@ import me.tbsten.analysis.code.gen.e2e.support.SampleEngine
 import me.tbsten.analysis.code.gen.e2e.support.copyProject
 import me.tbsten.analysis.code.gen.e2e.support.generatedFiles
 import me.tbsten.analysis.code.gen.e2e.support.gradleArgs
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PbtSpec
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import org.gradle.testkit.runner.GradleRunner
 import java.io.File
 import java.nio.file.Files
@@ -66,7 +64,13 @@ private fun applyHistory(
                 val source = root.resolve(edit.from)
                 val name = source.nameWithoutExtension
                 val target = source.resolveSibling("$name${edit.suffix}.kt")
-                target.writeText(source.readText().replace(Regex("\\b$name\\b"), "$name${edit.suffix}"))
+                // Touch で足した関数（h<seed>s<step>）も写されるので、宣言名と一緒に改名して同じパッケージ内の重複を避ける
+                target.writeText(
+                    source
+                        .readText()
+                        .replace(Regex("\\b$name\\b"), "$name${edit.suffix}")
+                        .replace(Regex("\\b(h\\d+s\\d+)\\b"), "$1${edit.suffix}"),
+                )
                 added += target.relativeTo(root).invariantSeparatorsPath
             }
             is Edit.Touch -> root.resolve(edit.file).appendText("\n\npublic fun ${edit.marker}(): Int = ${edit.marker.length}\n")
@@ -129,7 +133,7 @@ class RealWorldIncrementalPbtTest : PbtSpec({
     case(
         "RW-ALL-I1",
         "Native 版（cream.kt・Moshi・Koin）: 代表的な変更履歴（20 履歴）のあとの増分結果がクリーンビルドと一致する",
-        pending = PendingCase(Milestone.M2),
+        slow = true,
     ) {
         listOf("CRM", "MSH", "KOI").forEach { incrementalShouldEqualClean(HistoryTarget(it), SampleEngine.Native) }
     }
@@ -138,7 +142,7 @@ class RealWorldIncrementalPbtTest : PbtSpec({
     case(
         "RW-ALL-I1",
         "Bridge 版（6 つすべて。Room は Android サンプル）: 代表的な変更履歴（20 履歴）のあとの増分結果がクリーンビルドと一致する",
-        pending = PendingCase(Milestone.M2),
+        slow = true,
     ) {
         (listOf("CRM", "MSH", "KOI", "KIN", "DAG").map(::HistoryTarget) + ROOM_ANDROID).forEach {
             incrementalShouldEqualClean(it, SampleEngine.Bridge)

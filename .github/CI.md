@@ -6,7 +6,7 @@
 
 | ワークフロー | いつ | 中身 | 知らせ方 |
 |---|---|---|---|
-| `ci.yml` | PR・main への push | 軽い検査（script。doc-lint を含む）、`./gradlew build`（test・ktlint を含む）を Kotlin 2 版で | PR のチェック。必須は `ci-ok` だけ |
+| `ci.yml` | PR・main への push | 軽い検査（script。doc-lint を含む）、`./gradlew build`（test・ktlint を含む）を Kotlin 2 版で、`rw-incremental`（`slow` ケース、ADR-092） | PR のチェック。必須は `ci-ok` だけ |
 | `nightly.yml` | 毎日 04:00 JST | 全 Kotlin 版の build、macOS、保留中ケースの実行（4 分割・1 件 5 分まで、ADR-057） | issue `nightly-failure` / `unexpected-pass` |
 | `bench.yml` | 毎日 06:30 JST | 性能・メモリのベンチ（種別 B。PERF・MEM-03・RW-ALL-P1）。KSP2 以下の判定と、前回比 10% の退行検出（ADR-084） | issue `bench-regression` |
 | `kotlin-upstream.yml` | 毎日 08:00 JST | Maven Central の Kotlin と `gradle/kotlin-versions.txt` の差 | issue `kotlin-upstream` |
@@ -28,6 +28,7 @@ issue は同じラベルで 1 つだけ開き、続けて落ちたらコメン�
 |---|---|---|
 | `acg.kotlin` | 一覧の最新 stable | テスト対象の Kotlin 版。CI の matrix がこれを切り替える |
 | `acg.bench` | `false` | `true` でベンチ（種別 B）だけを流す。既定ではベンチは流さない（共有ランナーで揺れるため。`bench.yml` が使う。ADR-084） |
+| `acg.slow` | `false` | `true` で `case(slow = true)` のケース（今は RW-ALL-I1）だけを流す。既定では流さない（`build` の timeout を超えるため。`ci.yml` の `rw-incremental` job が使う。ADR-092） |
 | `acg.runPending` | `false` | `true` で保留中のケースも実行し、通ったら `build/acg/unexpected-pass/*.txt` に `ID<TAB>テスト名` を書く（ACG-37） |
 
 ## テストを弱める変更の検出
