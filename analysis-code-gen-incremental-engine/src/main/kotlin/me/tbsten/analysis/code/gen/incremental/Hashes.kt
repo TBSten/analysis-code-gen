@@ -33,10 +33,12 @@ public object Hashes {
                 entry
                     .walkTopDown()
                     .filter { it.isFile }
-                    .sortedBy { it.relativeTo(entry).invariantSeparatorsPath }
-                    .forEach {
-                        digest.update(it.relativeTo(entry).invariantSeparatorsPath.toByteArray())
-                        digest.update(ofFile(it).toByteArray())
+                    // ⭐️ 相対パスは 1 回だけ求める（比較のたびに求めると、ファイルの多いディレクトリで遅い。ACG-86）
+                    .map { it to it.relativeTo(entry).invariantSeparatorsPath }
+                    .sortedBy { (_, relative) -> relative }
+                    .forEach { (file, relative) ->
+                        digest.update(relative.toByteArray())
+                        digest.update(ofFile(file).toByteArray())
                     }
                 hex(digest.digest())
             }
@@ -53,7 +55,17 @@ public object Hashes {
         return hex(digest.digest())
     }
 
-    private fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
+    // ⭐️ 1 バイトごとに文字列を作らない（ファイルごとに呼ばれ、1,000 ファイルで確保が目立つ。ACG-86）
+    private fun hex(bytes: ByteArray): String {
+        val digits = "0123456789abcdef"
+        val chars = CharArray(bytes.size * 2)
+        for (i in bytes.indices) {
+            val v = bytes[i].toInt() and 0xff
+            chars[i * 2] = digits[v ushr 4]
+            chars[i * 2 + 1] = digits[v and 0x0f]
+        }
+        return String(chars)
+    }
 }
 
 /**
