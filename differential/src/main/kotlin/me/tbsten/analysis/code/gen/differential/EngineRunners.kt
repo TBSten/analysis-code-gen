@@ -1,5 +1,6 @@
 package me.tbsten.analysis.code.gen.differential
 
+import me.tbsten.analysis.code.gen.processor.AnalysisCodegenProcessorProvider
 import me.tbsten.analysis.code.gen.testing.CodegenDiagnostic
 import me.tbsten.analysis.code.gen.testing.CodegenTestResult
 import me.tbsten.analysis.code.gen.testing.TestEngine
@@ -90,13 +91,18 @@ public class BridgeRunner : EngineRunner {
             } catch (e: NotImplementedError) {
                 return EngineRun.Unavailable(engine, "analysisCodeGen のエンジンが未実装（P2）: ${e.message}")
             }
-        return EngineRun.Completed(engine, result.toRunOutput(workingDir, recorder), RunMetrics(elapsedMillis(start)))
+        return EngineRun.Completed(
+            engine,
+            result.toRunOutput(workingDir, recorder.logs(), recorder.roundRecords(workingDir)),
+            RunMetrics(elapsedMillis(start)),
+        )
     }
 }
 
 /**
- * N: analysisCodeGen + Native 移植版。analysis-code-gen-processor-api（ACG-34）と Native の TestProcessor（ADR-021）が入るまでは
- * いつも [EngineRun.Unavailable]。入ったら [DiffProcessor.nativeProviderClass] を読み込んで動かす。
+ * N: analysisCodeGen + Native 移植版（ADR-023・037）。[DiffProcessor.nativeProviderClass] の名前で Provider を読み込み、
+ * [TestEngine.AnalysisCodegen] に Native Processor として渡す。移植版の無い Processor（Room など）が 1 つでもあれば動かさない。
+ * Provider は Processor の jar とは別に、テストの classpath（real-world-ports の各モジュール）にあるものを読む。
  */
 public class NativeRunner : EngineRunner {
     override val engine: EngineKind = EngineKind.N
@@ -104,8 +110,23 @@ public class NativeRunner : EngineRunner {
     override fun run(input: DiffInput): EngineRun {
         val missing = input.processors.filter { it.nativeProviderClass == null }.map { it.id }
         if (missing.isNotEmpty()) return EngineRun.Unavailable(engine, "Native 版の無い Processor がある: $missing")
-        return EngineRun.Unavailable(engine, "Native Processor を testing から動かす口が未実装（analysis-code-gen-processor-api 待ち、ADR-021）")
+        val start = System.nanoTime()
+        val recorder = NativeRecorder()
+        val workingDir = Files.createTempDirectory("acg-diff-n").toFile()
+        try {
+            val result =
+                runCodegenTest(TestEngine.AnalysisCodegen) {
+                    configure(input, workingDir, null)
+                    input.processors.forEach { p -> native(recorder.wrap(nativeProvider(checkNotNull(p.nativeProviderClass)))) }
+                }
+            return EngineRun.Completed(engine, result.toRunOutput(workingDir, recorder.logs(), null), RunMetrics(elapsedMillis(start)))
+        } finally {
+            workingDir.deleteRecursively()
+        }
     }
+
+    private fun nativeProvider(className: String): AnalysisCodegenProcessorProvider =
+        Class.forName(className).getDeclaredConstructor().newInstance() as AnalysisCodegenProcessorProvider
 }
 
 /** K の実体: KSP2 で 1 回動かし、Logger とラウンドを記録して [RunOutput] にする。 */
@@ -113,7 +134,8 @@ public fun runKsp2(input: DiffInput): RunOutput {
     val workingDir = Files.createTempDirectory("acg-diff-k").toFile()
     val recorder = ProcessorRecorder()
     return try {
-        runCodegenTest(TestEngine.Ksp2) { configure(input, workingDir, recorder) }.toRunOutput(workingDir, recorder)
+        runCodegenTest(TestEngine.Ksp2) { configure(input, workingDir, recorder) }
+            .toRunOutput(workingDir, recorder.logs(), recorder.roundRecords(workingDir))
     } finally {
         workingDir.deleteRecursively()
     }
@@ -122,7 +144,7 @@ public fun runKsp2(input: DiffInput): RunOutput {
 private fun me.tbsten.analysis.code.gen.testing.CodegenTestSpec.configure(
     input: DiffInput,
     workingDir: File,
-    recorder: ProcessorRecorder,
+    recorder: ProcessorRecorder?,
 ) {
     this.workingDir = workingDir
     input.sources.forEach { s ->
@@ -130,8 +152,8 @@ private fun me.tbsten.analysis.code.gen.testing.CodegenTestSpec.configure(
             if (s.path.endsWith(".java")) java(s.path, s.content) else kotlin(s.path, s.content)
         }
     }
-    // 毎回新しい Provider を作り、記録用に包む
-    input.processors.forEach { p -> ksp(recorder.wrap(checkNotNull(p.ksp).invoke())) }
+    // 毎回新しい Provider を作り、記録用に包む（N は Native の Provider を呼び出し側が足す）
+    if (recorder != null) input.processors.forEach { p -> ksp(recorder.wrap(checkNotNull(p.ksp).invoke())) }
     options.putAll(input.options)
     classpath.addAll(input.classpath)
     languageVersion = input.languageVersion
@@ -140,11 +162,17 @@ private fun me.tbsten.analysis.code.gen.testing.CodegenTestSpec.configure(
 // KSP2 が Logger のエラーに付け足す決まり文句。B / N には無いので比べない
 private const val KSP_ERROR_BANNER = "Error occurred in KSP, check log for detail"
 
+private fun ProcessorRecorder.roundRecords(workingDir: File): List<RoundRecord> {
+    val generatedRoot = workingDir.resolve("ksp/sources")
+    return rounds().mapIndexed { i, files -> RoundRecord(i + 1, files.map { f -> roundFileKey(f, generatedRoot) }) }
+}
+
+/** [rounds] が null の実行系（N）はラウンドを比べない。 */
 private fun CodegenTestResult.toRunOutput(
     workingDir: File,
-    recorder: ProcessorRecorder,
+    logs: List<DiagnosticRecord>,
+    rounds: List<RoundRecord>?,
 ): RunOutput {
-    val logs = recorder.logs()
     // kct の診断には Logger の出力も（位置を文言に繋げた形で）入っているので、記録した Logger の出力を 1 件ずつ取り除いて
     // コンパイラの診断だけを残す
     val pending = logs.map { it.kctForm() }.toMutableList()
@@ -158,11 +186,6 @@ private fun CodegenTestResult.toRunOutput(
             } else {
                 true
             }
-        }
-    val generatedRoot = workingDir.resolve("ksp/sources")
-    val rounds =
-        recorder.rounds().mapIndexed { i, files ->
-            RoundRecord(i + 1, files.map { f -> roundFileKey(f, generatedRoot) })
         }
     return RunOutput(
         success = isSuccess,
