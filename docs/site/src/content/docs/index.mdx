@@ -1,6 +1,7 @@
 ---
 title: 概要
 description: analysisCodeGen は、Kotlin Analysis API を Processor から直接使える、KMP ファーストなコード生成フレームワークです。
+fixture: .
 ---
 
 :::note[レビューで判断してほしいこと]
@@ -20,15 +21,19 @@ KSP2 の実行基盤を受け継ぎ、KMP の SourceSet ごとの生成と、KSP
 
 KSP は独自の解析 API（`KSDeclaration` など）を持ちますが、analysisCodeGen は持ちません。Processor は AA の `analyze { }` でそのまま解析します。
 
-```kotlin
+```kotlin title="fixtures/docs/quick-start/hello-processor/src/main/kotlin/com/example/hello/HelloProcessor.kt"
 override fun process(context: AnalysisCodegenRoundContext) {
     for (file in context.newFiles) {
         analyze(file) {
-            // KaSymbol・KaType・関数の本体まで、AA の機能をそのまま使える
+            file.declarations.filterIsInstance<KtClassOrObject>()
+                .filter { it.classSymbol?.annotations?.contains(HELLO) == true }
+                .forEach { generateHello(context, file, it.name!!) }
         }
     }
 }
 ```
+
+`analyze { }` の中では、`KaSymbol`・`KaType`・関数の本体まで、AA の機能をそのまま使えます。
 
 ラウンドの管理、生成物の管理、増分処理はフレームワークが受け持ちます。
 
@@ -60,10 +65,10 @@ flowchart LR
 
 自分で書く Processor は Native Processor として、既存の KSP Processor は KSP Bridge で動かします。どちらも同じ `analysisCodeGen` の依存に足すだけです。
 
-```kotlin
+```kotlin title="fixtures/docs/install/mixed-app/build.gradle.kts"
 dependencies {
     // Native Processor
-    analysisCodeGen("com.example:hello-processor:1.0")
+    analysisCodeGen(project(":hello-processor"))
     // KSP Processor（KSP Bridge で動く）
     analysisCodeGen("com.squareup.moshi:moshi-kotlin-codegen:1.15.2")
 }
