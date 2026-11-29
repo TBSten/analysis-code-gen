@@ -39,6 +39,7 @@ internal class UnitRun(
     private val unit: ExecutionUnitModel,
     private val extraComponents: List<ProcessorComponent>,
     private val forceFull: Boolean = false,
+    private val shareProcessorClassLoaders: Boolean = false,
 ) {
     private val rootDir = File(model.rootDir)
     private val frameworkVersion: String =
@@ -259,7 +260,7 @@ internal class UnitRun(
     private fun createProcessors(access: AnalysisAccessImpl) {
         val all =
             unit.processors.map { p ->
-                ClasspathProcessorComponent(p.component, p.classpath.map { resolve(it) })
+                ClasspathProcessorComponent(p.component, p.classpath.map { resolve(it) }, shared = shareProcessorClassLoaders)
             } + extraComponents
         for (component in all) {
             val handlers =
@@ -285,6 +286,8 @@ internal class UnitRun(
                 continue
             }
             val chosen = handlers.first()
+            // ⭐️ ClassLoader を使い回すのは KSP の Processor だけ（KSP2 と同じ振る舞い。Native は静的な状態を持ちうるので毎回読み直す）
+            if (chosen.id == KSP_FRONTEND_ID) (component as? ClasspathProcessorComponent)?.shareClassLoader()
             if (chosen.id == NativeProcessorFrontend.ID && component.hasService(KSP_SERVICE)) {
                 val names = (component as? ClasspathProcessorComponent)?.serviceClassNames(KSP_SERVICE)?.joinToString(", ") ?: KSP_SERVICE
                 diagnostics.report(
