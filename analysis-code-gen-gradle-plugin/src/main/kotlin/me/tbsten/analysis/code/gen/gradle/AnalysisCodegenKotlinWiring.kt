@@ -188,11 +188,12 @@ internal class AnalysisCodegenKotlinWiring(
     ) {
         val name = sourceSet.name
         val outputRel = AnalysisCodegenNaming.sourceSetOutputDir(name)
-        // Processor が無い SourceSet のタスクも登録する（NO-SOURCE になる。GRD-27）。前の生成物はそのとき Gradle が消す（OUT-02）。
-        // 解析に使う Compilation が無い SourceSet は、Processor が無ければ飛ばす
+        // kotlin("jvm") は Processor が無い SourceSet のタスクも登録する（NO-SOURCE になる。GRD-27）。前の生成物はそのとき Gradle が消す（OUT-02）。
+        // KMP・Android は、Processor が無く前の生成物も残っていない SourceSet のタスクを作らない。作ると、iosMain だけに Processor を付けても
+        // commonMain のタスクが全ターゲットの compile に付いて影響する（KMP-21）。解析に使う Compilation が無い SourceSet も飛ばす
         if (!eagerRegistration &&
             configuration.allDependencies.isEmpty() &&
-            runCatching { analysisCompilationOf(sourceSet) }.isFailure
+            (!hasStaleOutput(outputRel) || runCatching { analysisCompilationOf(sourceSet) }.isFailure)
         ) {
             return
         }
