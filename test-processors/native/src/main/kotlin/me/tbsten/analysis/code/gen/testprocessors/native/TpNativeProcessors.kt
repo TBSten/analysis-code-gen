@@ -442,7 +442,8 @@ public class ProbeNativeProvider : TpNativeProvider(TpId.Probe) {
                                 "visibleFiles" to
                                     context.sourceSet.visibleFiles.size
                                         .toString(),
-                                "dependsOn" to context.sourceSet.dependencies.joinToString(",") { it.name },
+                                // dependsOn を遡った上流すべて（default hierarchy では jsMain → webMain → commonMain と続く。KMP-12）
+                                "dependsOn" to upstreamNames(context.sourceSet).joinToString(","),
                             ),
                     ),
                 )
@@ -467,4 +468,15 @@ public class ProbeNativeProvider : TpNativeProvider(TpId.Probe) {
             }
         }
     }
+}
+
+/** SourceSet の `dependsOn` を遡った上流すべての名前（直接の上流から順、重複なし）。 */
+private fun upstreamNames(sourceSet: me.tbsten.analysis.code.gen.processor.SourceSetContext): List<String> {
+    val names = linkedSetOf<String>()
+    val queue = ArrayDeque(sourceSet.dependencies)
+    while (queue.isNotEmpty()) {
+        val next = queue.removeFirst()
+        if (names.add(next.name)) queue.addAll(next.dependencies)
+    }
+    return names.toList()
 }

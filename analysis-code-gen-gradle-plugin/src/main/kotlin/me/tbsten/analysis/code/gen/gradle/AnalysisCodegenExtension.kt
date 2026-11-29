@@ -2,6 +2,7 @@ package me.tbsten.analysis.code.gen.gradle
 
 import org.gradle.api.Action
 import org.gradle.api.NamedDomainObjectContainer
+import org.gradle.api.NamedDomainObjectProvider
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
@@ -104,6 +105,23 @@ public abstract class AnalysisCodegenExtension
 public class AnalysisCodegenSourceSets internal constructor(
     private val delegate: NamedDomainObjectContainer<AnalysisCodegenSourceSetSpec>,
 ) : NamedDomainObjectContainer<AnalysisCodegenSourceSetSpec> by delegate {
+    /**
+     * 既定の階層テンプレートの中間 SourceSet（`iosMain`・`appleMain` など）は、`analysisCodeGen { }` を評価した後に KGP が作るので、
+     * 名前を引く時点ではまだ無いことがある。`named("iosMain") { }` は無ければ作る（Kotlin の SourceSet が無いままなら警告する。KMP-05）。
+     */
+    override fun named(name: String): NamedDomainObjectProvider<AnalysisCodegenSourceSetSpec> {
+        maybeCreate(name)
+        return delegate.named(name)
+    }
+
+    override fun named(
+        name: String,
+        configurationAction: Action<in AnalysisCodegenSourceSetSpec>,
+    ): NamedDomainObjectProvider<AnalysisCodegenSourceSetSpec> {
+        maybeCreate(name)
+        return delegate.named(name, configurationAction)
+    }
+
     private fun spec(
         name: String,
         action: Action<in AnalysisCodegenSourceSetSpec>,

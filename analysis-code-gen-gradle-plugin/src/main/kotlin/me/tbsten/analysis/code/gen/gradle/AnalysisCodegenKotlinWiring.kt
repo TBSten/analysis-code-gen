@@ -189,11 +189,12 @@ internal class AnalysisCodegenKotlinWiring(
     ) {
         val name = sourceSet.name
         val outputRel = AnalysisCodegenNaming.sourceSetOutputDir(name)
-        // Processor が無い SourceSet のタスクも登録する（NO-SOURCE になる。GRD-27）。前の生成物はそのとき Gradle が消す（OUT-02）。
-        // 解析に使う Compilation が無い SourceSet は、Processor が無ければ飛ばす
+        // kotlin("jvm") は Processor が無い SourceSet のタスクも登録する（NO-SOURCE になる。GRD-27）。前の生成物はそのとき Gradle が消す（OUT-02）。
+        // KMP・Android は、Processor が無く前の生成物も残っていない SourceSet のタスクを作らない。作ると、iosMain だけに Processor を付けても
+        // commonMain のタスクが全ターゲットの compile に付いて影響する（KMP-21）。解析に使う Compilation が無い SourceSet も飛ばす
         if (!eagerRegistration &&
             configuration.allDependencies.isEmpty() &&
-            runCatching { analysisCompilationOf(sourceSet) }.isFailure
+            (!hasStaleOutput(outputRel) || runCatching { analysisCompilationOf(sourceSet) }.isFailure)
         ) {
             return
         }
@@ -459,10 +460,10 @@ internal class AnalysisCodegenKotlinWiring(
             t.sources.from(project.files(android.all).asFileTree.matching { it.include("**/*.kt", "**/*.java") })
         }
         // SourceSet 単位は上流（dependsOn の閉包）の生成物だけを入力にする。Compilation 全体の SourceSet を入れると、
-        // webMain ← jsMain のように下流の SourceSet のタスクを入力にして循環する（BKMP-02）
-        val upstreamOnly: Set<String>? = ownSourceSet?.let { own -> closure.firstOrNull { it.name == own }?.let(::dependsOnClosure) }
+        // webMain ← jsMain のように下流の SourceSet のタスクを入力にして循環する（BKMP-02、PBT-04）
+        val upstreamSets = upstreamNames(closure, ownSourceSet)
         closure
-            .filter { it.name != ownSourceSet && (upstreamOnly == null || it.name in upstreamOnly) }
+            .filter { it.name != ownSourceSet && (upstreamSets == null || it.name in upstreamSets) }
             .mapNotNull { sourceSetUnits[it.name] }
             .forEach { upstream ->
                 t.upstreamGenerated.from(upstream.flatMap { it.kotlinOutputDir }, upstream.flatMap { it.javaOutputDir })
@@ -494,6 +495,19 @@ internal class AnalysisCodegenKotlinWiring(
             if (result.add(next.name)) queue.addAll(next.dependsOn)
         }
         return result
+    }
+
+    /**
+     * SourceSet 単位の実行が上流として読む SourceSet の名前（自分の `dependsOn` を遡ったもの）。Compilation 単位なら null（全部）。
+     * Compilation に含まれる下流の SourceSet まで上流にすると、1 ターゲットだけの階層で commonMain と jvmMain のタスクが循環する（PBT-04）。
+     */
+    private fun upstreamNames(
+        closure: Set<KotlinSourceSet>,
+        ownSourceSet: String?,
+    ): Set<String>? {
+        if (ownSourceSet == null) return null
+        val own = closure.firstOrNull { it.name == ownSourceSet } ?: return emptySet()
+        return dependsOnClosure(own)
     }
 
     /**
@@ -567,6 +581,7 @@ internal class AnalysisCodegenKotlinWiring(
         ownSourceSet: String?,
     ): String {
         val compilationName = AnalysisCodegenNaming.compilationUnitName(compilation.target.targetNameForModel(), compilation.name)
+        val upstreamSets = upstreamNames(compilation.allKotlinSourceSets, ownSourceSet)
         val sourceSets =
             androidSourceSetModel(compilation)?.let(::listOf) ?: compilation.allKotlinSourceSets.sortedBy { it.name }.map { s ->
                 val javaRoots = javaRoots(s)
@@ -577,7 +592,7 @@ internal class AnalysisCodegenKotlinWiring(
                     javaSourceRoots = javaRoots.map(::rel),
                     dependsOn = s.dependsOn.map { it.name }.sorted(),
                     upstreamGeneratedRoots =
-                        if (s.name != ownSourceSet && s.name in sourceSetUnits) {
+                        if (s.name != ownSourceSet && s.name in sourceSetUnits && (upstreamSets == null || s.name in upstreamSets)) {
                             val dir = AnalysisCodegenNaming.sourceSetOutputDir(s.name)
                             listOf("$GENERATED/$dir/kotlin", "$GENERATED/$dir/java")
                         } else {

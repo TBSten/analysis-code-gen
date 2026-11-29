@@ -5,14 +5,13 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.filter
+import me.tbsten.analysis.code.gen.e2e.support.ANALYSIS_API_REPOSITORIES
 import me.tbsten.analysis.code.gen.e2e.support.repoRoot
 import me.tbsten.analysis.code.gen.pbt.kmp.KmpHierarchy
 import me.tbsten.analysis.code.gen.pbt.kmp.KmpTarget
 import me.tbsten.analysis.code.gen.pbt.kmp.kmpHierarchy
 import me.tbsten.analysis.code.gen.pbt.run.acgCheckAll
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PbtSpec
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testing.gradle.GradleFixture
 import me.tbsten.analysis.code.gen.testing.gradle.gradleFixture
 import me.tbsten.analysis.code.gen.testprocessors.TpAnnotationsSource
@@ -57,6 +56,8 @@ private fun kmpFixture(h: KmpHierarchy): GradleFixture {
     return gradleFixture {
         extraPluginRepositories += "maven(\"$repo\")"
         extraRepositories += "maven(\"$repo\")"
+        // plugin が Worker で使う Analysis API の取得元（ADR-063。plugin はリポジトリを足さない）
+        extraRepositories += ANALYSIS_API_REPOSITORIES
         // 既定の階層テンプレートを使わず、階層の木を dependsOn でそのまま書く
         gradleProperties["kotlin.mpp.applyDefaultHierarchyTemplate"] = "false"
         val created = h.sourceSets.filter { it != KmpHierarchy.COMMON && h.targets.none { t -> t.sourceSet == it } }
@@ -103,7 +104,6 @@ class KmpHierarchyPbtTest : PbtSpec({
     case(
         "PBT-04",
         "ランダムな KMP 階層（SourceSet の木・ターゲットの組み合わせ）で、共通の生成が 1 回だけ・可視範囲が正しい・全ターゲットでコンパイルできる",
-        pending = PendingCase(Milestone.M2),
     ) {
         val arb = Arb.kmpHierarchy().filter(::usable)
         acgCheckAll("PBT-04 KMP 階層によらず共通の生成が 1 回だけで全ターゲットがコンパイルできる", arb, prIterations = 3) { h ->
