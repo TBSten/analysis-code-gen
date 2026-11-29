@@ -1,0 +1,61 @@
+package me.tbsten.analysis.code.gen.e2e.support
+
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.FreeSpec
+import io.kotest.matchers.shouldBe
+
+// NetworkRetrySupport の補助テスト（ケース ID なし）
+class NetworkRetrySupportTest : FreeSpec({
+    val rateLimited =
+        IllegalStateException(
+            "Could not GET 'https://repo.maven.apache.org/x.jar'. Received status code 429 from server: Too Many Requests",
+        )
+
+    "429 で落ちたら待ってやり直し、通れば結果を返す" {
+        var calls = 0
+        val waits = mutableListOf<Long>()
+        val result =
+            retryOnTransientNetworkFailure(attempts = 4, backoffMillis = 10, sleep = { waits += it }) {
+                calls++
+                if (calls < 3) throw rateLimited
+                "ok"
+            }
+        result shouldBe "ok"
+        calls shouldBe 3
+        waits shouldBe listOf(10L, 20L)
+    }
+
+    "原因に 429 が入れ子になっていても見つける" {
+        RuntimeException("Could not resolve", RuntimeException("wrapper", rateLimited)).isTransientNetworkFailure() shouldBe true
+    }
+
+    "通信以外の失敗（コンパイル・テストの失敗・404）はやり直さない" {
+        listOf(
+            IllegalStateException("e: Unresolved reference: Foo"),
+            AssertionError("expected:<1> but was:<2>"),
+            IllegalStateException("Could not find org.example:missing:1.0. Received status code 404"),
+        ).forEach { failure ->
+            var calls = 0
+            shouldThrow<Throwable> {
+                retryOnTransientNetworkFailure(sleep = { }) {
+                    calls++
+                    throw failure
+                }
+            }
+            calls shouldBe 1
+        }
+    }
+
+    "上限まで失敗したら最後の失敗をそのまま投げる" {
+        var calls = 0
+        val thrown =
+            shouldThrow<IllegalStateException> {
+                retryOnTransientNetworkFailure(attempts = 3, sleep = { }) {
+                    calls++
+                    throw rateLimited
+                }
+            }
+        thrown shouldBe rateLimited
+        calls shouldBe 3
+    }
+})
