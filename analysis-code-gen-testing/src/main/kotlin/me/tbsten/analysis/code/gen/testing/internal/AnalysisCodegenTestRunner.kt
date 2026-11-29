@@ -253,13 +253,21 @@ internal object AnalysisCodegenTestRunner {
             }
         // 依存の末端（どこからも dependsOn されない SourceSet）ごとに Compilation を 1 つ作る
         val leaves = sourceSets.filter { s -> sourceSets.none { s.name in it.dependsOn } }
+        // 共有の SourceSet（common*）は Gradle plugin と同じく metadata の Compilation（common のプラットフォーム）で解析する。
+        // leaf の JVM の Compilation に載せると Processor に JVM のプラットフォームが見え（ADR-107）、expect の actual が commonMain にも作られる
+        val metadataLeaves = sourceSets.filter { s -> s !in leaves && platformOf(s.name) == PlatformKind.Common }
         val compilations =
-            leaves.map { leaf ->
+            (leaves + metadataLeaves).map { leaf ->
                 CompilationModel(
                     name = leaf.name,
                     targetName = if (leaf.name == CodegenTestSpec.MAIN) "" else leaf.name.removeSuffix("Main").removeSuffix("Test"),
                     compilationName = if (leaf.name.endsWith("Test")) "test" else "main",
-                    platform = platformOf(leaf.name).takeIf { it != PlatformKind.Common } ?: PlatformKind.Jvm,
+                    platform =
+                        if (leaf in metadataLeaves) {
+                            PlatformKind.Common
+                        } else {
+                            platformOf(leaf.name).takeIf { it != PlatformKind.Common } ?: PlatformKind.Jvm
+                        },
                     defaultSourceSet = leaf.name,
                     sourceSets = closure(leaf.name, sourceSets),
                     classpath = classpath.map { it.absolutePath },
@@ -274,7 +282,7 @@ internal object AnalysisCodegenTestRunner {
                     name = ss.name,
                     kind = UnitKind.SourceSet,
                     target = ss.name,
-                    analysisCompilation = compilations.first { ss.name in it.sourceSets }.name,
+                    analysisCompilation = analysisCompilationOf(ss.name, compilations),
                     processingScope =
                         if (ss.processingScope == ProcessingScope.IncludeDependsOn) {
                             ProcessingScopeModel.IncludeDependsOn
@@ -320,6 +328,14 @@ internal object AnalysisCodegenTestRunner {
             is TestProcessor.Ksp -> InstanceProcessorComponent(processor.provider.javaClass.name, listOf(processor.provider))
             is TestProcessor.Jar -> ClasspathProcessorComponent("test:jar$index:${processor.file.name}", listOf(processor.file))
         }
+
+    // その SourceSet を既定にする Compilation（leaf と metadata）があればそれ、無ければ含む最初の Compilation
+    private fun analysisCompilationOf(
+        sourceSet: String,
+        compilations: List<CompilationModel>,
+    ): String =
+        compilations.firstOrNull { it.name == sourceSet }?.name
+            ?: compilations.first { sourceSet in it.sourceSets }.name
 
     private fun outputBase(sourceSet: String) = "build/generated/analysisCodeGen/$sourceSet"
 
