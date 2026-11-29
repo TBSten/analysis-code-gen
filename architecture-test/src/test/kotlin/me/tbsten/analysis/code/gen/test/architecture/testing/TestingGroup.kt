@@ -163,12 +163,27 @@ private fun DeclarationContainerScope.realWorldPortGroup() = "RealWorldPort".gro
     summary = "実用 Processor（ADR-019）の Native 書き直し版。RW-*-N のケースがサンプルで動かす（ADR-037、ADR-071）"
 
     "RealWorldPortSource".role {
-        summary = "上流の KSP 版を読んで AA と processor-api で書き直した Processor（写したコードは無く、参考にした上流のパスをコメントに書く）"
+        summary = "上流の KSP 版を読んで AA と processor-api で書き直した Processor（参考にした上流のパスをコメントに書く。写したコードは別の Role）"
         layout { mainKotlin("real-world-ports/*", "port/*") / "*".ktFile() }
         "KSP の API を使わず、processor-api と AA だけで書く".ktFileContent {
             `package`(matchingDirectory)
             `import`("**")
             not.`import`("com.google.devtools.ksp.**")
+            allow(anythingElse)
+        }
+    }
+    "RealWorldPortUpstreamPorted".role {
+        summary = "上流から写した生成層（Moshi の api/。KotlinPoet で JsonAdapter を組み立てる。ADR-018、ADR-102）。上流との差分を小さく保つ"
+        documented = false
+        layout { mainKotlin("real-world-ports/moshi", "port/moshi/api") / "*".ktFile() }
+        portedFromHeader()
+        "KSP・AA に触れない（KotlinPoet・Moshi・ASM と JDK だけ）。上流の書き方のまま".ktFileContent {
+            `package`(matchingDirectory)
+            `import`("java.**")
+            `import`("kotlin.**")
+            `import`("com.squareup.**")
+            `import`("org.objectweb.asm.**")
+            `import`("me.tbsten.analysis.code.gen.port.moshi.api.**")
             allow(anythingElse)
         }
     }

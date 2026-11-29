@@ -153,6 +153,7 @@ public object NormalizationRules {
 
     // 位置の書き方: 「パス:行[:列]」。パスは .kt / .java で終わるもの
     private val LOCATION = Regex("""^(?:file://)?(.+?\.(?:kt|java|kts)):(\d+)(?::\d+)?$""")
+    private val GRADLE_SOURCE_ROOT = Regex("""^project/src/[^/]+/(?:kotlin|java)/""")
     private val LEADING_LOCATION = Regex("""^((?:file://)?\S+?\.(?:kt|java|kts):\d+(?::\d+)?):""")
 
     internal fun parseLocation(raw: String): String? {
@@ -164,6 +165,8 @@ public object NormalizationRules {
             // B / N のランナーは同じ形の位置を返す決まり（ADR-023）
             path = path.removePrefix("$ROOT/")
             path = if ("sources/" in path) path.substringAfter("sources/") else path
+            // B / N は入力を Gradle 形式のプロジェクト（`project/src/<SourceSet>/kotlin/…`）に置く。K の `sources/` の下と同じソースルートにする
+            path = path.replace(GRADLE_SOURCE_ROOT, "")
         }
         return "$path:${m.groupValues[2]}"
     }

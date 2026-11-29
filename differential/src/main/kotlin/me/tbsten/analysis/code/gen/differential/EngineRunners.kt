@@ -175,11 +175,12 @@ private fun CodegenTestResult.toRunOutput(
 ): RunOutput {
     // kct の診断には Logger の出力も（位置を文言に繋げた形で）入っているので、記録した Logger の出力を 1 件ずつ取り除いて
     // コンパイラの診断だけを残す
-    val pending = logs.map { it.kctForm() }.toMutableList()
+    // K は位置を文言に繋げた形（`位置: 文言`）、N は文言だけで kct に渡るので、どちらの形でも 1 件取り除く
+    val pending = logs.map { it.kctForm() to it.message }.toMutableList()
     val compiler =
         diagnostics.filter { d ->
             if (d.message == KSP_ERROR_BANNER) return@filter false
-            val i = pending.indexOf(d.message)
+            val i = pending.indexOfFirst { (withLocation, plain) -> d.message == withLocation || d.message == plain }
             if (i >= 0) {
                 pending.removeAt(i)
                 false

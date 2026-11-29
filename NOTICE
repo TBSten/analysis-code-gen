@@ -77,8 +77,13 @@ analysisCodeGen Native API, https://github.com/square/moshi
   Copyright Square, Inc.
   Licensed under the Apache License, Version 2.0.
   Written with reference to tag 1.15.2 (commit 7f957b18ea123b7bb2ffc9d3c079e680eecf15e1).
-  No file was copied as is; the referenced upstream paths are listed in
-  porting/moshi/port-map.csv and in a "参考:" comment in each file.
+  The code generation layer (moshi-kotlin-codegen/.../codegen/api/*) is copied
+  with only its package name changed, under
+  real-world-ports/moshi/src/main/kotlin/me/tbsten/analysis/code/gen/port/moshi/api/;
+  each copied file keeps its upstream header and a "Ported-From:" line. The
+  rest (the part that reads Kotlin declarations) is rewritten for the Analysis
+  API; the referenced upstream paths are listed in porting/moshi/port-map.csv
+  and in a "参考:" comment in each file.
 
 ------------------------------------------------------------------------
 
