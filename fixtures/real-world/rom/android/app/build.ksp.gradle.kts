@@ -26,6 +26,11 @@ kotlin {
     }
 }
 
+ksp {
+    // スキーマ JSON は生成物と一緒に Bridge と比べる（RW-ROM-B2）
+    arg("room.schemaLocation", file("schemas-ksp").absolutePath)
+}
+
 dependencies {
     implementation(rw.room.runtime)
     testImplementation(rw.junit)

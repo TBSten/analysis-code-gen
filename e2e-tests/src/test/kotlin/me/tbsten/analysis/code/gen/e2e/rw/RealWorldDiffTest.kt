@@ -1,5 +1,6 @@
 package me.tbsten.analysis.code.gen.e2e.rw
 
+import io.kotest.matchers.collections.shouldNotBeEmpty as shouldNotBeEmptyList
 import io.kotest.matchers.maps.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import me.tbsten.analysis.code.gen.e2e.support.RealWorldSample
@@ -67,22 +68,23 @@ class RealWorldDiffTest : DiffSpec({
         RealWorldSample.open("KOI", "jvm").generatedShouldMatchKsp2()
     }
 
-    case("RW-ROM-B2", "Room（Bridge）: 生成物が KSP2 と一致する", pending = PendingCase(Milestone.M3)) {
-        // Room はスキーマ JSON（room.schemaLocation）も出す。サンプルはスキーマを build/ 以下に出し、生成物と一緒に比べる
+    case("RW-ROM-B2", "Room（Bridge）: 生成物が KSP2 と一致する") {
+        // Room はスキーマ JSON（room.schemaLocation）も出す。サンプルはスキーマを app/schemas-<engine> に出し（clean で消えない場所。K の後に B を clean ビルドするため）、生成物と一緒に比べる
         val sample = RealWorldSample.open("ROM", "android")
         sample.generatedShouldMatchKsp2(task = "assembleDebug", module = "app", sourceSets = listOf("debug"))
         val schemas = { e: SampleEngine ->
             sample.projectDir
-                .resolve("app/build/schemas-${e.property}")
+                .resolve("app/schemas-${e.property}")
                 .walkTopDown()
                 .filter { it.isFile }
                 .map { it.readText() }
                 .toList()
         }
+        schemas(SampleEngine.Ksp2).shouldNotBeEmptyList()
         schemas(SampleEngine.Bridge) shouldBe schemas(SampleEngine.Ksp2)
     }
 
-    case("RW-DAG-B3", "Dagger / Hilt（Bridge）: 生成物が KSP2 と一致する", pending = PendingCase(Milestone.M3)) {
+    case("RW-DAG-B3", "Dagger / Hilt（Bridge）: 生成物が KSP2 と一致する") {
         RealWorldSample.open("DAG", "jvm").generatedShouldMatchKsp2()
         RealWorldSample
             .open(

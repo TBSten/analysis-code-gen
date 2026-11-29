@@ -193,7 +193,6 @@ class RealWorldE2ETest : E2ESpec({
     case(
         "RW-CMB-03",
         "複数適用: Hilt + Room + Moshi の Android サンプルが Bridge 版でビルドでき、実行時テストが通る",
-        pending = PendingCase(Milestone.M3),
     ) {
         // F-AND と同じ構成のアプリ。Robolectric で DAO・JSON・注入を通す
         val sample = RealWorldSample.open("CMB", "hilt-room-moshi-android")
@@ -215,7 +214,7 @@ class RealWorldE2ETest : E2ESpec({
             true
     }
 
-    case("RW-ROM-B3", "Room（Bridge）: KMP 版 Room のサンプルがビルドできる", pending = PendingCase(Milestone.M3)) {
+    case("RW-ROM-B3", "Room（Bridge）: KMP 版 Room のサンプルがビルドできる") {
         val sample = RealWorldSample.open("ROM", "kmp")
         val result = sample.build(SampleEngine.Bridge, "clean", "jvmTest")
         result.task(":jvmTest")?.outcome shouldBe TaskOutcome.SUCCESS
@@ -233,7 +232,6 @@ class RealWorldE2ETest : E2ESpec({
     case(
         "RW-DAG-B2",
         "Hilt（Bridge）: Android サンプルがビルドでき、複数ラウンド・集約生成を含めて実行時テストが通る",
-        pending = PendingCase(Milestone.M3),
     ) {
         val sample = RealWorldSample.open("DAG", "hilt-android")
         sample.shouldPassRuntimeTests(SampleEngine.Bridge, module = "app", testTask = "testDebugUnitTest")
