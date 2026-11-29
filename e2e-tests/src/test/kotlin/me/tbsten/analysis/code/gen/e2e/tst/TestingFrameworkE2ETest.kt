@@ -1,10 +1,17 @@
 package me.tbsten.analysis.code.gen.e2e.tst
 
+import com.google.devtools.ksp.processing.Dependencies
+import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.processing.SymbolProcessor
+import com.google.devtools.ksp.processing.SymbolProcessorProvider
+import com.google.devtools.ksp.symbol.KSAnnotated
+import com.google.devtools.ksp.symbol.KSClassDeclaration
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import me.tbsten.analysis.code.gen.e2e.support.ANALYSIS_API_REPOSITORIES
 import me.tbsten.analysis.code.gen.e2e.support.TestReport
 import me.tbsten.analysis.code.gen.e2e.support.copyProject
 import me.tbsten.analysis.code.gen.e2e.support.repoRoot
@@ -68,7 +75,7 @@ class TestingFrameworkE2ETest : E2ESpec({
         mapper.getMethod("toMap", user.javaClass).invoke(instance, user) shouldBe mapOf("name" to "Ann", "age" to 7)
     }
 
-    case("TST-04", "KMP の SourceSet（common + jvm など）を指定したテストを書ける", pending = PendingCase(Milestone.M2)) {
+    case("TST-04", "KMP の SourceSet（common + jvm など）を指定したテストを書ける") {
         // TP-Actual: commonMain の expect fun に、プラットフォームの SourceSet で actual を作る
         val result =
             runCodegenTest(TestEngine.AnalysisCodegen) {
@@ -89,10 +96,10 @@ class TestingFrameworkE2ETest : E2ESpec({
         val actuals = result.generatedFiles.filterValues { "actual fun platformName" in it }
         actuals.size shouldBe 1
         actuals.keys.single() shouldContain "jvmMain"
-        result.loadClass("fixture.PlatformKt").getMethod("platformName").invoke(null) shouldBe "jvm"
+        result.loadClass("fixture.PlatformActualKt").getMethod("platformName").invoke(null) shouldBe "jvm"
     }
 
-    case("TST-05", "変更を適用して再実行する、マルチラウンド・増分のシナリオをテストで書ける", pending = PendingCase(Milestone.M2)) {
+    case("TST-05", "変更を適用して再実行する、マルチラウンド・増分のシナリオをテストで書ける") {
         fun scenario(engine: TestEngine) =
             runCodegenScenario(engine) {
                 initial {
@@ -128,13 +135,68 @@ class TestingFrameworkE2ETest : E2ESpec({
             .none { it.endsWith("AChain2.kt") } shouldBe true
     }
 
-    case("TST-06", "Gradle TestKit でフィクスチャプロジェクトを作ってビルドする補助がある", pending = PendingCase(Milestone.M2)) {
+    // TST-05 の補助: 「増分」と言えるのは、2 ステップ目以降が変えたファイルだけを処理するとき（全件処理のやり直しではない）
+    "[補助] TST-05 AnalysisCodegen のシナリオは 2 ステップ目から増分で動く" {
+        val processed = mutableListOf<List<String>>()
+        val recording =
+            SymbolProcessorProvider { env ->
+                object : SymbolProcessor {
+                    override fun process(resolver: Resolver): List<KSAnnotated> {
+                        // 生成物（*Mark.kt）は 2 ラウンド目の入力なので数えない
+                        val newFiles =
+                            resolver
+                                .getNewFiles()
+                                .map { it.fileName }
+                                .filter {
+                                    it == "Mark.kt" ||
+                                        !it.endsWith(
+                                            "Mark.kt",
+                                        )
+                                }.sorted()
+                                .toList()
+                        if (newFiles.isNotEmpty()) processed += newFiles
+                        resolver.getSymbolsWithAnnotation("com.example.Mark").filterIsInstance<KSClassDeclaration>().forEach { cls ->
+                            val name = cls.simpleName.asString()
+                            env.codeGenerator
+                                .createNewFile(Dependencies(false, cls.containingFile!!), "com.example", "${name}Mark")
+                                .use { it.write("package com.example\n\nval ${name.lowercase()}Mark = \"$name\"\n".toByteArray()) }
+                        }
+                        return emptyList()
+                    }
+                }
+            }
+
+        val steps =
+            runCodegenScenario(TestEngine.AnalysisCodegen) {
+                initial {
+                    kotlin("com/example/Mark.kt", "package com.example\n\nannotation class Mark")
+                    kotlin("com/example/A.kt", "package com.example\n\n@Mark class A")
+                    kotlin("com/example/B.kt", "package com.example\n\n@Mark class B")
+                    ksp(recording)
+                }
+                step("C を足す") { kotlin("com/example/C.kt", "package com.example\n\n@Mark class C") }
+                step("B を消す") { delete("com/example/B.kt") }
+            }
+
+        steps.forEach { it.result.isSuccess shouldBe true }
+        // 1 回目は全件、2 回目は足した C.kt だけ、3 回目は消しただけで dirty なファイルは無い
+        processed shouldBe listOf(listOf("A.kt", "B.kt", "Mark.kt"), listOf("C.kt"))
+        // 出力は引き継がれ、消したファイルの出力は消える
+        steps.map {
+            it.result.generatedFiles.keys
+                .map { k -> k.substringAfterLast('/') }
+        } shouldBe
+            listOf(listOf("AMark.kt", "BMark.kt"), listOf("AMark.kt", "BMark.kt", "CMark.kt"), listOf("AMark.kt", "CMark.kt"))
+    }
+
+    case("TST-06", "Gradle TestKit でフィクスチャプロジェクトを作ってビルドする補助がある") {
         // 利用者が自分の Processor を Gradle で試すときの書き方: 補助でプロジェクトを組み、analysisCodeGen の plugin と Processor を足してビルドする
         val repo = repoRoot.resolve("build/fixture-repo")
         val fixture =
             gradleFixture {
                 extraPluginRepositories += "maven(\"${repo.invariantSeparatorsPath}\")"
                 extraRepositories += "maven(\"${repo.invariantSeparatorsPath}\")"
+                extraRepositories += ANALYSIS_API_REPOSITORIES
                 buildScript =
                     """
                     plugins {
@@ -160,7 +222,7 @@ class TestingFrameworkE2ETest : E2ESpec({
         fixture.projectDir.resolve("build/classes/kotlin/main/fixture/UserMapper.class").isFile shouldBe true
     }
 
-    case("TST-07", "公開形式の成果物（mavenLocal）を外部プロジェクトから依存して使える", pending = PendingCase(Milestone.M2)) {
+    case("TST-07", "公開形式の成果物（mavenLocal）を外部プロジェクトから依存して使える") {
         // 公開形式の成果物は publishFixtureDeps が build/fixture-repo に出す（mavenLocal と同じレイアウト）。外部プロジェクトから
         // testing と TP の KSP 版に依存し、利用者のテストとして runCodegenTest を書いて流す
         val repo = repoRoot.resolve("build/fixture-repo")
@@ -168,6 +230,7 @@ class TestingFrameworkE2ETest : E2ESpec({
         val fixture =
             gradleFixture {
                 extraRepositories += "maven(\"${repo.invariantSeparatorsPath}\")"
+                extraRepositories += ANALYSIS_API_REPOSITORIES
                 kotlinJvm(
                     """
                     dependencies {
