@@ -38,26 +38,40 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
                 throw e.cause ?: e
             }
 
-    private fun startScan(reader: IncrementalInputs) {
-        scan =
-            java.util.concurrent.CompletableFuture.supplyAsync {
-                val paths = reader.sources.toList()
-                val names = arrayOfNulls<FileNames>(paths.size)
-                java.util.stream.IntStream
-                    .range(0, paths.size)
-                    .parallel()
-                    .forEach { i -> names[i] = FileNames.of(paths[i], reader.read(paths[i]).orEmpty()) }
-                // 元の並び（sources の順）を保つ
-                paths.indices.associateTo(LinkedHashMap()) { i -> paths[i] to names[i]!! }
+    /**
+     * 全ソースの名前を求める。前回の記録と内容の指紋が同じファイルは、名前の抽出（正規表現）をやり直さず前回の記録を使う（ACG-86）。
+     * ファイルごとの結果は他に依存しないので、順番や並列の度合いで変わらない。
+     */
+    private fun scanAll(
+        reader: IncrementalInputs,
+        before: Map<String, FileNames>?,
+    ): Map<String, FileNames> {
+        val paths = reader.sources.toList()
+        val names = arrayOfNulls<FileNames>(paths.size)
+        java.util.stream.IntStream
+            .range(0, paths.size)
+            .parallel()
+            .forEach { i ->
+                val path = paths[i]
+                val text = reader.read(path).orEmpty()
+                val fingerprint = FileNames.fingerprintOf(text)
+                val old = before?.get(path)
+                names[i] = if (old != null && old.fingerprint == fingerprint) old else FileNames.of(path, text, fingerprint)
             }
+        // 元の並び（sources の順）を保つ
+        return paths.indices.associateTo(LinkedHashMap()) { i -> paths[i] to names[i]!! }
     }
 
     override fun load(
         stateDir: File,
         inputs: IncrementalInputs,
     ) {
-        previous = readState(File(stateDir, STATE_FILE))
-        startScan(inputs)
+        val before = readState(File(stateDir, STATE_FILE))
+        previous = before
+        // ラウンドの処理と重ねるため、別スレッドで始める
+        scan =
+            java.util.concurrent.CompletableFuture
+                .supplyAsync { scanAll(inputs, before) }
     }
 
     override fun expandDirtyFiles(
@@ -66,6 +80,7 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
     ): Set<String>? {
         val before = previous ?: return null
         val seeds = changed + removed
+        val current = current
         // 前回も今回も無いファイル（たとえば Scope の外）の名前は無視する
         val seedNames = linkedSetOf<String>()
         for (path in seeds) {
@@ -75,23 +90,26 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
             old?.let { seedNames += it.declared }
             now?.let { seedNames += it.declared }
         }
-        val dirty = linkedSetOf<String>()
-        val known = linkedSetOf<String>().apply { addAll(seedNames) }
-        var frontier: Set<String> = seedNames
-        // dirty になったファイルが宣言する名前を書いているファイルも dirty にする、を新しい名前が出なくなるまで繰り返す
-        while (frontier.isNotEmpty()) {
-            val discovered = linkedSetOf<String>()
-            for ((path, now) in current) {
-                if (path in seeds || path in dirty) continue
-                val old = before[path]
-                if (now.mentioned.any { it in frontier } || old?.mentioned?.any { it in frontier } == true) {
-                    dirty += path
-                    discovered += now.declared
-                    old?.let { discovered += it.declared }
-                }
+        // 名前 → その名前を書いているファイル（今回・前回のどちらでも）。閉包を、全ファイルを何度も走査せず、名前ごとの幅優先でたどるため（ACG-86）
+        val mentionedBy = HashMap<String, MutableList<String>>()
+        for ((path, now) in current) {
+            if (path in seeds) continue
+            for (name in now.mentioned) mentionedBy.getOrPut(name) { ArrayList(2) }.add(path)
+            before[path]?.mentioned?.forEach { name ->
+                if (name !in now.mentioned) mentionedBy.getOrPut(name) { ArrayList(2) }.add(path)
             }
-            frontier = discovered - known
-            known += frontier
+        }
+        val dirty = linkedSetOf<String>()
+        val known = HashSet<String>(seedNames)
+        val queue = ArrayDeque(seedNames)
+        // dirty になったファイルが宣言する名前を書いているファイルも dirty にする、を新しい名前が出なくなるまで繰り返す
+        while (queue.isNotEmpty()) {
+            val name = queue.removeFirst()
+            for (path in mentionedBy[name].orEmpty()) {
+                if (!dirty.add(path)) continue
+                val discovered = current.getValue(path).declared + before[path]?.declared.orEmpty()
+                for (next in discovered) if (known.add(next)) queue.addLast(next)
+            }
         }
         return dirty
     }
@@ -109,6 +127,7 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
                             if (names.usesOperators) "1" else "0",
                             names.declared.sorted().joinToString(","),
                             names.mentioned.sorted().joinToString(","),
+                            names.fingerprint,
                         ).joinToString("\t"),
                     )
                 }
@@ -142,6 +161,7 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
                             .filter { it.isNotEmpty() }
                             .toSet(),
                     usesOperators = cols.getOrElse(1) { "0" } == "1",
+                    fingerprint = cols.getOrElse(4) { "" },
                 )
         }
     }
@@ -151,11 +171,20 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
         val declared: Set<String>,
         val mentioned: Set<String>,
         val usesOperators: Boolean,
+        /** ソースの内容の指紋。前回と同じなら名前を抽出し直さない。 */
+        val fingerprint: String,
     ) {
         companion object {
+            fun fingerprintOf(text: String): String =
+                java.security.MessageDigest
+                    .getInstance("SHA-1")
+                    .digest(text.toByteArray(Charsets.UTF_8))
+                    .joinToString("") { "%02x".format(it) }
+
             fun of(
                 path: String,
                 text: String,
+                fingerprint: String,
             ): FileNames {
                 val code = stripCommentsAndLiterals(text)
                 val mentioned = IDENTIFIER.findAll(text).map { it.value }.toSet() - KEYWORDS
@@ -167,7 +196,7 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
                         PROPERTY_DECLARATION.findAll(top).forEach { declared += it.groupValues[1] }
                     }
                 }
-                return FileNames(declared - KEYWORDS, mentioned, OPERATOR.containsMatchIn(code))
+                return FileNames(declared - KEYWORDS, mentioned, OPERATOR.containsMatchIn(code), fingerprint)
             }
 
             /** コメントと文字列・文字リテラルの中身を空白にする（改行は残す）。 */
@@ -249,7 +278,7 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
 
     private companion object {
         const val STATE_FILE = "name-references.tsv"
-        const val FORMAT = "acg-bridge-names-1"
+        const val FORMAT = "acg-bridge-names-2"
 
         val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
 

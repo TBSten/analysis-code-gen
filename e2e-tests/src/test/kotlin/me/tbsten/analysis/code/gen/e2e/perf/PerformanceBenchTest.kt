@@ -46,11 +46,15 @@ private fun measureIncremental(
 ): Timing {
     benchRunner(projectDir, engine, "clean", task).build()
     var applied = false
-    return measure("$label/$engine") {
-        if (applied) revert() else apply()
-        applied = !applied
-        benchRunner(projectDir, engine, task).build()
-    }
+    val timing =
+        measure("$label/$engine") {
+            if (applied) revert() else apply()
+            applied = !applied
+            benchRunner(projectDir, engine, task).build()
+        }
+    // ⭐️ 計測回数が奇数だと変更を当てたまま終わり、次のエンジンの計測が変更済みの状態から始まる（変更が二重になって落ちる）ので戻す（ADR-104）
+    if (applied) revert()
+    return timing
 }
 
 /** F-LARGE の中の 1 ファイル（決まった位置のもの）。 */
@@ -105,7 +109,7 @@ class PerformanceBenchTest : BenchSpec({
         }
     }
 
-    case("PERF-05", "1 ファイル変更・追加・削除・依存先変更の増分処理が KSP2 以下", pending = PendingCase(Milestone.M2)) {
+    case("PERF-05", "1 ファイル変更・追加・削除・依存先変更の増分処理が KSP2 以下") {
         val large = generateLarge(files = 1000)
         val target = large.someSource()
         val original = target.readText()
