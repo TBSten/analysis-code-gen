@@ -151,6 +151,7 @@ public abstract class me/tbsten/analysis/code/gen/gradle/AnalysisCodegenTask : o
 	public abstract fun getFriendPaths ()Lorg/gradle/api/file/ConfigurableFileCollection;
 	public abstract fun getJavaLauncher ()Lorg/gradle/api/provider/Property;
 	public abstract fun getJavaOutputDir ()Lorg/gradle/api/file/DirectoryProperty;
+	public abstract fun getJvmTarget ()Lorg/gradle/api/provider/Property;
 	public abstract fun getKotlinOutputDir ()Lorg/gradle/api/file/DirectoryProperty;
 	public abstract fun getKspBridgeClasspath ()Lorg/gradle/api/file/ConfigurableFileCollection;
 	public abstract fun getKspIncremental ()Lorg/gradle/api/provider/Property;
