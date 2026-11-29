@@ -126,6 +126,7 @@ internal class KspEngineProcessor(
                         .filterIsInstance<Deferrable>()
                         .mapNotNull(Deferrable::defer)
                 }
+            codeGenerator.flushUnclosed()
         }
     }
 
@@ -139,6 +140,7 @@ internal class KspEngineProcessor(
         codeGenerator.begin(context.output, codeGenerator.knownFiles)
         try {
             runProcessor { processor.finish() }
+            codeGenerator.flushUnclosed()
         } finally {
             cleanUp()
         }
