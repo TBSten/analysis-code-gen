@@ -112,7 +112,7 @@ def build_files(deps: list[str]) -> tuple[str, str, str]:
 }}
 
 analysisCodeGen {{
-    arg("tp.processors", "Mapper,Registry,Body")
+    arg("tp.processors", "Mapper,Registry")
     sourceSets {{
         main {{ processor(acg.testProcessors.native) }}
     }}
