@@ -117,22 +117,19 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
     override fun save(stateDir: File) {
         stateDir.mkdirs()
         val tmp = File(stateDir, "$STATE_FILE.tmp")
-        tmp.writeText(
-            buildString {
-                appendLine(FORMAT)
-                for ((path, names) in current.toSortedMap()) {
-                    appendLine(
-                        listOf(
-                            path,
-                            if (names.usesOperators) "1" else "0",
-                            names.declared.sorted().joinToString(","),
-                            names.mentioned.sorted().joinToString(","),
-                            names.fingerprint,
-                        ).joinToString("\t"),
-                    )
-                }
-            },
-        )
+        // ⭐️ 全ファイル分を 1 つの文字列に組み立てず、書きながら出す（1,000 ファイルで 1 ビルドに数十 MB の確保が減る。MEM-03、ACG-86）
+        tmp.bufferedWriter().use { out ->
+            out.appendLine(FORMAT)
+            for ((path, names) in current.toSortedMap()) {
+                out.append(path).append('\t')
+                out.append(if (names.usesOperators) "1" else "0").append('\t')
+                names.declared.sorted().joinTo(out, ",")
+                out.append('\t')
+                names.mentioned.sorted().joinTo(out, ",")
+                out.append('\t').append(names.fingerprint)
+                out.appendLine()
+            }
+        }
         java.nio.file.Files.move(
             tmp.toPath(),
             File(stateDir, STATE_FILE).toPath(),
@@ -179,7 +176,11 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
                 java.security.MessageDigest
                     .getInstance("SHA-1")
                     .digest(text.toByteArray(Charsets.UTF_8))
-                    .joinToString("") { "%02x".format(it) }
+                    .let {
+                        java.util.HexFormat
+                            .of()
+                            .formatHex(it)
+                    }
 
             fun of(
                 path: String,
