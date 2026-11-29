@@ -199,6 +199,21 @@ internal class OutputTransaction(
         }
     }
 
+    /** このラウンドで書いた出力（まだ Round Commit 前）の中身を差し替える。依存・Processor・ラウンドはそのまま（ADR-108）。 */
+    fun replaceStaged(
+        kind: OutputKind,
+        relativePath: String,
+        content: ByteArray,
+    ) {
+        val key = "${kind.dirName}/$relativePath"
+        synchronized(this) {
+            val i = staged.indexOfLast { it.key == key }
+            if (i < 0) return
+            val e = staged[i]
+            staged[i] = Entry(e.kind, e.relativePath, content, e.processorName, e.round, e.dependencies)
+        }
+    }
+
     /** 既存の出力に依存を足す（KSP の `associate*`）。今回書いた出力にも、前回から引き継いだ出力にも使える。 */
     fun associate(
         kind: OutputKind,
