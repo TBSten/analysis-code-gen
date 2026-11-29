@@ -3,6 +3,7 @@ package me.tbsten.analysis.code.gen.e2e.rw
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import me.tbsten.analysis.code.gen.e2e.support.RealWorldSample
+import me.tbsten.analysis.code.gen.e2e.support.RwDaemons
 import me.tbsten.analysis.code.gen.e2e.support.SampleEngine
 import me.tbsten.analysis.code.gen.e2e.support.copyProject
 import me.tbsten.analysis.code.gen.e2e.support.generatedFiles
@@ -100,31 +101,40 @@ private fun incrementalShouldEqualClean(
     target: HistoryTarget,
     engine: SampleEngine,
 ) {
-    for (seed in 1..HISTORIES) {
-        val incremental = RealWorldSample.open(target.processorId, target.sample)
-        val moduleDir = incremental.projectDir.resolve(target.module)
-        incremental.build(engine, target.compileTask)
-        applyHistory(moduleDir, seed) { incremental.build(engine, target.compileTask) }
-        val incrementalOutput = generatedFiles(moduleDir, engine, target.sourceSet)
+    // 対象ごとに daemon を新しくする。別々の一時ディレクトリのサンプルを流し続けると daemon のメモリが増え続けるため（ADR-092）
+    RwDaemons.recycle()
+    try {
+        for (seed in 1..HISTORIES) {
+            val incremental = RealWorldSample.open(target.processorId, target.sample)
+            val moduleDir = incremental.projectDir.resolve(target.module)
+            incremental.build(engine, target.compileTask)
+            applyHistory(moduleDir, seed) { incremental.build(engine, target.compileTask) }
+            val incrementalOutput = generatedFiles(moduleDir, engine, target.sourceSet)
 
-        // 最終状態のソースだけを写した別ディレクトリで、クリーンにビルドする
-        val cleanDir = Files.createTempDirectory("acg-rw-clean").toFile()
-        copyProject(incremental.projectDir, cleanDir)
-        cleanDir
-            .walkTopDown()
-            .filter { it.isDirectory && (it.name == "build" || it.name == ".gradle") }
-            .toList()
-            .forEach { it.deleteRecursively() }
-        GradleRunner
-            .create()
-            .withProjectDir(cleanDir)
-            .withArguments(listOf(target.compileTask) + gradleArgs(engine))
-            .forwardOutput()
-            .build()
+            // 最終状態のソースだけを写した別ディレクトリで、クリーンにビルドする
+            val cleanDir = Files.createTempDirectory("acg-rw-clean").toFile()
+            copyProject(incremental.projectDir, cleanDir)
+            cleanDir
+                .walkTopDown()
+                .filter { it.isDirectory && (it.name == "build" || it.name == ".gradle") }
+                .toList()
+                .forEach { it.deleteRecursively() }
+            GradleRunner
+                .create()
+                .withProjectDir(cleanDir)
+                .withArguments(listOf(target.compileTask) + gradleArgs(engine))
+                .forwardOutput()
+                .build()
 
-        withClue("${target.processorId} / $engine / seed=$seed") {
-            incrementalOutput shouldBe generatedFiles(cleanDir.resolve(target.module), engine, target.sourceSet)
+            withClue("${target.processorId} / $engine / seed=$seed") {
+                incrementalOutput shouldBe generatedFiles(cleanDir.resolve(target.module), engine, target.sourceSet)
+            }
+            // 履歴ごとにサンプル 2 つ分のビルド出力が /tmp に残るので、通った履歴は消す（落ちたときは調べられるよう残す）
+            incremental.projectDir.deleteRecursively()
+            cleanDir.deleteRecursively()
         }
+    } finally {
+        RwDaemons.release()
     }
 }
 
