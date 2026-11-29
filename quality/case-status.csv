@@ -92,7 +92,7 @@ DEF-04,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.def.DeferredLifet
 DEF-05,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.def.DeferredLifetimeIntegrationTest
 LIF-01,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.def.DeferredLifetimeIntegrationTest
 LIF-02,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.def.DeferredLifetimeIntegrationTest
-LIF-03,I,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.enginetests.def.DeferredLifetimeIntegrationTest
+LIF-03,I,M2,pending,ADR-081,1,me.tbsten.analysis.code.gen.enginetests.def.DeferredLifetimeIntegrationTest
 TRM-01,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.trm.TerminationIntegrationTest
 TRM-02,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.trm.TerminationIntegrationTest
 TRM-03,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.trm.TerminationIntegrationTest
@@ -214,7 +214,7 @@ RW-DAG-B2,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
 RW-DAG-B3,D,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldDiffTest
 RW-DAG-N1,E,任意,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
 RW-DAG-N2,D,任意,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldDiffTest
-RW-ALL-I1,P,M2,pending,NotImplemented,2,me.tbsten.analysis.code.gen.e2e.rw.RealWorldIncrementalPbtTest
+RW-ALL-I1,P,M2,enabled,,9,me.tbsten.analysis.code.gen.e2e.rw.RealWorldIncrementalPbtTest
 RW-ALL-P1,B,M2,pending,NotImplemented,2,me.tbsten.analysis.code.gen.e2e.rw.RealWorldBenchTest
 TST-01,E,M1,enabled,,2,me.tbsten.analysis.code.gen.enginetests.tst.TestingNativeE2ETest
 TST-02,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.tst.TestingFrameworkE2ETest
@@ -228,7 +228,7 @@ CLI-01,D,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.cli.CliDiffTest
 CLI-02,I,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.cli.CliIntegrationTest
 CLI-03,U,M2,enabled,,3,me.tbsten.analysis.code.gen.e2e.cli.CliUnitTest
 VER-01,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.ver.VersionCompatibilityE2ETest
-VER-02,I,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.enginetests.ver.ProcessorApiCompatibilityIntegrationTest
+VER-02,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ver.ProcessorApiCompatibilityIntegrationTest
 VER-03,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.ver.VersionCompatibilityE2ETest
 VER-04,U,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.ver.VersionListUnitTest
 VER-05,D,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.ver.VersionOutputDiffTest
@@ -256,7 +256,7 @@ LIC-01,U,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.lic.LicenseProvenanceTest
 PBT-01,U,M1,enabled,,1,me.tbsten.analysis.code.gen.pbt.source.GeneratedProjectCompilesTest
 PBT-03,P,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.pbt.ResolverDifferentialPbtTest
 PBT-04,P,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.pbt.KmpHierarchyPbtTest
-PBT-05,P,M2,pending,ADR-099,1,me.tbsten.analysis.code.gen.e2e.pbt.ProcessorConfigPbtTest
+PBT-05,P,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.pbt.ProcessorConfigPbtTest
 PBT-06,U,M1,enabled,,1,me.tbsten.analysis.code.gen.pbt.run.ShrinkAndSeedTest
 XD-01,U,M1,enabled,,1,me.tbsten.analysis.code.gen.pbt.catalog.CatalogArbTest
 XD-02,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.xd.DifferentialE2ETest
