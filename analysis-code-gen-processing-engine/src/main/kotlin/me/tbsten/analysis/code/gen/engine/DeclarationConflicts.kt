@@ -24,6 +24,9 @@ internal class DeclarationConflicts(
     private val env: AnalysisEnvironment,
     private val diagnostics: DiagnosticCollector,
 ) {
+    /** ファイルごとの宣言（PSI の同一性で引く）。ラウンドをまたいで、変わっていないファイルは同じ PSI なので 1 度しかたどらない。 */
+    private val declarationsCache = java.util.IdentityHashMap<KtFile, List<Pair<String, KtDeclaration>>>()
+
     /** [existing]（解析環境にあるファイル）に対して [entries] の衝突を調べ、error を出す。1 つでも衝突したら true。 */
     fun report(
         existing: List<KtFile>,
@@ -31,7 +34,12 @@ internal class DeclarationConflicts(
     ): Boolean {
         if (entries.isEmpty()) return false
         val known = linkedMapOf<String, MutableList<KtDeclaration>>()
-        existing.forEach { file -> file.typeLikeDeclarations().forEach { (fqName, d) -> known.getOrPut(fqName) { mutableListOf() } += d } }
+        existing.forEach { file ->
+            declarationsCache.getOrPut(file) { file.typeLikeDeclarations() }.forEach { (fqName, d) ->
+                known.getOrPut(fqName) { mutableListOf() } +=
+                    d
+            }
+        }
         var conflict = false
         val psiFactory = KtPsiFactory(env.project, markGenerated = false)
         for (entry in entries) {
@@ -63,7 +71,33 @@ internal class DeclarationConflicts(
         return conflict
     }
 
-    private fun KtFile.typeLikeDeclarations(): List<Pair<String, KtDeclaration>> =
+    /**
+     * ファイルの class / object / interface / typealias（local は除く）と、その FQN。
+     *
+     * ⭐️ `declarations` をたどる（stub があればソースの本文を parse しない）。全 PSI をたどる `collectDescendantsOfType` は、関数の本文まで
+     * 全ファイルを毎ラウンド parse してしまい、ファイル数に比例して遅かった（ACG-86）。local の宣言は本文の中にしか無いので、たどらなくても同じ結果になる。
+     */
+    private fun KtFile.typeLikeDeclarations(): List<Pair<String, KtDeclaration>> {
+        // script は宣言が script の本文に入るので、全 PSI をたどる従来の方法に任せる
+        // isScript() は parse しないと分からない（全ファイルを parse してしまう）ので、拡張子で見る
+        if (name.endsWith(".kts")) return scriptTypeLikeDeclarations()
+        val result = ArrayList<Pair<String, KtDeclaration>>()
+
+        fun visit(declaration: KtDeclaration) {
+            when (declaration) {
+                is KtClassOrObject -> {
+                    if (declaration.name != null) declaration.fqName?.asString()?.let { result += it to declaration }
+                    declaration.declarations.forEach(::visit)
+                }
+                is KtTypeAlias -> declaration.fqName?.asString()?.let { result += it to declaration }
+                else -> Unit
+            }
+        }
+        declarations.forEach(::visit)
+        return result
+    }
+
+    private fun KtFile.scriptTypeLikeDeclarations(): List<Pair<String, KtDeclaration>> =
         collectDescendantsOfType<KtDeclaration>()
             .filter { (it is KtClassOrObject && !it.isLocal() && it.name != null) || it is KtTypeAlias }
             .mapNotNull { d ->

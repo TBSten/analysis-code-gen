@@ -16,7 +16,7 @@
  */
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/ResolverAAImpl.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: パッケージ名を変更。AA 2.4.21 で mapToJvmType().descriptor が使えないため拡張関数 mapToJvmTypeDescriptor() に置き換えた
+// Modifications: パッケージ名を変更。AA 2.4.21 で mapToJvmType().descriptor が使えないため拡張関数 mapToJvmTypeDescriptor() に置き換えた。commonMain の SourceSet でも JVM の Compilation なら JVM として扱う（compilationPlatform・effectivePlatform、ADR-107）
 @file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
 
 package me.tbsten.analysis.code.gen.ksp.bridge.impl
@@ -154,6 +154,8 @@ import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.FqNameUnsafe
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.platform.TargetPlatform
+import org.jetbrains.kotlin.platform.isCommon
 import org.jetbrains.kotlin.platform.jvm.JvmPlatform
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.org.objectweb.asm.Opcodes
@@ -189,10 +191,28 @@ class ResolverAAImpl(
                 kspConfig_prop.set(value)
             }
 
+        // Compilation 全体のプラットフォーム。commonMain の SourceSet は ktModule が common でも、JVM の Compilation なら
+        // KSP2 と同じく JVM として扱う（ADR-087・107）。null なら ktModule のものを使う
+        private val compilationPlatform_prop: ThreadLocal<TargetPlatform?> = ThreadLocal()
+        var compilationPlatform: TargetPlatform?
+            get() = compilationPlatform_prop.get()
+            set(value) {
+                compilationPlatform_prop.set(value)
+            }
+
+        /** Processor・Resolver に見せるプラットフォーム。 */
+        val effectivePlatform: TargetPlatform
+            get() {
+                val own = ktModule.targetPlatform
+                val compilation = compilationPlatform
+                return if (own.isCommon() && compilation != null && !compilation.isCommon()) compilation else own
+            }
+
         fun tearDown() {
             instance_prop.remove()
             ktModule_prop.remove()
             kspConfig_prop.remove()
+            compilationPlatform_prop.remove()
         }
     }
 
@@ -1043,5 +1063,5 @@ class ResolverAAImpl(
         }
     }
 
-    internal val isJvm = ktModule.targetPlatform.all { it is JvmPlatform }
+    internal val isJvm: Boolean get() = effectivePlatform.all { it is JvmPlatform }
 }
