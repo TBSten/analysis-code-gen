@@ -133,6 +133,12 @@ public abstract interface class me/tbsten/analysis/code/gen/processor/ExecutionU
 public abstract interface annotation class me/tbsten/analysis/code/gen/processor/ExperimentalAnalysisCodegenApi : java/lang/annotation/Annotation {
 }
 
+public final class me/tbsten/analysis/code/gen/processor/HybridExposure {
+	public static final field INSTANCE Lme/tbsten/analysis/code/gen/processor/HybridExposure;
+	public final fun isExposed ()Z
+	public final fun markExposed ()V
+}
+
 public abstract interface annotation class me/tbsten/analysis/code/gen/processor/InternalAnalysisCodegenApi : java/lang/annotation/Annotation {
 }
 
