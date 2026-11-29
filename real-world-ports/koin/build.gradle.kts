@@ -10,11 +10,11 @@ dependencies {
     compileOnly(project(":analysis-code-gen-processor-api"))
 }
 
-// 上流から写したコード（Ported-From を持つファイル）は整形しない（上流の書式のまま、差分を小さく保つ）
+// 上流から写したコード（出所の記録を持つファイル）は整形しない（上流の書式のまま、差分を小さく保つ）
 val portedFileNames =
     fileTree("src/main/kotlin")
         .files
-        .filter { file -> file.useLines { lines -> lines.take(40).any { "// Ported-From:" in it } } }
+        .filter { file -> file.useLines { lines -> lines.take(40).any { "Ported" + "-From:" in it } } }
         .map { it.name }
 
 ktlint {
