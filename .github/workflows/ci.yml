@@ -70,7 +70,8 @@ jobs:
   build:
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # DOC-03 が docs の全フィクスチャをビルドするため、build は 25〜30 分から 45 分前後になる（ACG-81）。
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
