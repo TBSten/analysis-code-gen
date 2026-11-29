@@ -40,8 +40,8 @@ internal class DiagnosticCollector(
         val cause = if (throwable is ProcessorFailure) throwable.cause ?: throwable else throwable
         val hint =
             if (cause is LinkageError) {
-                "\nprocessor-api の非互換の可能性があります（analysisCodeGen $frameworkVersion、" +
-                    "processor-api の互換性番号 ${AnalysisCodegenApiVersion.CURRENT}）。Processor が想定する版を確かめてください。"
+                "\nanalysis-code-gen-processor-api の非互換の可能性があります（analysisCodeGen $frameworkVersion、" +
+                    "analysis-code-gen-processor-api の互換性番号 ${AnalysisCodegenApiVersion.CURRENT}）。Processor が想定する版を確かめてください。"
             } else {
                 ""
             }

@@ -50,9 +50,20 @@ val pendingResultsDir = layout.buildDirectory.dir("acg")
 // 既定のテスト（PR の build・夜間）には含めず、-Pacg.bench=true のときだけ流す。そのときは B だけを流す（定期ベンチ bench.yml が使う）
 val runBench = providers.gradleProperty("acg.bench").orElse("false")
 
+// 時間のかかるケース（case(slow = true)、RW-ALL-I1 など。ADR-092）も PR の build・夜間には含めず、-Pacg.slow=true のときだけ（slow だけを）流す。ci.yml の rw-incremental job が使う
+val runSlow = providers.gradleProperty("acg.slow").orElse("false")
+
 tasks.withType<Test>().configureEach {
     inputs.property("acg.bench", runBench)
-    systemProperty("kotest.tags", if (runBench.get().toBoolean()) "kind-B" else "!kind-B")
+    inputs.property("acg.slow", runSlow)
+    systemProperty(
+        "kotest.tags",
+        when {
+            runBench.get().toBoolean() -> "kind-B"
+            runSlow.get().toBoolean() -> "slow"
+            else -> "!kind-B & !slow"
+        },
+    )
     inputs.property("acg.runPending", runPending)
     systemProperty("acg.runPending", runPending.get())
     pendingTimeoutSeconds.orNull?.let { systemProperty("acg.pendingTimeoutSeconds", it) }
