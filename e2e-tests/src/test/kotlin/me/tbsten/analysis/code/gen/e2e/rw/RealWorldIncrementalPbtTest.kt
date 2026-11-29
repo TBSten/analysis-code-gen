@@ -7,9 +7,7 @@ import me.tbsten.analysis.code.gen.e2e.support.SampleEngine
 import me.tbsten.analysis.code.gen.e2e.support.copyProject
 import me.tbsten.analysis.code.gen.e2e.support.generatedFiles
 import me.tbsten.analysis.code.gen.e2e.support.gradleArgs
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PbtSpec
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import org.gradle.testkit.runner.GradleRunner
 import java.io.File
 import java.nio.file.Files
@@ -22,6 +20,9 @@ import kotlin.random.Random
 
 private const val HISTORIES = 20
 private const val STEPS_PER_HISTORY = 5
+
+/** [Edit.Touch] が足すトップレベル関数（`public fun h<seed>s<step>(): Int = <n>`）。 */
+private val TOUCH_FUNCTION = Regex("""\n\npublic fun h\d+s\d+\(\): Int = \d+\n""")
 
 private sealed interface Edit {
     /** 既存のファイルを写し、宣言名に接尾辞を付けた新しいファイルを足す（注釈ごと増えるので生成物も増える）。 */
@@ -66,7 +67,9 @@ private fun applyHistory(
                 val source = root.resolve(edit.from)
                 val name = source.nameWithoutExtension
                 val target = source.resolveSibling("$name${edit.suffix}.kt")
-                target.writeText(source.readText().replace(Regex("\\b$name\\b"), "$name${edit.suffix}"))
+                // ⭐️ Touch で足した関数は写さない（同じパッケージに同名の関数が 2 つできてコンパイルが壊れる）
+                val text = source.readText().replace(TOUCH_FUNCTION, "")
+                target.writeText(text.replace(Regex("\\b$name\\b"), "$name${edit.suffix}"))
                 added += target.relativeTo(root).invariantSeparatorsPath
             }
             is Edit.Touch -> root.resolve(edit.file).appendText("\n\npublic fun ${edit.marker}(): Int = ${edit.marker.length}\n")
@@ -129,7 +132,6 @@ class RealWorldIncrementalPbtTest : PbtSpec({
     case(
         "RW-ALL-I1",
         "Native 版（cream.kt・Moshi・Koin）: 代表的な変更履歴（20 履歴）のあとの増分結果がクリーンビルドと一致する",
-        pending = PendingCase(Milestone.M2),
     ) {
         listOf("CRM", "MSH", "KOI").forEach { incrementalShouldEqualClean(HistoryTarget(it), SampleEngine.Native) }
     }
@@ -138,7 +140,6 @@ class RealWorldIncrementalPbtTest : PbtSpec({
     case(
         "RW-ALL-I1",
         "Bridge 版（6 つすべて。Room は Android サンプル）: 代表的な変更履歴（20 履歴）のあとの増分結果がクリーンビルドと一致する",
-        pending = PendingCase(Milestone.M2),
     ) {
         (listOf("CRM", "MSH", "KOI", "KIN", "DAG").map(::HistoryTarget) + ROOM_ANDROID).forEach {
             incrementalShouldEqualClean(it, SampleEngine.Bridge)
