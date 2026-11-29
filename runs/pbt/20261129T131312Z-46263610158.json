@@ -1,0 +1,13 @@
+{
+"workflow": "pbt",
+"runId": "46263610158",
+"sha": "570773605a82f8aae08064571593216ac63b4516",
+"event": "workflow_dispatch",
+"conclusion": "success",
+"finishedAt": "2026-11-29T13:13:12Z",
+"cases": {
+"PBT-01": "pass",
+"PBT-06": "pass",
+"XD-01": "pass"
+}
+}
