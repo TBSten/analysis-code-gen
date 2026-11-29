@@ -287,7 +287,9 @@ internal class AaSession private constructor(
                                         moduleName = sourceSet.name
                                         addRegularDependency(libraries)
                                         addFriendDependency(friends)
-                                        if (jdk != null && sourceSet.platform != PlatformKind.Common) addRegularDependency(jdk)
+                                        // JVM の Compilation では、commonMain のソースも JDK を見る。KSP2 は commonMain と jvmMain を合わせた
+                                        // 1 つの JVM モジュールとして解析する（KotlinSymbolProcessing の buildKspSourceModule、ADR-087・107）
+                                        if (jdk != null) addRegularDependency(jdk)
                                         sourceSet.dependsOn.forEach { addDependsOnDependency(sourceModules.getValue(it)) }
                                         addSourceRoots(view.sourceRoots(sourceSet, includeJava = isJvm))
                                     }.build()

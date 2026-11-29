@@ -12,6 +12,11 @@ KSP の Processor を共通エンジンで回す analysis-code-gen-ksp-bridge �
 - KSPConfig は KSP の `symbol-processing-common-deps` のものを使う。移植コードが読むのは `experimentalPsiResolution` だけ
 - AA の実装側の jar は compileOnly。足すときは `analysis-code-gen-ksp-bridge/build.gradle.kts` の一覧に足す
 
+## KMP の見え方（ADR-087・107）
+
+- KSP2 は JVM ターゲットの Compilation を、commonMain と jvmMain を合わせた 1 つの JVM モジュール（JDK 依存あり）で解析する。Bridge も同じ見え方にする
+- common の SourceSet のモジュールにも JVM の Compilation では JDK を足す（`AaSession`）。Processor に渡す `platforms` と `isJvm` は `ResolverAAImpl.effectivePlatform`（Compilation のプラットフォーム）を使い、SourceSet のモジュールのものを直接読まない
+
 ## 増分（ADR-088）
 
 - Bridge の KSP Processor は `supportsLevel2 = true`。出力の依存は `Dependencies` をエンジンが記録する

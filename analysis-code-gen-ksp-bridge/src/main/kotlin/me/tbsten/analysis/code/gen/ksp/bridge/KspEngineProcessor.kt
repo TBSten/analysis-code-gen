@@ -27,6 +27,7 @@ import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.Restorable
 import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.analyze
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaSourceModule
+import org.jetbrains.kotlin.platform.TargetPlatform
 import org.jetbrains.kotlin.psi.KtFile
 import java.io.File
 
@@ -88,10 +89,15 @@ internal class KspEngineProcessor(
     private var lastModule: KaSourceModule? = null
     private var lastResolver: ResolverAAImpl? = null
 
+    // Compilation の対象プラットフォーム（ライブラリのモジュールが持つ）。commonMain の SourceSet の解析で Processor に見せる値に使う
+    private var compilationPlatform: TargetPlatform? = null
+
     override fun process(context: EngineRoundContext) {
         val round = context.native
         // 前のラウンドの KS オブジェクトは、エンジンが AA のキャッシュを捨てたので無効。ラウンドの頭で捨てる
         KSObjectCacheManager.clear()
+        val libraries = context.analysis.libraryModules
+        compilationPlatform = libraries.firstOrNull()?.targetPlatform
         enterState(context.analysis.sourceModule, resolver = null)
         run {
             codeGenerator.begin(context.output, round.allFiles + round.allJavaFiles)
@@ -159,6 +165,7 @@ internal class KspEngineProcessor(
     ) {
         ResolverAAImpl.ktModule = module
         ResolverAAImpl.kspConfig = kspConfig
+        ResolverAAImpl.compilationPlatform = compilationPlatform
         resolver?.let { ResolverAAImpl.instance = it }
         lastModule = module
         lastResolver = resolver ?: lastResolver
@@ -176,7 +183,7 @@ internal class KspEngineProcessor(
                 logger,
                 languageVersion,
                 compilerVersion,
-                ResolverAAImpl.ktModule.targetPlatform.toPlatformInfo(kspConfig),
+                ResolverAAImpl.effectivePlatform.toPlatformInfo(kspConfig),
                 KotlinVersion(2, 0),
                 registerProcessorForNewFeatures = processorsRegisteredForNewFeatures::add,
             )
