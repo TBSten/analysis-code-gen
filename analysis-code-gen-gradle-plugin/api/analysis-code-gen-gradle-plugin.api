@@ -1,0 +1,276 @@
+public abstract class me/tbsten/analysis/code/gen/gradle/AnalysisCodegenCompilationSpec : me/tbsten/analysis/code/gen/gradle/AnalysisCodegenUnitSpecBase {
+	public fun <init> ()V
+}
+
+public abstract class me/tbsten/analysis/code/gen/gradle/AnalysisCodegenExtension {
+	public fun <init> (Lorg/gradle/api/model/ObjectFactory;)V
+	public final fun arg (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun compilations (Lorg/gradle/api/Action;)V
+	public abstract fun getAnalysisApiVersion ()Lorg/gradle/api/provider/Property;
+	public abstract fun getArgs ()Lorg/gradle/api/provider/MapProperty;
+	public final fun getCompilations ()Lorg/gradle/api/NamedDomainObjectContainer;
+	public abstract fun getKspBridge ()Lme/tbsten/analysis/code/gen/gradle/KspBridgeSpec;
+	public abstract fun getMaxRounds ()Lorg/gradle/api/provider/Property;
+	public final fun getSourceSets ()Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSets;
+	public abstract fun getUnresolvedDeferred ()Lorg/gradle/api/provider/Property;
+	public abstract fun getWorker ()Lme/tbsten/analysis/code/gen/gradle/WorkerSpec;
+	public final fun kspBridge (Lorg/gradle/api/Action;)V
+	public final fun sourceSets (Lorg/gradle/api/Action;)V
+	public final fun worker (Lorg/gradle/api/Action;)V
+}
+
+public final class me/tbsten/analysis/code/gen/gradle/AnalysisCodegenNaming {
+	public static final field INSTANCE Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenNaming;
+	public final fun compilationConfigurationName (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public final fun compilationOutputDir (Ljava/lang/String;)Ljava/lang/String;
+	public final fun compilationTaskName (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public final fun compilationUnitName (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public final fun sourceSetConfigurationName (Ljava/lang/String;)Ljava/lang/String;
+	public final fun sourceSetOutputDir (Ljava/lang/String;)Ljava/lang/String;
+	public final fun sourceSetTaskName (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public abstract class me/tbsten/analysis/code/gen/gradle/AnalysisCodegenPlugin : org/gradle/api/Plugin {
+	public static final field Companion Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenPlugin$Companion;
+	public static final field EXTENSION_NAME Ljava/lang/String;
+	public static final field ID Ljava/lang/String;
+	public fun <init> ()V
+	public synthetic fun apply (Ljava/lang/Object;)V
+	public fun apply (Lorg/gradle/api/Project;)V
+}
+
+public final class me/tbsten/analysis/code/gen/gradle/AnalysisCodegenPlugin$Companion {
+}
+
+public abstract class me/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec : me/tbsten/analysis/code/gen/gradle/AnalysisCodegenUnitSpecBase {
+	public fun <init> ()V
+	public abstract fun getProcessingScope ()Lme/tbsten/analysis/code/gen/gradle/ProcessingScopeSpec;
+}
+
+public final class me/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSets : org/gradle/api/NamedDomainObjectContainer {
+	public synthetic fun add (Ljava/lang/Object;)Z
+	public fun add (Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;)Z
+	public fun addAll (Ljava/util/Collection;)Z
+	public fun addAllLater (Lorg/gradle/api/provider/Provider;)V
+	public fun addLater (Lorg/gradle/api/provider/Provider;)V
+	public fun addRule (Ljava/lang/String;Lgroovy/lang/Closure;)Lorg/gradle/api/Rule;
+	public fun addRule (Ljava/lang/String;Lorg/gradle/api/Action;)Lorg/gradle/api/Rule;
+	public fun addRule (Lorg/gradle/api/Rule;)Lorg/gradle/api/Rule;
+	public fun all (Lgroovy/lang/Closure;)V
+	public fun all (Lorg/gradle/api/Action;)V
+	public final fun androidMain (Lorg/gradle/api/Action;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public final fun appleMain (Lorg/gradle/api/Action;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public fun clear ()V
+	public final fun commonMain (Lorg/gradle/api/Action;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public final fun commonTest (Lorg/gradle/api/Action;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public synthetic fun configure (Lgroovy/lang/Closure;)Ljava/lang/Object;
+	public fun configure (Lgroovy/lang/Closure;)Lorg/gradle/api/NamedDomainObjectContainer;
+	public fun configureEach (Lorg/gradle/api/Action;)V
+	public final fun contains (Ljava/lang/Object;)Z
+	public fun contains (Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;)Z
+	public fun containsAll (Ljava/util/Collection;)Z
+	public synthetic fun create (Ljava/lang/String;)Ljava/lang/Object;
+	public fun create (Ljava/lang/String;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public synthetic fun create (Ljava/lang/String;Lgroovy/lang/Closure;)Ljava/lang/Object;
+	public fun create (Ljava/lang/String;Lgroovy/lang/Closure;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public synthetic fun create (Ljava/lang/String;Lorg/gradle/api/Action;)Ljava/lang/Object;
+	public fun create (Ljava/lang/String;Lorg/gradle/api/Action;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public synthetic fun findAll (Lgroovy/lang/Closure;)Ljava/util/Collection;
+	public fun findAll (Lgroovy/lang/Closure;)Ljava/util/Set;
+	public synthetic fun findByName (Ljava/lang/String;)Ljava/lang/Object;
+	public fun findByName (Ljava/lang/String;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public fun getAsMap ()Ljava/util/SortedMap;
+	public synthetic fun getAt (Ljava/lang/String;)Ljava/lang/Object;
+	public fun getAt (Ljava/lang/String;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public synthetic fun getByName (Ljava/lang/String;)Ljava/lang/Object;
+	public fun getByName (Ljava/lang/String;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public synthetic fun getByName (Ljava/lang/String;Lgroovy/lang/Closure;)Ljava/lang/Object;
+	public fun getByName (Ljava/lang/String;Lgroovy/lang/Closure;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public synthetic fun getByName (Ljava/lang/String;Lorg/gradle/api/Action;)Ljava/lang/Object;
+	public fun getByName (Ljava/lang/String;Lorg/gradle/api/Action;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public fun getCollectionSchema ()Lorg/gradle/api/NamedDomainObjectCollectionSchema;
+	public fun getNamer ()Lorg/gradle/api/Namer;
+	public fun getNames ()Ljava/util/SortedSet;
+	public fun getRules ()Ljava/util/List;
+	public fun getSize ()I
+	public final fun iosMain (Lorg/gradle/api/Action;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public fun isEmpty ()Z
+	public fun iterator ()Ljava/util/Iterator;
+	public final fun jsMain (Lorg/gradle/api/Action;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public final fun jvmMain (Lorg/gradle/api/Action;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public final fun jvmTest (Lorg/gradle/api/Action;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public final fun linuxX64Main (Lorg/gradle/api/Action;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public final fun main (Lorg/gradle/api/Action;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public synthetic fun matching (Lgroovy/lang/Closure;)Lorg/gradle/api/DomainObjectCollection;
+	public synthetic fun matching (Lgroovy/lang/Closure;)Lorg/gradle/api/DomainObjectSet;
+	public synthetic fun matching (Lgroovy/lang/Closure;)Lorg/gradle/api/NamedDomainObjectCollection;
+	public fun matching (Lgroovy/lang/Closure;)Lorg/gradle/api/NamedDomainObjectSet;
+	public synthetic fun matching (Lorg/gradle/api/specs/Spec;)Lorg/gradle/api/DomainObjectCollection;
+	public synthetic fun matching (Lorg/gradle/api/specs/Spec;)Lorg/gradle/api/DomainObjectSet;
+	public synthetic fun matching (Lorg/gradle/api/specs/Spec;)Lorg/gradle/api/NamedDomainObjectCollection;
+	public fun matching (Lorg/gradle/api/specs/Spec;)Lorg/gradle/api/NamedDomainObjectSet;
+	public synthetic fun maybeCreate (Ljava/lang/String;)Ljava/lang/Object;
+	public fun maybeCreate (Ljava/lang/String;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public fun named (Ljava/lang/String;)Lorg/gradle/api/NamedDomainObjectProvider;
+	public fun named (Ljava/lang/String;Ljava/lang/Class;)Lorg/gradle/api/NamedDomainObjectProvider;
+	public fun named (Ljava/lang/String;Ljava/lang/Class;Lorg/gradle/api/Action;)Lorg/gradle/api/NamedDomainObjectProvider;
+	public fun named (Ljava/lang/String;Lorg/gradle/api/Action;)Lorg/gradle/api/NamedDomainObjectProvider;
+	public synthetic fun named (Lorg/gradle/api/specs/Spec;)Lorg/gradle/api/NamedDomainObjectCollection;
+	public fun named (Lorg/gradle/api/specs/Spec;)Lorg/gradle/api/NamedDomainObjectSet;
+	public final fun nativeMain (Lorg/gradle/api/Action;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public fun register (Ljava/lang/String;)Lorg/gradle/api/NamedDomainObjectProvider;
+	public fun register (Ljava/lang/String;Lorg/gradle/api/Action;)Lorg/gradle/api/NamedDomainObjectProvider;
+	public final fun remove (Ljava/lang/Object;)Z
+	public fun remove (Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;)Z
+	public fun removeAll (Ljava/util/Collection;)Z
+	public fun retainAll (Ljava/util/Collection;)Z
+	public final fun size ()I
+	public final fun test (Lorg/gradle/api/Action;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public fun toArray ()[Ljava/lang/Object;
+	public fun toArray ([Ljava/lang/Object;)[Ljava/lang/Object;
+	public final fun wasmJsMain (Lorg/gradle/api/Action;)Lme/tbsten/analysis/code/gen/gradle/AnalysisCodegenSourceSetSpec;
+	public fun whenObjectAdded (Lgroovy/lang/Closure;)V
+	public fun whenObjectAdded (Lorg/gradle/api/Action;)Lorg/gradle/api/Action;
+	public fun whenObjectRemoved (Lgroovy/lang/Closure;)V
+	public fun whenObjectRemoved (Lorg/gradle/api/Action;)Lorg/gradle/api/Action;
+	public synthetic fun withType (Ljava/lang/Class;)Lorg/gradle/api/DomainObjectCollection;
+	public synthetic fun withType (Ljava/lang/Class;)Lorg/gradle/api/DomainObjectSet;
+	public synthetic fun withType (Ljava/lang/Class;)Lorg/gradle/api/NamedDomainObjectCollection;
+	public fun withType (Ljava/lang/Class;)Lorg/gradle/api/NamedDomainObjectSet;
+	public fun withType (Ljava/lang/Class;Lgroovy/lang/Closure;)Lorg/gradle/api/DomainObjectCollection;
+	public fun withType (Ljava/lang/Class;Lorg/gradle/api/Action;)Lorg/gradle/api/DomainObjectCollection;
+}
+
+public abstract class me/tbsten/analysis/code/gen/gradle/AnalysisCodegenTask : org/gradle/api/DefaultTask {
+	public fun <init> ()V
+	public final fun generate ()V
+	public abstract fun getAnalysisApiVersion ()Lorg/gradle/api/provider/Property;
+	public abstract fun getBuildRootDirectory ()Lorg/gradle/api/file/DirectoryProperty;
+	public abstract fun getCompileClasspath ()Lorg/gradle/api/file/ConfigurableFileCollection;
+	public abstract fun getFreeCompilerArgs ()Lorg/gradle/api/provider/ListProperty;
+	public abstract fun getFriendPaths ()Lorg/gradle/api/file/ConfigurableFileCollection;
+	public abstract fun getJavaLauncher ()Lorg/gradle/api/provider/Property;
+	public abstract fun getJavaOutputDir ()Lorg/gradle/api/file/DirectoryProperty;
+	public abstract fun getJvmTarget ()Lorg/gradle/api/provider/Property;
+	public abstract fun getKotlinOutputDir ()Lorg/gradle/api/file/DirectoryProperty;
+	public abstract fun getKspBridgeClasspath ()Lorg/gradle/api/file/ConfigurableFileCollection;
+	public abstract fun getKspIncremental ()Lorg/gradle/api/provider/Property;
+	public abstract fun getKspIncrementalLog ()Lorg/gradle/api/provider/Property;
+	public abstract fun getKspProcessingMode ()Lorg/gradle/api/provider/Property;
+	public abstract fun getKspProperties ()Lorg/gradle/api/provider/MapProperty;
+	public abstract fun getKspVersionCheck ()Lorg/gradle/api/provider/Property;
+	public abstract fun getMaxRounds ()Lorg/gradle/api/provider/Property;
+	public abstract fun getModelSkeleton ()Lorg/gradle/api/provider/Property;
+	public abstract fun getOptions ()Lorg/gradle/api/provider/MapProperty;
+	public abstract fun getProcessorArtifacts ()Lorg/gradle/api/provider/ListProperty;
+	public abstract fun getProcessorClasspath ()Lorg/gradle/api/file/ConfigurableFileCollection;
+	public abstract fun getProcessorGraph ()Lorg/gradle/api/provider/Property;
+	public abstract fun getProjectClasspath ()Lorg/gradle/api/file/ConfigurableFileCollection;
+	public abstract fun getProjectDirectory ()Lorg/gradle/api/file/DirectoryProperty;
+	public abstract fun getRerunTasks ()Lorg/gradle/api/provider/Property;
+	public abstract fun getResourceInputs ()Lorg/gradle/api/file/ConfigurableFileCollection;
+	public abstract fun getResourcesOutputDir ()Lorg/gradle/api/file/DirectoryProperty;
+	public abstract fun getRuntimeClasspath ()Lorg/gradle/api/file/ConfigurableFileCollection;
+	public abstract fun getSources ()Lorg/gradle/api/file/ConfigurableFileCollection;
+	public abstract fun getUnitName ()Lorg/gradle/api/provider/Property;
+	public abstract fun getUnresolvedDeferred ()Lorg/gradle/api/provider/Property;
+	public abstract fun getUpstreamGenerated ()Lorg/gradle/api/file/ConfigurableFileCollection;
+	public abstract fun getWorkDir ()Lorg/gradle/api/file/DirectoryProperty;
+	protected abstract fun getWorkerExecutor ()Lorg/gradle/workers/WorkerExecutor;
+	public abstract fun getWorkerIsolation ()Lorg/gradle/api/provider/Property;
+	public abstract fun getWorkerJvmArgs ()Lorg/gradle/api/provider/ListProperty;
+	public abstract fun getWorkerMaxHeapSize ()Lorg/gradle/api/provider/Property;
+}
+
+public abstract interface class me/tbsten/analysis/code/gen/gradle/AnalysisCodegenUnitSpec : org/gradle/api/Named {
+	public abstract fun arg (Ljava/lang/String;Ljava/lang/String;)V
+	public abstract fun getArgs ()Lorg/gradle/api/provider/MapProperty;
+	public abstract fun processor (Ljava/lang/Object;)V
+}
+
+public abstract class me/tbsten/analysis/code/gen/gradle/AnalysisCodegenUnitSpecBase : me/tbsten/analysis/code/gen/gradle/AnalysisCodegenUnitSpec {
+	public fun <init> ()V
+	public fun arg (Ljava/lang/String;Ljava/lang/String;)V
+	public abstract fun getProcessorNotations ()Lorg/gradle/api/provider/ListProperty;
+	public fun processor (Ljava/lang/Object;)V
+}
+
+public abstract class me/tbsten/analysis/code/gen/gradle/AnalysisCodegenWorkAction : org/gradle/workers/WorkAction {
+	public fun <init> ()V
+	public fun execute ()V
+}
+
+public abstract interface class me/tbsten/analysis/code/gen/gradle/AnalysisCodegenWorkAction$Parameters : org/gradle/workers/WorkParameters {
+	public abstract fun getBuildRoot ()Lorg/gradle/api/provider/Property;
+	public abstract fun getEngineClasspath ()Lorg/gradle/api/file/ConfigurableFileCollection;
+	public abstract fun getForceFull ()Lorg/gradle/api/provider/Property;
+	public abstract fun getIsolation ()Lorg/gradle/api/provider/Property;
+	public abstract fun getModelFile ()Lorg/gradle/api/file/RegularFileProperty;
+	public abstract fun getUnitName ()Lorg/gradle/api/provider/Property;
+}
+
+public final class me/tbsten/analysis/code/gen/gradle/DeferredSeverity : java/lang/Enum {
+	public static final field Error Lme/tbsten/analysis/code/gen/gradle/DeferredSeverity;
+	public static final field Warning Lme/tbsten/analysis/code/gen/gradle/DeferredSeverity;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lme/tbsten/analysis/code/gen/gradle/DeferredSeverity;
+	public static fun values ()[Lme/tbsten/analysis/code/gen/gradle/DeferredSeverity;
+}
+
+public abstract class me/tbsten/analysis/code/gen/gradle/KspBridgeSpec {
+	public fun <init> ()V
+	public abstract fun getKspVersionCheck ()Lorg/gradle/api/provider/Property;
+	public abstract fun getProcessingMode ()Lorg/gradle/api/provider/Property;
+}
+
+public final class me/tbsten/analysis/code/gen/gradle/KspProcessingMode : java/lang/Enum {
+	public static final field Compatible Lme/tbsten/analysis/code/gen/gradle/KspProcessingMode;
+	public static final field SourceSet Lme/tbsten/analysis/code/gen/gradle/KspProcessingMode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lme/tbsten/analysis/code/gen/gradle/KspProcessingMode;
+	public static fun values ()[Lme/tbsten/analysis/code/gen/gradle/KspProcessingMode;
+}
+
+public final class me/tbsten/analysis/code/gen/gradle/ProcessingScope : java/lang/Enum {
+	public static final field IncludeDependsOn Lme/tbsten/analysis/code/gen/gradle/ProcessingScope;
+	public static final field Own Lme/tbsten/analysis/code/gen/gradle/ProcessingScope;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lme/tbsten/analysis/code/gen/gradle/ProcessingScope;
+	public static fun values ()[Lme/tbsten/analysis/code/gen/gradle/ProcessingScope;
+}
+
+public abstract class me/tbsten/analysis/code/gen/gradle/ProcessingScopeSpec {
+	public fun <init> ()V
+	public abstract fun getValue ()Lorg/gradle/api/provider/Property;
+	public final fun includeDependsOn ()V
+	public final fun own ()V
+}
+
+public final class me/tbsten/analysis/code/gen/gradle/ProcessorArtifact : java/io/Serializable {
+	public fun <init> (Ljava/lang/String;Ljava/io/File;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/io/File;
+	public final fun copy (Ljava/lang/String;Ljava/io/File;)Lme/tbsten/analysis/code/gen/gradle/ProcessorArtifact;
+	public static synthetic fun copy$default (Lme/tbsten/analysis/code/gen/gradle/ProcessorArtifact;Ljava/lang/String;Ljava/io/File;ILjava/lang/Object;)Lme/tbsten/analysis/code/gen/gradle/ProcessorArtifact;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getComponent ()Ljava/lang/String;
+	public final fun getFile ()Ljava/io/File;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class me/tbsten/analysis/code/gen/gradle/WorkerIsolation : java/lang/Enum {
+	public static final field ClassLoader Lme/tbsten/analysis/code/gen/gradle/WorkerIsolation;
+	public static final field Process Lme/tbsten/analysis/code/gen/gradle/WorkerIsolation;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lme/tbsten/analysis/code/gen/gradle/WorkerIsolation;
+	public static fun values ()[Lme/tbsten/analysis/code/gen/gradle/WorkerIsolation;
+}
+
+public abstract class me/tbsten/analysis/code/gen/gradle/WorkerSpec {
+	public fun <init> ()V
+	public abstract fun getIsolation ()Lorg/gradle/api/provider/Property;
+	public abstract fun getJvmArgs ()Lorg/gradle/api/provider/ListProperty;
+	public abstract fun getMaxHeapSize ()Lorg/gradle/api/provider/Property;
+}
+

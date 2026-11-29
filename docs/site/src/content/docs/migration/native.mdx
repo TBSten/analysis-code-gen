@@ -82,7 +82,7 @@ context.codeGenerator.generateKotlin(
 | `Dependencies(true, ...)` | `Dependencies.aggregating(...)` |
 | `KSClassDeclaration` | `KtClassOrObject` と `KaClassSymbol` |
 
-```kotlin
+```kotlin title="hello-native-processor/src/main/kotlin/com/example/hello/DeferExample.kt"
 // 持ち越すときは KaSymbol ではなく Pointer を渡す
 context.defer(classSymbol.createPointer())
 ```

@@ -17,6 +17,11 @@ KSP の Processor を共通エンジンで回す analysis-code-gen-ksp-bridge �
 - KSP2 は JVM ターゲットの Compilation を、commonMain と jvmMain を合わせた 1 つの JVM モジュール（JDK 依存あり）で解析する。Bridge も同じ見え方にする
 - common の SourceSet のモジュールにも JVM の Compilation では JDK を足す（`AaSession`）。Processor に渡す `platforms` と `isJvm` は `ResolverAAImpl.effectivePlatform`（Compilation のプラットフォーム）を使い、SourceSet のモジュールのものを直接読まない
 
+## 同じパスを作り直す Processor（ADR-069・108）
+
+- 同じパスの 2 回目の `createNewFile` は `FileAlreadyExistsException` を投げ、`file` は staging 上のファイル（絶対パス）にする。同じラウンドで作ったパスなら、1 回目の中身を実体として置いてから投げる
+- Processor が `file` へ直接書き直した内容は、ラウンド（finish）の終わりに `OutputSink.replace` で出力の中身にする。KSP2 と同じく最後に書いた内容が残る
+
 ## 増分（ADR-088）
 
 - Bridge の KSP Processor は `supportsLevel2 = true`。出力の依存は `Dependencies` をエンジンが記録する

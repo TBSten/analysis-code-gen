@@ -9,6 +9,7 @@ import me.tbsten.analysis.code.gen.testfoundation.CaseOs
 import me.tbsten.analysis.code.gen.testfoundation.DiffSpec
 import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PendingCase
+import io.kotest.matchers.collections.shouldNotBeEmpty as shouldNotBeEmptyList
 
 // 5.20 実用 Processor の E2E（RW）のうち種別 D（KSP2 との差分）のもの。固定サンプルでの一致を見る。ランダムな入力での一致は XD-*
 // 比べ方: 生成物を「kotlin/… などの相対パス → 中身（LF）」の辞書順で並べて丸ごと比べる。パスと順序の正規化は generatedFiles が行う
@@ -67,22 +68,23 @@ class RealWorldDiffTest : DiffSpec({
         RealWorldSample.open("KOI", "jvm").generatedShouldMatchKsp2()
     }
 
-    case("RW-ROM-B2", "Room（Bridge）: 生成物が KSP2 と一致する", pending = PendingCase(Milestone.M3)) {
-        // Room はスキーマ JSON（room.schemaLocation）も出す。サンプルはスキーマを build/ 以下に出し、生成物と一緒に比べる
+    case("RW-ROM-B2", "Room（Bridge）: 生成物が KSP2 と一致する") {
+        // Room はスキーマ JSON（room.schemaLocation）も出す。サンプルはスキーマを app/schemas-<engine> に出し（clean で消えない場所。K の後に B を clean ビルドするため）、生成物と一緒に比べる
         val sample = RealWorldSample.open("ROM", "android")
         sample.generatedShouldMatchKsp2(task = "assembleDebug", module = "app", sourceSets = listOf("debug"))
         val schemas = { e: SampleEngine ->
             sample.projectDir
-                .resolve("app/build/schemas-${e.property}")
+                .resolve("app/schemas-${e.property}")
                 .walkTopDown()
                 .filter { it.isFile }
                 .map { it.readText() }
                 .toList()
         }
+        schemas(SampleEngine.Ksp2).shouldNotBeEmptyList()
         schemas(SampleEngine.Bridge) shouldBe schemas(SampleEngine.Ksp2)
     }
 
-    case("RW-DAG-B3", "Dagger / Hilt（Bridge）: 生成物が KSP2 と一致する", pending = PendingCase(Milestone.M3)) {
+    case("RW-DAG-B3", "Dagger / Hilt（Bridge）: 生成物が KSP2 と一致する") {
         RealWorldSample.open("DAG", "jvm").generatedShouldMatchKsp2()
         RealWorldSample
             .open(

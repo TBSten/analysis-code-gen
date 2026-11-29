@@ -46,8 +46,8 @@ fixture: fixtures/docs/guides
 
 AA の値は、作られた `analyze { }` の中でだけ有効です。ラウンドごとに別の `analyze { }` に入るので、フィールドに入れて次のラウンドで触ると AA が例外を投げます。
 
-```kotlin
-class BadProcessor : AnalysisCodegenProcessor {
+```kotlin title="deferred-processor/src/main/kotlin/com/example/deferred/BadProcessor.kt"
+abstract class BadProcessor : AnalysisCodegenProcessor {
     private val pending = mutableListOf<KaClassSymbol>() // 次のラウンドで触ると例外
 }
 ```

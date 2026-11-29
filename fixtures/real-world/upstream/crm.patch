@@ -1,0 +1,78 @@
+diff --git a/test/build.gradle.kts b/test/build.gradle.kts
+index ec2ea50..9c44b56 100644
+--- a/test/build.gradle.kts
++++ b/test/build.gradle.kts
+@@ -6,6 +6,7 @@ plugins {
+     alias(libs.plugins.kotlinMultiplatform)
+     alias(libs.plugins.androidLibrary)
+     alias(libs.plugins.ksp)
++    id("me.tbsten.analysis.code.gen")
+     // kotest must be applied after ksp: its multiplatform framework wiring is KSP-based.
+     alias(libs.plugins.kotest)
+     id("buildLogic.lint")
+@@ -61,58 +62,18 @@ tasks.withType<Test>().configureEach {
+     useJUnitPlatform()
+ }
+ 
+-dependencies {
+-    // cream only processes commonMain annotations (collapsed into kspCommonMainKotlinMetadata by the
+-    // workaround below). It is deliberately NOT wired into any *Test KSP configuration so that the
+-    // kotest KSP processor owns the test source sets without a second processor running alongside it.
+-    listOf(
+-        "kspCommonMainMetadata",
+-        "kspJvm",
+-    ).forEach { it(project(":cream-ksp")) }
+-}
+-
+-ksp {
+-    // The automatic value class mapping is opt-in (issue #21), so the module has to ask for it
+-    // before the copyTo / copyFrom / combineTo / copyMapping ValueClassMapping* sources can exercise
+-    // the generated wrap/unwrap defaults. Every other option stays at its default: this module is
+-    // the behavioural reference for cream out of the box.
+-    arg("cream.autoValueClassMapping", "true")
+-}
+-
+-// ksp {
+-//    arg("cream.copyFunNamePrefix", "transitionTo")
+-//    arg("cream.copyFunNamingStrategy", "full-name")
+-//    arg("cream.escapeDot", "replace-to-underscore")
+-//    arg("cream.notCopyToObject", "true")
+-// }
+-
+-fun Project.setupKspForMultiplatformWorkaround() {
+-    kotlin.sourceSets.commonMain {
+-        kotlin.srcDir("build/generated/ksp/metadata/commonMain/kotlin")
+-    }
+-
+-    tasks.configureEach {
+-        if (name.startsWith("ksp") && name != "kspCommonMainKotlinMetadata") {
+-            dependsOn(tasks.named("kspCommonMainKotlinMetadata"))
+-            // Disable only cream's redundant per-platform *main* generation; keep the *Test KSP tasks
+-            // alive so the kotest framework can generate its per-target spec launchers (required for
+-            // Kotest specs to start on native/Android, and harmless on JVM).
+-            if (!name.contains("Test")) {
+-                enabled = false
+-            }
++// Bridge: cream は commonMain だけを処理する。KSP の kspCommonMainMetadata と同じく、commonMain の SourceSet に 1 回だけ付ける
++// （kotest の KSP は jvmTest などの *Test の実行単位を受け持つので、そのまま残す）
++analysisCodeGen {
++    sourceSets {
++        commonMain {
++            processor(project(":cream-ksp"))
++            arg("cream.autoValueClassMapping", "true")
+         }
+     }
+ }
+-setupKspForMultiplatformWorkaround()
+ 
+ fun ktlintWithKspWorkaround() {
+-    tasks.named("runKtlintFormatOverCommonMainSourceSet") {
+-        dependsOn("kspCommonMainKotlinMetadata")
+-    }
+-    tasks.named("runKtlintCheckOverCommonMainSourceSet") {
+-        dependsOn("kspCommonMainKotlinMetadata")
+-    }
+-
+     ktlint {
+         filter {
+             exclude("**/build/generated/**")

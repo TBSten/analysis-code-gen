@@ -92,10 +92,11 @@ analysisCodeGen Native API, https://github.com/square/moshi
 ------------------------------------------------------------------------
 
 The real-world-ports/koin module (an internal test module, not published)
-is a rewrite of the Koin Annotations KSP compiler (koin-ksp-compiler) for the
-analysisCodeGen Native API, https://github.com/InsertKoinIO/koin-annotations
+contains code adapted from the Koin Annotations KSP compiler (koin-ksp-compiler),
+https://github.com/InsertKoinIO/koin-annotations
   Copyright 2017-present the original author or authors (Koin Annotations contributors).
   Licensed under the Apache License, Version 2.0.
-  Written with reference to tag 2.3.1 (commit 1d4c1af21faaccdfef0c433e49ee40d9b013e7f9).
-  No file was copied as is; the referenced upstream paths are listed in
-  porting/koin/port-map.csv and in a "参考:" comment in each file.
+  Adapted from tag 2.3.1 (commit 1d4c1af21faaccdfef0c433e49ee40d9b013e7f9): the scanners,
+  metadata, code generators, tag writer and configuration checker, changed to read declarations
+  through the Kotlin Analysis API instead of KSP. The adapted files and what changed in each are
+  listed in porting/koin/port-map.csv and in the "Ported-From" / "Modifications" header of each file.

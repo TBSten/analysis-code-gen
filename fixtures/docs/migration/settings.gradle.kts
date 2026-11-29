@@ -12,4 +12,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "migration"
 include(":ksp-app", ":app")
-include(":hello-ksp-processor", ":hello-hybrid-processor", ":hello-native-processor")
+include(":hello-ksp-processor", ":hello-hybrid-processor", ":hello-native-processor", ":kmp-mode-app")

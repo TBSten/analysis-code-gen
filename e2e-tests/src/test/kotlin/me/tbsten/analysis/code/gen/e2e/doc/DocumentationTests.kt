@@ -13,8 +13,6 @@ import me.tbsten.analysis.code.gen.e2e.support.docsFixtureInitScript
 import me.tbsten.analysis.code.gen.e2e.support.gradleArgs
 import me.tbsten.analysis.code.gen.e2e.support.repoRoot
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testfoundation.UnitSpec
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
@@ -41,7 +39,7 @@ private fun buildDocsFixture(
     name: String,
     vararg tasks: String,
 ): Pair<File, BuildResult> {
-    val dir = Files.createTempDirectory("acg-docs-$name").toFile()
+    val dir = Files.createTempDirectory("acg-docs-${name.replace('/', '-')}").toFile()
     copyProject(repoRoot.resolve("fixtures/docs/$name"), dir)
     val result =
         GradleRunner
@@ -86,7 +84,7 @@ class DocumentationUnitTest : UnitSpec({
         } shouldBe true
     }
 
-    case("DOC-04", "Dokka の API reference が生成され、リンク切れが無い", pending = PendingCase(Milestone.M2)) {
+    case("DOC-04", "Dokka の API reference が生成され、リンク切れが無い") {
         // 公開モジュールの API reference をまとめて生成する（acg.dokka-aggregate、ADR-031 で docs サイトの /api/ に置く）
         val result =
             GradleRunner
@@ -140,7 +138,7 @@ class DocumentationE2ETest : E2ESpec({
         }
     }
 
-    case("DOC-03", "全ページのコード例が E2E テストとしてビルド・実行される", pending = PendingCase(Milestone.M2)) {
+    case("DOC-03", "全ページのコード例が E2E テストとしてビルド・実行される") {
         // コード（kotlin / kts / java）の例を持つページは、すべて fixture を持ち、例に title（出所のパス）が付いている
         val code = Regex("""^\s*(`{3,}|~{3,})(kotlin|kt|kts|java)\b(.*)$""", RegexOption.MULTILINE)
         val unsourced =
@@ -173,7 +171,7 @@ class DocumentationE2ETest : E2ESpec({
         }
     }
 
-    case("DOC-05", "移行ガイドの手順どおりに選定 Processor を移行すると、RW の E2E が通る", pending = PendingCase(Milestone.M3)) {
+    case("DOC-05", "移行ガイドの手順どおりに選定 Processor を移行すると、RW の E2E が通る") {
         snippetsShouldMatch()
 
         // 1. ガイド本文の例（fixtures/docs/migration/README.md の期待どおり）: 移行前（KSP）と Bridge で同じ出力・同じ生成物

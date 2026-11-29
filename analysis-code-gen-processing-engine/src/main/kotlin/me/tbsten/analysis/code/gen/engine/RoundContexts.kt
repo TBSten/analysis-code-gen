@@ -197,6 +197,14 @@ internal class ProcessorOutputSink(
         outputs.associate(kind, OutputTransaction.checkRelativePath(relativePath), dependencies)
     }
 
+    override fun replace(
+        kind: OutputKind,
+        relativePath: String,
+        content: ByteArray,
+    ) {
+        outputs.replaceStaged(kind, OutputTransaction.checkRelativePath(relativePath), content)
+    }
+
     override fun stagingFile(
         kind: OutputKind,
         relativePath: String,
@@ -216,6 +224,7 @@ internal class EngineFinishContextImpl(
 internal class AnalysisAccessImpl(
     private val env: AnalysisEnvironment,
     private val owner: ModuleId,
+    override val hasPlatformDependents: Boolean = false,
 ) : AnalysisAccess {
     override val project: Project get() = env.project
     override val sourceModule: KaSourceModule get() = env.sourceModule(owner)

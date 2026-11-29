@@ -63,7 +63,7 @@ resolver.getSymbolsWithAnnotation("com.example.Hello")
 
 合成されたアクセサなど、AA に対応するものが無いときは `UnsupportedHybridConversionException` になります。
 
-```kotlin
+```kotlin title="hello-hybrid-processor/src/main/kotlin/com/example/hello/TypeNullability.kt"
 val type = parameter.type.resolve()
 val isNullable = type.withAnalysis { kaType -> kaType.isMarkedNullable }
 ```

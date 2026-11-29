@@ -16,7 +16,7 @@
  */
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/symbol/kotlin/util.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: パッケージ名を変更。toLocation の PsiDocumentManager を KSPCoreEnvironment ではなく Project から取る（AA 環境は analysis-engine が持つため）
+// Modifications: パッケージ名を変更。toLocation の PsiDocumentManager を KSPCoreEnvironment ではなく Project から取る（AA 環境は analysis-engine が持つため）。KtAnnotated.annotations は、PSI に注釈が無ければ AA に聞かずに空を返す（性能。結果は同じ）
 
 @file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
 
@@ -452,13 +452,18 @@ internal fun KaAnnotated.annotations(parent: KSNode? = null): Sequence<KSAnnotat
 internal fun KtAnnotated.annotations(
     kaAnnotated: KaAnnotated,
     parent: KSNode? = null,
-    candidates: List<KaAnnotation> = kaAnnotated.annotationsWithRepeatableUnfolded()
+    candidates: List<KaAnnotation>? = null
 ): Sequence<KSAnnotation> {
-    if (candidates.isEmpty())
+    // ⭐️ 注釈が 1 つも書かれていなければ AA に聞かない（Kotlin 2.4 の AA は聞いただけで関数の型まで lazy resolve する）
+    val entries = annotationEntries.filter { !it.isUseSiteTargetAnnotation() }
+    if (entries.isEmpty())
         return emptySequence()
-    return annotationEntries.filter { !it.isUseSiteTargetAnnotation() }.asSequence().map { annotationEntry ->
+    val resolved = candidates ?: kaAnnotated.annotationsWithRepeatableUnfolded()
+    if (resolved.isEmpty())
+        return emptySequence()
+    return entries.asSequence().map { annotationEntry ->
         KSAnnotationImpl.getCached(annotationEntry, parent) {
-            candidates.single { it.psi == annotationEntry }
+            resolved.single { it.psi == annotationEntry }
         }
     }
 }

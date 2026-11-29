@@ -27,10 +27,11 @@ public fun runCodegenTest(
 internal fun runSpec(
     engine: TestEngine,
     spec: CodegenTestSpec,
+    incremental: Boolean = false,
 ): CodegenTestResult =
     when (engine) {
         TestEngine.Ksp2 -> runKsp2Isolated(spec)
-        TestEngine.AnalysisCodegen -> AnalysisCodegenTestRunner.run(spec)
+        TestEngine.AnalysisCodegen -> AnalysisCodegenTestRunner.run(spec, incremental)
     }
 
 /**

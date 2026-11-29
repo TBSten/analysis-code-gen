@@ -5,6 +5,7 @@
 plugins {
     id("acg.jvm")
     `java-library`
+    id("acg.fixture-publish")
 }
 
 val libs = versionCatalogs.named("libs")
@@ -12,11 +13,17 @@ val kotlinCompilerVersion: String =
     providers.gradleProperty("acg.kotlin").orNull ?: libs.findVersion("kotlin").get().requiredVersion
 
 dependencies {
-    api("org.jetbrains.kotlin:kotlin-compiler-embeddable:$kotlinCompilerVersion")
+    api("org.jetbrains.kotlin:kotlin-compiler-embeddable:$kotlinCompilerVersion") { isTransitive = false }
+    api("org.jetbrains.kotlin:kotlin-stdlib:$kotlinCompilerVersion")
+    api("org.jetbrains.kotlin:kotlin-script-runtime:$kotlinCompilerVersion")
+    api("org.jetbrains.kotlin:kotlin-daemon-embeddable:$kotlinCompilerVersion")
+    api("org.jetbrains.kotlin:kotlin-reflect:1.6.10")
+    api("org.jetbrains.intellij.deps:trove4j:1.0.20200330")
+    api("org.jetbrains:annotations:13.0")
     api(libs.findLibrary("ksp-api").get())
     implementation(libs.findLibrary("ksp-impl").get())
     implementation(libs.findLibrary("ksp-common-deps").get())
-    implementation(libs.findLibrary("ksp-aa-embeddable").get())
+    implementation(libs.findLibrary("ksp-aa-embeddable").get()) { isTransitive = false }
     implementation(libs.findLibrary("okio").get())
     implementation(libs.findLibrary("classgraph").get())
 }

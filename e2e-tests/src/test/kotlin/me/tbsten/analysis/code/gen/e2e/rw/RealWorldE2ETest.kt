@@ -6,8 +6,6 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import me.tbsten.analysis.code.gen.e2e.support.RealWorldSample
 import me.tbsten.analysis.code.gen.e2e.support.SampleEngine
-import me.tbsten.analysis.code.gen.e2e.support.TestReport
-import me.tbsten.analysis.code.gen.e2e.support.UpstreamSuite
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
 import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PendingCase
@@ -44,33 +42,12 @@ private fun RealWorldSample.shouldPassSameTestsAs(
     actual.skipped shouldBe expected.skipped
 }
 
-/** 上流のテストスイートを KSP2 と Bridge で流し、Bridge でも同じ件数が全部通る（テストが黙って減っていない）。 */
-private fun upstreamSuiteShouldPassOnBridge(
-    id: String,
-    vararg tasks: String,
-) {
-    val dir = UpstreamSuite.checkout(id)
-    UpstreamSuite.run(dir, SampleEngine.Ksp2, "clean", *tasks)
-    val expected = TestReport.read(dir)
-    expected.passedSomething shouldBe true
-
-    UpstreamSuite.run(dir, SampleEngine.Bridge, "clean", *tasks)
-    val actual = TestReport.read(dir)
-    actual.tests shouldBe expected.tests
-    actual.failures shouldBe 0
-    actual.errors shouldBe 0
-}
-
 class RealWorldE2ETest : E2ESpec({
     // ---- cream.kt ----
     case("RW-CRM-B1", "cream.kt（Bridge）: サンプルプロジェクトがビルドでき、生成コードを使う実行時テストが通る") {
         val sample = RealWorldSample.open("CRM", "jvm")
         sample.shouldPassRuntimeTests(SampleEngine.Bridge)
         sample.generated(SampleEngine.Bridge).keys.shouldNotBeEmpty()
-    }
-
-    case("RW-CRM-B3", "cream.kt（Bridge）: cream.kt 自身のテストスイートが Bridge 上で通る", pending = PendingCase(Milestone.M3)) {
-        upstreamSuiteShouldPassOnBridge("CRM", ":test:allTests")
     }
 
     case("RW-CRM-N1", "cream.kt（Native）: 書き直し版が元と同じ実行時テストを通る") {
@@ -98,10 +75,6 @@ class RealWorldE2ETest : E2ESpec({
         sample.generated(SampleEngine.Bridge).keys.any { it.endsWith("JsonAdapter.kt") } shouldBe true
     }
 
-    case("RW-MSH-B3", "Moshi（Bridge）: Moshi の KSP 向けテストスイートが Bridge 上で通る", pending = PendingCase(Milestone.M3)) {
-        upstreamSuiteShouldPassOnBridge("MSH", ":moshi-kotlin-tests:test", ":moshi-kotlin-codegen:test")
-    }
-
     case("RW-MSH-N1", "Moshi（Native）: 書き直し版が元と同じ JSON 往復テストを通る") {
         RealWorldSample.open("MSH", "jvm").shouldPassSameTestsAs(SampleEngine.Native)
     }
@@ -112,10 +85,6 @@ class RealWorldE2ETest : E2ESpec({
         sample.shouldPassRuntimeTests(SampleEngine.Bridge)
         // @Component abstract class AppComponent から InjectAppComponent が作られる
         sample.generated(SampleEngine.Bridge).keys.any { it.substringAfterLast('/').startsWith("Inject") } shouldBe true
-    }
-
-    case("RW-KIN-B3", "kotlin-inject（Bridge）: kotlin-inject 自身のテストスイートが Bridge 上で通る", pending = PendingCase(Milestone.M3)) {
-        upstreamSuiteShouldPassOnBridge("KIN", ":integration-tests:kotlin-inject-test:jvmTest")
     }
 
     case("RW-KIN-N1", "kotlin-inject（Native）: 書き直し版が元と同じ DI の実行時テストを通る", pending = PendingCase(Milestone.Optional)) {
@@ -135,14 +104,6 @@ class RealWorldE2ETest : E2ESpec({
         sample.shouldPassRuntimeTests(SampleEngine.Bridge)
         // @Module class AppModule から AppModuleGencode（module 定義）が作られる
         sample.generated(SampleEngine.Bridge).keys.shouldNotBeEmpty()
-    }
-
-    case(
-        "RW-KOI-B3",
-        "Koin Annotations（Bridge）: Koin Annotations 自身のテストスイートが Bridge 上で通る",
-        pending = PendingCase(Milestone.M3),
-    ) {
-        upstreamSuiteShouldPassOnBridge("KOI", "jvmTest")
     }
 
     case("RW-KOI-N1", "Koin Annotations（Native）: 書き直し版が元と同じ DI の実行時テストを通る") {
@@ -186,7 +147,6 @@ class RealWorldE2ETest : E2ESpec({
     case(
         "RW-CMB-03",
         "複数適用: Hilt + Room + Moshi の Android サンプルが Bridge 版でビルドでき、実行時テストが通る",
-        pending = PendingCase(Milestone.M3),
     ) {
         // F-AND と同じ構成のアプリ。Robolectric で DAO・JSON・注入を通す
         val sample = RealWorldSample.open("CMB", "hilt-room-moshi-android")
@@ -208,7 +168,7 @@ class RealWorldE2ETest : E2ESpec({
             true
     }
 
-    case("RW-ROM-B3", "Room（Bridge）: KMP 版 Room のサンプルがビルドできる", pending = PendingCase(Milestone.M3)) {
+    case("RW-ROM-B3", "Room（Bridge）: KMP 版 Room のサンプルがビルドできる") {
         val sample = RealWorldSample.open("ROM", "kmp")
         val result = sample.build(SampleEngine.Bridge, "clean", "jvmTest")
         result.task(":jvmTest")?.outcome shouldBe TaskOutcome.SUCCESS
@@ -226,7 +186,6 @@ class RealWorldE2ETest : E2ESpec({
     case(
         "RW-DAG-B2",
         "Hilt（Bridge）: Android サンプルがビルドでき、複数ラウンド・集約生成を含めて実行時テストが通る",
-        pending = PendingCase(Milestone.M3),
     ) {
         val sample = RealWorldSample.open("DAG", "hilt-android")
         sample.shouldPassRuntimeTests(SampleEngine.Bridge, module = "app", testTask = "testDebugUnitTest")

@@ -1,0 +1,75 @@
+/*
+ * Copyright 2017-present the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+// Ported-From: InsertKoinIO/koin-annotations@1d4c1af21faaccdfef0c433e49ee40d9b013e7f9:projects/koin-ksp-compiler/src/jvmMain/kotlin/org/koin/compiler/scanner/FunctionScanner.kt
+// Modified-By: analysis-code-gen contributors, 2026
+// Modifications: パッケージ名を変更。KSP の型を Native 用の値（KoinModel.kt）に置き換え、トップレベルの宣言を internal にした
+package me.tbsten.analysis.code.gen.port.koin
+
+
+/**
+ * Scan for Koin function component metadata
+ *
+ * @author Arnaud Giuliani
+ */
+internal abstract class FunctionScanner(
+    private val isModuleFunction : Boolean
+) {
+
+    fun declareDefinition(
+        annotationName: String,
+        annotation: KoinAnnotation,
+        packageName: String,
+        qualifier: String?,
+        functionName: String,
+        ksFunctionDeclaration: KoinFunction,
+        annotations: Map<String, KoinAnnotation> = emptyMap()
+    ): KoinMetaData.Definition.FunctionDefinition? {
+
+        val foundBindings: List<KoinDeclaration> = declaredBindings(annotation)?.let { if (!it.hasDefaultUnitValue()) it else emptyList() } ?: emptyList()
+        val returnedType: KoinDeclaration? = ksFunctionDeclaration.returnType?.declaration
+        val allBindings: List<KoinDeclaration> =  returnedType?.let { foundBindings + it } ?: foundBindings
+
+        val functionParameters = ksFunctionDeclaration.parameters.getParameters()
+
+        val isExpect = ksFunctionDeclaration.isExpect
+        val isActual = ksFunctionDeclaration.isActual
+
+        val foundAnnotation = DEFINITION_ANNOTATION_MAP[annotationName]
+        return if (foundAnnotation == null) null
+        else {
+            // single case
+            val createdAtStart: Boolean? = annotation.arguments.firstOrNull { it.name == "createdAtStart" }?.value as Boolean?
+            // scope case
+            val scopeValues = if (foundAnnotation == SCOPE || foundAnnotation in SCOPE_ARCHETYPES_LIST) getAnnotationScopeData(annotation, annotations) else null
+            val scopeData = scopeValues?.scopeData
+            val extraAnnotationDefinition = scopeValues?.extraAnnotationDefinition
+
+            KoinMetaData.Definition.FunctionDefinition(
+                packageName = packageName,
+                qualifier = qualifier,
+                isCreatedAtStart = createdAtStart,
+                functionName = functionName,
+                parameters = functionParameters,
+                bindings = allBindings,
+                keyword = extraAnnotationDefinition ?: foundAnnotation,
+                scope = scopeData,
+                isExpect = isExpect,
+                isActual = isActual
+            ).apply { isClassFunction = isModuleFunction }
+        }
+    }
+
+}
