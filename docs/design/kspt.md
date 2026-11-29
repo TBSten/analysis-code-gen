@@ -10,3 +10,4 @@
 - 期待値は JDK 17 前提。`-Pacg.kspt.jdkHome=<JDK 17>` を渡す（無いと `jdk17Only` のケースが合わない）
 - K で全件流す: `./gradlew :ksp-compatibility-tests:ksptKsp2Test -Pacg.kspt.k=true`（約 3 分）。1 件だけなら `-Pacg.kspt.only=KSPT-Hello`
 - 移植元の KSP を上げたら script を流し直し、除外（`EXCLUDED`）の既知バグが直っていれば外す
+- 新しい KSPT を取り込んだら、同じ PR で `bridge-enabled.txt` と `quality/case-status.csv` も更新する。BRG-07 は取り込んだ全件が Bridge で保留なしに有効かを見る（ADR-117）
