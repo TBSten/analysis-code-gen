@@ -3,15 +3,16 @@ package me.tbsten.analysis.code.gen.differential
 /**
  * 比べる前に本質的でない差を消す（pbt-differential-design.md 3.3、ADR-023）。
  *
- * 規則は [rules] の順に当てる。既定（[default]）は次の 5 つ:
+ * 規則は [rules] の順に当てる。既定（[default]）は次の 6 つ:
  * 1. [NormalizationRules.stripRoots]: 実行ごとの絶対パス（作業ディレクトリなど）を `<ROOT>` に、区切りを `/` にする
  * 2. [NormalizationRules.newlines]: 改行を LF に、行末の空白を消し、末尾の空行を 1 つの改行にまとめる
- * 3. [NormalizationRules.embeddedValues]: 生成日時などの埋め込み値をプレースホルダにする（Processor ごとの規則を足せる）
- * 4. [NormalizationRules.diagnosticLocations]: 診断の位置を `相対パス:行` にする（列は捨てる）
- * 5. [NormalizationRules.sort]: ファイルをパスで、診断を（位置・重さ・文言）で並べる
+ * 3. [NormalizationRules.embeddedValues]: 生成日時・識別ハッシュ・所要時間などの埋め込み値をプレースホルダにする（生成物と診断の文言。規則を足せる）
+ * 4. [NormalizationRules.stackFrames]: 診断の stack trace のうち、KSP2・Bridge・エンジン・テスト基盤の frame（実行系ごとに違う）を消す
+ * 5. [NormalizationRules.diagnosticLocations]: 診断の位置を `相対パス:行` にする（列は捨てる）
+ * 6. [NormalizationRules.sort]: ファイルをパスで、診断を（位置・重さ・文言）で並べる
  *
  * 消さないもの（XD-16 で確かめる）: ファイルの有無・中身の文字（行頭のインデントを含む）・出力の種類（kotlin / java / resources）・
- * 成否・診断の重さ・文言・行番号・ラウンドの区切り。
+ * 成否・診断の重さ・文言・行番号・ラウンドの区切り・Processor（と、その依存ライブラリ）自身の frame。
  */
 public class Normalizer(public val rules: List<NormalizationRule>) {
     public fun normalize(output: RunOutput): RunOutput = rules.fold(output) { acc, rule -> rule.apply(acc) }
@@ -24,6 +25,7 @@ public class Normalizer(public val rules: List<NormalizationRule>) {
                     NormalizationRules.stripRoots,
                     NormalizationRules.newlines,
                     NormalizationRules.embeddedValues(embedded),
+                    NormalizationRules.stackFrames,
                     NormalizationRules.diagnosticLocations,
                     NormalizationRules.sort,
                 ),
@@ -50,8 +52,8 @@ public data class EmbeddedValueRule(
 ) {
     public companion object {
         /**
-         * 既定の規則。`@Generated(date = "…")`（javax / jakarta）の日時だけ。
-         * 対象 Processor（ADR-019）で日時を埋め込むものは今のところこれだけ。見つけたら Processor ごとに足し、ADR-023 に追記する。
+         * 既定の規則。`@Generated(date = "…")`（javax / jakarta）の日時と、Object の識別ハッシュ（`Foo@1a2b3c4d`）、「in 2.96s」の所要時間。
+         * 対象 Processor（ADR-019）で見つけた埋め込み値はこれだけ。見つけたら足し、ADR-023・095 に追記する。
          */
         public val defaults: List<EmbeddedValueRule> =
             listOf(
@@ -62,6 +64,18 @@ public data class EmbeddedValueRule(
                             """(@(?:javax\.annotation(?:\.processing)?\.|jakarta\.annotation\.)?Generated\([^)]*?date\s*=\s*)"[^"]*"""",
                         ),
                     placeholder = "$1\"<DATE>\"",
+                ),
+                // `Foo@1a2b3c4d`（toString を持たない Object の識別ハッシュ）。実行のたびに変わる。数字を 1 文字以上含む 5〜8 桁の 16 進数だけ
+                EmbeddedValueRule(
+                    name = "identity-hash",
+                    pattern = Regex("""(?<=[\w$>])@(?=[0-9a-f]{0,7}\d)[0-9a-f]{5,8}\b"""),
+                    placeholder = "@<HASH>",
+                ),
+                // `Koin Configuration Check done in 2.96s` のような「in <所要時間>」。実行のたびに変わる
+                EmbeddedValueRule(
+                    name = "elapsed-time",
+                    pattern = Regex("""(?<=\bin )\d+(?:\.\d+)?\s?(?:ms|µs|us|ns|s|sec|seconds)\b"""),
+                    placeholder = "<TIME>",
                 ),
             )
     }
@@ -110,8 +124,46 @@ public object NormalizationRules {
 
     public fun embeddedValues(rules: List<EmbeddedValueRule>): NormalizationRule =
         rule("embeddedValues") { out ->
-            out.copy(files = out.files.mapValues { (_, v) -> rules.fold(v) { acc, r -> r.pattern.replace(acc, r.placeholder) } })
+            fun String.embed() = rules.fold(this) { acc, r -> r.pattern.replace(acc, r.placeholder) }
+            // Logger の文言にも埋め込み値は出る（data class の toString に含まれる Object の識別ハッシュなど）
+            out.copy(
+                files = out.files.mapValues { (_, v) -> v.embed() },
+                diagnostics = out.diagnostics.map { it.copy(message = it.message.embed()) },
+            )
         }
+
+    /**
+     * Processor が例外を出したときの Logger の文言には stack trace が付く（KSP2 は「Error preparing X: <stack>」）。Processor 自身（と依存ライブラリ）の
+     * frame は同じ道筋を通れば同じになるが、その先（Processor を呼ぶ KSP2・Bridge・エンジン・テスト基盤・JDK）は実行系ごとに必ず違う。
+     * 最初に基盤側の frame が出たところから、その連なりの終わりまでを消す。Processor 側の frame の違いは消えない（ADR-023 の許容リスト）。
+     */
+    public val stackFrames: NormalizationRule =
+        rule("stackFrames") { out ->
+            out.copy(diagnostics = out.diagnostics.map { d -> d.copy(message = dropInfrastructureFrames(d.message)) })
+        }
+
+    private fun dropInfrastructureFrames(message: String): String {
+        if ('(' !in message) return message
+        var dropping = false
+        val kept =
+            message.lines().filter { line ->
+                val frame = FRAME.matchEntire(line)
+                when {
+                    frame != null && dropping -> false
+                    frame != null -> {
+                        val owner = frame.groupValues[1].substringAfter('/')
+                        if (INFRASTRUCTURE_PREFIXES.any { owner.startsWith(it) }) dropping = true
+                        !dropping
+                    }
+                    dropping && MORE_FRAMES.matches(line) -> false
+                    else -> {
+                        dropping = false
+                        true
+                    }
+                }
+            }
+        return kept.joinToString("\n")
+    }
 
     /** `<ROOT>/a/b/Foo.kt:12:5` や `file:///…/Foo.kt:12` を `a/b/Foo.kt:12` にする。メッセージ先頭の位置も [DiagnosticRecord.location] に移す。 */
     public val diagnosticLocations: NormalizationRule =
@@ -153,7 +205,29 @@ public object NormalizationRules {
 
     // 位置の書き方: 「パス:行[:列]」。パスは .kt / .java で終わるもの
     private val LOCATION = Regex("""^(?:file://)?(.+?\.(?:kt|java|kts)):(\d+)(?::\d+)?$""")
-    private val GRADLE_SOURCE_ROOT = Regex("""^project/src/[^/]+/(?:kotlin|java)/""")
+
+    // stack trace の 1 行: `at pkg.Class.method(File.kt:12)`（`at` と `module/` は付くことも付かないこともある）
+    private val FRAME = Regex("""^\s*(?:at\s+)?(\S+)\.[^\s.(]+\((?:[\w$.-]+(?::\d+)?|Native Method|Unknown Source)\)\s*$""")
+    private val MORE_FRAMES = Regex("""^\s*\.\.\. \d+ (?:more|common frames omitted)\s*$""")
+
+    // 実行系ごとに違う側（KSP2・Bridge・エンジン・テスト基盤・JDK）。Processor と依存ライブラリのパッケージは含めない
+    private val INFRASTRUCTURE_PREFIXES =
+        listOf(
+            "com.google.devtools.ksp.",
+            "ksp.com.google.devtools.ksp.",
+            "me.tbsten.analysis.code.gen.",
+            "io.kotest.",
+            "kotlinx.coroutines.",
+            "kotlin.coroutines.",
+            "java.",
+            "javax.",
+            "jdk.",
+            "sun.",
+            "org.gradle.",
+            "worker.org.gradle.",
+        )
+    private val B_SOURCE = Regex("""^project/src/[^/]+/(?:kotlin|java)/(.+)$""")
+    private val B_STAGING = Regex("""^project/build/analysisCodeGen/staging/[^/]+/(.+)$""")
     private val LEADING_LOCATION = Regex("""^((?:file://)?\S+?\.(?:kt|java|kts):\d+(?::\d+)?):""")
 
     internal fun parseLocation(raw: String): String? {
@@ -164,9 +238,15 @@ public object NormalizationRules {
             // <ROOT>/ksp/sources/{kotlin,java,resources}/ に置くので、最初の sources/ より後ろ（= ソースルートか生成物のキー）にする。
             // B / N のランナーは同じ形の位置を返す決まり（ADR-023）
             path = path.removePrefix("$ROOT/")
-            path = if ("sources/" in path) path.substringAfter("sources/") else path
-            // B / N は入力を Gradle 形式のプロジェクト（`project/src/<SourceSet>/kotlin/…`）に置く。K の `sources/` の下と同じソースルートにする
-            path = path.replace(GRADLE_SOURCE_ROOT, "")
+            path =
+                when {
+                    // B / N（AnalysisCodegenTestRunner）は入力を `project/src/<SourceSet>/{kotlin,java}/` に、生成物を
+                    // `project/build/analysisCodeGen/staging/<単位>/` に置く。K の `sources/` と `ksp/sources/` 以下と同じ形にそろえる
+                    B_SOURCE.containsMatchIn(path) -> B_SOURCE.find(path)!!.groupValues[1]
+                    B_STAGING.containsMatchIn(path) -> B_STAGING.find(path)!!.groupValues[1]
+                    "sources/" in path -> path.substringAfter("sources/")
+                    else -> path
+                }
         }
         return "$path:${m.groupValues[2]}"
     }

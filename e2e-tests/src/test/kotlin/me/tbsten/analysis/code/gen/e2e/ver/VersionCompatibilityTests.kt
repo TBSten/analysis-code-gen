@@ -13,8 +13,6 @@ import me.tbsten.analysis.code.gen.e2e.support.gradleArgs
 import me.tbsten.analysis.code.gen.e2e.support.repoRoot
 import me.tbsten.analysis.code.gen.testfoundation.DiffSpec
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testfoundation.UnitSpec
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
@@ -111,7 +109,6 @@ class VersionCompatibilityE2ETest : E2ESpec({
     case(
         "VER-06",
         "プレリリースが stable になったら、プレリリース枠が次の最新に移り、古いプレリリースには対応外の診断が出る",
-        pending = PendingCase(Milestone.M3),
     ) {
         val prerelease = kotlinVersions.single { it.role == "prerelease" }.version
         val stable = prerelease.substringBefore('-')
@@ -123,17 +120,28 @@ class VersionCompatibilityE2ETest : E2ESpec({
         updated.map { it.version } shouldNotContain prerelease
         updated.single { it.version == stable }.pr shouldBe true
         // 古いプレリリース（一覧から外れた版）でビルドすると対応外の診断が出る。plugin は一覧を埋め込むので、
-        // 一覧を書き換えた版の plugin を publishFixtureDeps し直してから流す
+        // 一覧を書き換えた版の plugin を publishFixtureDeps し直してから流す。公開先は共有の build/fixture-repo ではなく専用の場所にする
+        // （共有のものを書き換えると、同じ plugin を使う他のケース（VER-05 など）が一覧の違う plugin で動いてしまう）
+        val repo = Files.createTempDirectory("ver06-fixture-repo").toFile()
         val publish =
             GradleRunner
                 .create()
                 .withProjectDir(repoRoot)
-                .withArguments("publishFixtureDeps", "-Pacg.kotlinVersionsFile=${list.absolutePath}")
-                .forwardOutput()
+                .withArguments(
+                    "publishFixtureDeps",
+                    "-Pacg.kotlinVersionsFile=${list.absolutePath}",
+                    "-Pacg.fixture.publishRepo=${repo.absolutePath}",
+                ).forwardOutput()
                 .build()
         publish.output shouldContain "BUILD SUCCESSFUL"
         val dir = copyFixtureDir("jvm")
-        buildFixtureWithKotlin(dir, prerelease).buildAndFail().shouldExplainUnsupportedKotlin(prerelease)
+        try {
+            buildFixtureWithKotlin(dir, prerelease, SampleEngine.Native, "-Pacg.fixture.repo=${repo.absolutePath}")
+                .buildAndFail()
+                .shouldExplainUnsupportedKotlin(prerelease)
+        } finally {
+            repo.deleteRecursively()
+        }
     }
 })
 

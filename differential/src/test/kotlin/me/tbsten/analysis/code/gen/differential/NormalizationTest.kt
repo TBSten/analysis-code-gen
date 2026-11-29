@@ -99,7 +99,130 @@ class NormalizationTest : UnitSpec({
             output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Error, "bad", "com/a/A.kt:7", true))),
         ) shouldBe true
 
+        // K（kct）の `<作業>/sources/…` と B・N の `<作業>/project/src/<SourceSet>/kotlin/…`、生成物の `ksp/sources/kotlin/…` と
+        // `project/build/analysisCodeGen/staging/<単位>/kotlin/…` は、置き場所の違いなので同じ位置にそろえる
+        same(
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Error, "bad", "/runk/sources/com/a/A.kt:7", true)),
+                listOf("/runk"),
+            ),
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Error, "bad", "/runb/project/src/main/kotlin/com/a/A.kt:7", true)),
+                listOf("/runb"),
+            ),
+        ) shouldBe true
+        same(
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Warning, "w", "/runk/ksp/sources/kotlin/G.kt:2", true)),
+                listOf("/runk"),
+            ),
+            output(
+                emptyMap(),
+                listOf(
+                    DiagnosticRecord(
+                        DiagnosticRecord.Severity.Warning,
+                        "w",
+                        "/runb/project/build/analysisCodeGen/staging/main/kotlin/G.kt:2",
+                        true,
+                    ),
+                ),
+                listOf("/runb"),
+            ),
+        ) shouldBe true
+
+        // Logger の文言に出る Object の識別ハッシュ（実行のたびに変わる）
+        same(
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "skip definition -> Foo\$Bar@efcc45c3 -> module", null, true)),
+            ),
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "skip definition -> Foo\$Bar@1b2d9a07 -> module", null, true)),
+            ),
+        ) shouldBe true
+
+        // Logger の文言に出る所要時間（「in 2.96s」）
+        same(
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Warning, "Koin Configuration Generated in 4.165842924s", null, true)),
+            ),
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Warning, "Koin Configuration Generated in 573.930684ms", null, true)),
+            ),
+        ) shouldBe true
+
+        // Processor の例外の stack trace: Processor 側の frame は同じなので残り、KSP2・Bridge・テスト基盤の frame（実行系ごとに違う）は消える
+        val processorFrames = "Error preparing X: boom\ncom.squareup.Foo.run(Foo.kt:84)\ncom.squareup.Bar.process(Bar.kt:92)\n"
+        same(
+            output(
+                emptyMap(),
+                listOf(
+                    DiagnosticRecord(
+                        DiagnosticRecord.Severity.Error,
+                        processorFrames + "me.tbsten.analysis.code.gen.differential.ProcessorRecorder.process(ProcessorRecorder.kt:73)\n" +
+                            "com.google.devtools.ksp.impl.KotlinSymbolProcessing.execute(KotlinSymbolProcessing.kt:636)\n" +
+                            "java.base/java.lang.reflect.Method.invoke(Method.java:580)",
+                        null,
+                        true,
+                    ),
+                ),
+            ),
+            output(
+                emptyMap(),
+                listOf(
+                    DiagnosticRecord(
+                        DiagnosticRecord.Severity.Error,
+                        processorFrames + "me.tbsten.analysis.code.gen.differential.ProcessorRecorder.process(ProcessorRecorder.kt:73)\n" +
+                            "me.tbsten.analysis.code.gen.ksp.bridge.KspEngineProcessor.process(KspEngineProcessor.kt:122)\n" +
+                            "\tat me.tbsten.analysis.code.gen.engine.UnitRun.run(UnitRun.kt:87)\n... 12 more",
+                        null,
+                        true,
+                    ),
+                ),
+            ),
+        ) shouldBe true
+
         // ---- 残す: 本質的な差 ----
+
+        // 識別ハッシュ以外の違い（名前・ハッシュに見えない @ の後ろ）は残る
+        same(
+            output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "skip -> Foo@efcc45c3", null, true))),
+            output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "skip -> Bar@efcc45c3", null, true))),
+        ) shouldBe false
+        same(
+            output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "annotated @Inject here", null, true))),
+            output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "annotated @Named here", null, true))),
+        ) shouldBe false
+
+        // 所要時間に見えない数字（件数など）は残る
+        same(
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Warning, "found 1650 definitions in 4 modules", null, true)),
+            ),
+            output(
+                emptyMap(),
+                listOf(DiagnosticRecord(DiagnosticRecord.Severity.Warning, "found 1650 definitions in 5 modules", null, true)),
+            ),
+        ) shouldBe false
+
+        // Processor 自身の frame の違い（行番号・呼び出し元）と、例外の文言の違いは残る
+        for (other in listOf(
+            processorFrames.replace("Foo.kt:84", "Foo.kt:85"),
+            processorFrames.replace("Bar.process", "Baz.process"),
+            processorFrames.replace("boom", "bang"),
+        )) {
+            same(
+                output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Error, processorFrames, null, true))),
+                output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Error, other, null, true))),
+            ) shouldBe false
+        }
 
         // 中身の 1 文字の違い（行頭のインデントを含む）
         acgCheckAll("XD-16 中身の 1 文字の違いは残る", Arb.bind(linesArb, Arb.int(0..1000)) { l, i -> l to i }, prIterations = 200) { (lines, seed) ->
