@@ -143,6 +143,7 @@ internal class UnitIncremental(
                     calculator.plan(
                         prev,
                         current,
+                        processors.filter { it.aggregatingOnAnyChange }.map { it.name }.toSet(),
                     ) { changed, removed ->
                         val byClasspath = classpathDirty(prev!!, current, projectEntries, changed + removed)
                         val byParticipants = participantDirty(changed, removed)

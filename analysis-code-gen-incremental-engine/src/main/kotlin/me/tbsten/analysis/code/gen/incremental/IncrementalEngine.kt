@@ -83,10 +83,13 @@ public class DirtyFileCalculator {
      *
      * [extraDirty] は変わった・増えたソースと消えたソースから、追加で dirty にするソースを返す（クラスパスの変化、Bridge の Lookup 追跡など）。
      * 追跡できず全件処理が必要なら null。
+     *
+     * [anyChangeAggregators] は、`aggregating` な出力を「どれかの入力が変わったら」作り直す Processor の名前（KSP Bridge。ADR-091）。
      */
     public fun plan(
         previous: IncrementalState?,
         current: InputSnapshot,
+        anyChangeAggregators: Set<String> = emptySet(),
         extraDirty: (changed: Set<String>, removed: Set<String>) -> Set<String>?,
     ): IncrementalPlan {
         if (previous == null) return IncrementalPlan.Full("前回の増分キャッシュが無い")
@@ -122,7 +125,12 @@ public class DirtyFileCalculator {
             if (o.sources.any { it.startsWith(GENERATED_PREFIX) && it.removePrefix(GENERATED_PREFIX) in stale }) return true
             return when (o.kind) {
                 OutputDependencyKind.All -> touched.isNotEmpty()
-                OutputDependencyKind.Aggregating -> scopeChanged || o.sources.any { it in touched }
+                OutputDependencyKind.Aggregating ->
+                    if (o.processorName in anyChangeAggregators) {
+                        touched.isNotEmpty()
+                    } else {
+                        scopeChanged || o.sources.any { it in touched }
+                    }
                 OutputDependencyKind.Isolating -> o.sources.any { it in touched }
             }
         }

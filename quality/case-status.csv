@@ -162,7 +162,7 @@ BRG-14,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.brg.BridgeE2ETest
 BRG-15,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.brg.BridgeE2ETest
 BINC-01,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.binc.BridgeIncrementalE2ETest
 BINC-02,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.binc.BridgeIncrementalE2ETest
-BINC-03,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.binc.BridgeIncrementalDiffTest
+BINC-03,D,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.binc.BridgeIncrementalDiffTest
 BINC-04,P,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.pbt.IncrementalPropertyTest
 BINC-05,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.binc.BridgeIncrementalEngineTest
 MIX-01,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.mix.MixedProcessorsTest
