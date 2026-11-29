@@ -71,7 +71,7 @@ class PerformanceBenchTest : BenchSpec({
         }
     }
 
-    case("PERF-02", "Warm start（Worker 再利用時）が KSP2 以下", pending = PendingCase(Milestone.M2)) {
+    case("PERF-02", "Warm start（Worker 再利用時）が KSP2 以下") {
         val dir = copyFixtureDir("jvm")
         bridgeShouldNotBeSlowerThanKsp2("PERF-02") { engine -> measureFullCodegen(dir, engine, "F-JVM warm/$engine") }
     }
@@ -176,7 +176,7 @@ class PerformanceBenchTest : BenchSpec({
         }
     }
 
-    case("PERF-08", "no-op ビルドのオーバーヘッドが KSP2 以下", pending = PendingCase(Milestone.M2)) {
+    case("PERF-08", "no-op ビルドのオーバーヘッドが KSP2 以下") {
         val dir = copyFixtureDir("jvm")
         bridgeShouldNotBeSlowerThanKsp2("PERF-08") { engine ->
             benchRunner(dir, engine, "clean", "acgCodegen").build()
