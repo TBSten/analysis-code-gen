@@ -245,7 +245,7 @@ PERF-05,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTes
 PERF-06,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
 PERF-07,B,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
 PERF-08,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
-PERF-09,B,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
+PERF-09,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
 PERF-10,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
 DOC-01,U,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.doc.DocumentationUnitTest
 DOC-02,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.doc.DocumentationE2ETest
