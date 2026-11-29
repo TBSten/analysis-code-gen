@@ -71,7 +71,8 @@ jobs:
   build:
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # 40 分では、Kotlin 2.4.0 の build が XD-09（状態機械 PBT、約 5 分）を足したところで打ち切られた（ACG-80）。60 分にする
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
