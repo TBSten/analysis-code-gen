@@ -20,6 +20,7 @@ import me.tbsten.analysis.code.gen.testfoundation.DiffSpec
 import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PbtSpec
 import me.tbsten.analysis.code.gen.testfoundation.PendingCase
+import me.tbsten.analysis.code.gen.testfoundation.PendingReason
 import me.tbsten.analysis.code.gen.testing.CodegenTestResult
 import me.tbsten.analysis.code.gen.testing.CodegenTestSpec
 import me.tbsten.analysis.code.gen.testing.TestEngine
@@ -93,7 +94,7 @@ class XdStage1DiffTest : DiffSpec({
     case(
         "XD-05",
         "Processor 単体 × カタログの全パターンで、K と N のコンパイル結果（公開 ABI）と実行時テストの結果が一致する（段階 1）",
-        pending = PendingCase(Milestone.M2),
+        pending = PendingCase(Milestone.M2, PendingReason.Adr(99)),
     ) {
         val inputs = stage1Inputs()
         // 対象が空なら比べたことにならない（カタログか移植版の一覧が壊れている）
@@ -116,7 +117,7 @@ class XdStage1IncrementalPbtTest : PbtSpec({
     case(
         "XD-10",
         "変更の列の各ステップで、N の増分結果 = N の最終状態のクリーンビルド、かつ K と段階 1 で一致",
-        pending = PendingCase(Milestone.M2),
+        pending = PendingCase(Milestone.M2, PendingReason.Adr(99)),
     ) {
         // 移植版が必須の Processor の組で、途中で Processor を差し替えない列（testing のシナリオの制約。XD-09 と同じ、ADR-037）
         val histories =

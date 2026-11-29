@@ -66,8 +66,12 @@ https://github.com/TBSten/cream
   Copyright cream.kt contributors
   Licensed under the Apache License, Version 2.0.
   Written with reference to tag v0.10.0 (commit 2162ec8d5261e3cb047de6825545f589102caab5).
-  No file was copied as is; the referenced upstream paths are listed in
-  porting/cream/port-map.csv and in a "参考:" comment in each file.
+  The code generation layer (cream-ksp/.../{core,feature,options,util} and
+  ProcessContext.kt) is copied with only its package name and imports changed,
+  under real-world-ports/cream/src/main/kotlin/me/tbsten/analysis/code/gen/port/cream/;
+  each copied file carries a "Ported-From:" line. The rest (the entry point and
+  the part that reads Kotlin declarations) is written for the Analysis API;
+  the referenced upstream paths are listed in porting/cream/port-map.csv.
 
 ------------------------------------------------------------------------
 
