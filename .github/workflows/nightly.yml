@@ -1,6 +1,7 @@
 # 夜間の定期実行（ADR-026）。毎日 04:00 JST に回し、09:00 の振り返りまでに結果をそろえる
 #   - 対応する全 Kotlin（gradle/kotlin-versions.txt の全行）で build + test
-#   - macOS ランナーで最新 stable（KMP の Apple ターゲットなど）
+#   - macOS ランナーで最新 stable（KMP の Apple ターゲットなど）。OS 別のケース（os-mac、RW-KIN-B4）もここで流れる
+#   - Windows ランナーで OS 別のケース（os-windows、GRD-30）だけ。期待値は linux-golden が残した F-JVM の生成物（ADR-089）
 #   - 保留中のケースも実行し、予想外に通ったものを知らせる（-Pacg.runPending=true）
 # 失敗・検知は issue（ラベル nightly-failure / unexpected-pass）で知らせ、回復したら自動で閉じる
 name: Nightly
@@ -83,17 +84,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+  # OS 別のケース（CaseOs、ADR-089）は、その OS のランナーで動いているときだけ流れる。mac の job は build に含まれるテストで RW-KIN-B4 を流す。
+  # この job が消える・外れると :quality:checkCaseIds が落ちる（job が無い OS のケースは有効と数えない）
   macos:
     needs: plan
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     name: macos (Kotlin ${{ needs.plan.outputs.latest }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          # 最後に書いたものが JAVA_HOME になる。17 は JAVA_HOME_17_ARM64 で渡り、KSPT の期待値（JDK 17 前提）に使う（ADR-024・064）
+          java-version: |
+            17
+            21
       # DOC-01 がテストの中で docs サイトをビルドする（npm ci・astro build、ACG-67）
       - uses: actions/setup-node@v4
         with:
@@ -105,6 +111,67 @@ jobs:
         if: always()
         with:
           name: test-results-nightly-macos
+          path: "**/build/test-results/**/*.xml"
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # GRD-30 の期待値: Linux で F-JVM をビルドし、全生成物（build/generated/analysisCodeGen 以下）を残す。windows の job が同じものを Windows で作って比べる
+  linux-golden:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    name: linux-golden (Kotlin ${{ needs.plan.outputs.latest }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: テスト用 Processor と plugin を build/fixture-repo に publish
+        run: ./gradlew publishFixtureDeps -Pacg.kotlin=${{ needs.plan.outputs.latest }} --console=plain
+      - name: F-JVM をビルド
+        run: ./gradlew -p fixtures/projects/jvm -Pacg.fixture.engine=acg -Pacg.kotlin=${{ needs.plan.outputs.latest }} build --console=plain
+      - name: 生成物を期待値として残す
+        run: |
+          mkdir -p linux-golden
+          cp -r fixtures/projects/jvm/build/generated/analysisCodeGen/. linux-golden/
+          find linux-golden -type f | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-golden
+          path: linux-golden/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Windows ランナーで OS 別のケース（GRD-30）だけを流す。全テストを流さないのは、Windows で確かめる対象を絞るため
+  windows:
+    needs: [plan, linux-golden]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    name: windows (Kotlin ${{ needs.plan.outputs.latest }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-golden
+          path: linux-golden
+      - name: OS 別のケース（os-windows）を流す
+        shell: bash
+        run: |
+          ./gradlew :e2e-tests:test --continue --console=plain \
+            -Pacg.kotest.tags=os-windows \
+            -Pacg.e2e.linuxGolden="$GITHUB_WORKSPACE/linux-golden" \
+            -Pacg.kotlin=${{ needs.plan.outputs.latest }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-nightly-windows
           path: "**/build/test-results/**/*.xml"
           if-no-files-found: ignore
           retention-days: 30
@@ -154,7 +221,7 @@ jobs:
 
   report:
     if: always() && needs.gate.outputs.skip != 'true'
-    needs: [gate, plan, matrix, macos, pending]
+    needs: [gate, plan, matrix, macos, linux-golden, windows, pending]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

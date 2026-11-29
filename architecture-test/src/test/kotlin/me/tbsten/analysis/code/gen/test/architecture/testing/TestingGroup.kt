@@ -58,6 +58,10 @@ private fun DeclarationContainerScope.foundationGroup() = "Foundation".group {
         summary = "checkCaseIds のエントリポイントと CSV の読み書き"
         layout { mainKotlin("test-foundation", "testfoundation") / "check" / "{Main,Csv}".ktFile() }
     }
+    "OsCaseJobs".role {
+        summary = "OS 別のケース（CaseOs）を流す job が .github/workflows にあるかの検査（ADR-089）"
+        layout { mainKotlin("test-foundation", "testfoundation") / "check" / "OsJobs".ktFile() }
+    }
     "PbtFoundation".role {
         summary = "PBT の生成器・縮小・seed・試行数の自動調整（ADR-022）。領域ごとのサブパッケージに置く"
         layout { mainKotlin("pbt", "pbt") / "{catalog,change,compile,kmp,processor,run,source}" / "*".ktFile() }
@@ -244,6 +248,14 @@ private fun DeclarationContainerScope.kspCompatibilityGroup() = "KspCompatibilit
         summary = "KSP の公式テストから移植したテスト用 Processor。ファイル名とパッケージは上流のまま"
         documented = false
         layout { "ksp-compatibility-tests/src/kspt/kotlin/com/google/devtools/ksp/processor" / "*".ktFile() }
+        portedFromHeader()
+    }
+    "KsptBridgeProcessor".role {
+        summary = "KSP2 の実装型に依存する KSPT のテスト用 Processor を、Bridge の型に替えて写したもの（ADR-078）"
+        documented = false
+        layout {
+            "ksp-compatibility-tests/src/kspt/kotlin/me/tbsten/analysis/code/gen/kspcompatibilitytests/kspt/bridge" / "*".ktFile()
+        }
         portedFromHeader()
     }
     "KsptTest".role {

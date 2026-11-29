@@ -5,8 +5,6 @@ import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import me.tbsten.analysis.code.gen.gradle.AnalysisCodegenExtension
 import me.tbsten.analysis.code.gen.gradle.AnalysisCodegenTask
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testfoundation.UnitSpec
 import org.gradle.api.Project
 import org.gradle.api.tasks.Classpath
@@ -60,7 +58,7 @@ private fun AnalysisCodegenTask.plainInputs(): Map<String, Any?> =
     )
 
 class TaskInputPathTest : UnitSpec({
-    case("GCC-04", "タスク入力のパスが相対で扱われ、キャッシュキーに絶対パスが入らない", pending = PendingCase(Milestone.M2)) {
+    case("GCC-04", "タスク入力のパスが相対で扱われ、キャッシュキーに絶対パスが入らない") {
         // 1. ファイル入力はすべて RELATIVE（か NAME_ONLY / NONE）か、classpath として正規化される
         val getters = fileInputGetters()
         getters.shouldNotBeEmpty()

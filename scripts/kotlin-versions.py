@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """gradle/kotlin-versions.txt を検査し、CI の matrix を JSON で出す（ADR-011）。
 
-使い方:
+使い方（先頭に `--list <ファイル>` を置くと、gradle/kotlin-versions.txt の代わりにそのファイルを読み書きする）:
   python3 scripts/kotlin-versions.py check          # 一覧の規則を検査（違反で exit 1）
+  python3 scripts/kotlin-versions.py add <版>       # 新しい版を一覧に足す（stable は pr 印を付け替え、プレリリースは最新の 1 つに）
   python3 scripts/kotlin-versions.py matrix pr      # PR 用: ["2.4.0", "2.4.20"]
   python3 scripts/kotlin-versions.py matrix full    # 定期実行用: すべて
   python3 scripts/kotlin-versions.py latest-stable  # -Pacg.kotlin の既定値
@@ -81,7 +82,43 @@ def check(rows) -> list[str]:
     return errors
 
 
+def add(rows: list[tuple[str, str, bool]], version: str) -> list[tuple[str, str, bool]]:
+    """[version] を足した一覧を返す（ADR-011 の 4）。
+
+    - stable: 末尾に足す。pr 印は baseline と最新 stable の 2 つに付け替える。この stable で追い越された（または同じ基準の）プレリリースの行は外す
+    - プレリリース: 最新のプレリリースだけを残す（古いものは置き換える）。最新 stable 以下のプレリリースは足さない
+    """
+    key = version_key(version)
+    if any(v == version for v, _, _ in rows):
+        raise ValueError(f"{version} は一覧にある")
+    stable = key[3] == MATURITY[None]
+    out = list(rows)
+    if stable:
+        out = [(v, r, p) for v, r, p in out if not (r == "prerelease" and version_key(v) < key)]
+        out.append((version, "stable", False))
+    else:
+        stables = [v for v, r, _ in out if r in ("baseline", "stable")]
+        if stables and key < version_key(stables[-1]):
+            raise ValueError(f"{version} は最新 stable {stables[-1]} より古いプレリリース")
+        out = [(v, r, p) for v, r, p in out if r != "prerelease"]
+        out.append((version, "prerelease", False))
+    out.sort(key=lambda row: version_key(row[0]))
+    latest = [v for v, r, _ in out if r in ("baseline", "stable")][-1]
+    return [(v, r, v in (BASELINE, latest)) for v, r, _ in out]
+
+
+def save(rows: list[tuple[str, str, bool]]) -> None:
+    """コメントの行は残し、版の行だけを書き直す。"""
+    kept = [raw for raw in LIST.read_text(encoding="utf-8").splitlines() if not raw.split("#", 1)[0].strip()]
+    body = [f"{v:<12}{r:<11}{'pr' if p else ''}".rstrip() for v, r, p in rows]
+    LIST.write_text("\n".join(kept + body) + "\n", encoding="utf-8")
+
+
 def main(argv: list[str]) -> int:
+    global LIST
+    if len(argv) > 2 and argv[1] == "--list":
+        LIST = Path(argv[2])
+        argv = argv[:1] + argv[3:]
     rows = load()
     errors = check(rows)
     cmd = argv[1] if len(argv) > 1 else "check"
@@ -94,6 +131,19 @@ def main(argv: list[str]) -> int:
     elif cmd == "matrix" and len(argv) > 2 and argv[2] in ("pr", "full"):
         sel = [v for v, _, p in rows if p] if argv[2] == "pr" else [v for v, _, _ in rows]
         print(json.dumps(sel))
+    elif cmd == "add" and len(argv) > 2:
+        try:
+            updated = add(rows, argv[2])
+        except ValueError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+        problems = check(updated)
+        if problems:
+            for e in problems:
+                print(f"error: {e}", file=sys.stderr)
+            return 1
+        save(updated)
+        print(f"ok: {argv[2]} を足した")
     elif cmd == "latest-stable":
         print([v for v, r, _ in rows if r in ("baseline", "stable")][-1])
     else:

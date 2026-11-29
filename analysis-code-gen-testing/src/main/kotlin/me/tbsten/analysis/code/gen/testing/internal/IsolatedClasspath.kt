@@ -31,7 +31,20 @@ internal object IsolatedClasspath {
             .filter { it.exists() }
 
     /** AA と IntelliJ Platform（再配置されていないもの）を除いた classpath。kct と embeddable と KSP2 と、その依存が残る。 */
-    val entries: List<File> by lazy { host().filter(::isolatable) }
+    val entries: List<File> by lazy { host().filter(::isolatable) + extraEntries() }
+
+    /**
+     * テストの app classpath には置かず、分けた ClassLoader にだけ載せる jar（system property `acg.testing.ksp2ImplClasspath`）。
+     * KSP2 の実装を app classpath に置かないテスト（Bridge で KSP の内部実装への依存を確かめる e2e）が使う（ADR-086）。
+     */
+    private fun extraEntries(): List<File> =
+        System
+            .getProperty("acg.testing.ksp2ImplClasspath")
+            .orEmpty()
+            .split(File.pathSeparator)
+            .filter { it.isNotBlank() }
+            .map(::File)
+            .filter { it.exists() }
 
     private fun isolatable(entry: File): Boolean {
         if (entry.isDirectory) return true
@@ -88,7 +101,15 @@ private class SharingClassLoader(
         name: String,
         resolve: Boolean,
     ): Class<*> {
-        if (shared(name)) return host.loadClass(name)
+        if (shared(name)) {
+            // 公開 API の名前でも、実装の jar にしか無いもの（InternalKSPException など）は、テストの classpath に KSP2 の実装が無いと
+            // 呼び出し元から読めない。そのときは自分の classpath から読む（ADR-086）
+            try {
+                return host.loadClass(name)
+            } catch (_: ClassNotFoundException) {
+                // 自分の classpath から読む
+            }
+        }
         return super.loadClass(name, resolve)
     }
 

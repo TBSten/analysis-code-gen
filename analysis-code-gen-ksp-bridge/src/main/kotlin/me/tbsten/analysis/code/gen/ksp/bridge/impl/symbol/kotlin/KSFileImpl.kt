@@ -16,7 +16,7 @@
  */
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/symbol/kotlin/KSFileImpl.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: パッケージ名のみ変更
+// Modifications: パッケージ名を変更。Hybrid API 用に HybridAnalysisAccess を実装（KSFile、ADR-017・ADR-076）
 
 package me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin
 
@@ -24,6 +24,7 @@ import me.tbsten.analysis.code.gen.ksp.bridge.InternalKSPException
 import me.tbsten.analysis.code.gen.ksp.bridge.common.KSObjectCache
 import me.tbsten.analysis.code.gen.ksp.bridge.common.impl.KSNameImpl
 import me.tbsten.analysis.code.gen.ksp.bridge.common.lazyMemoizedSequence
+import me.tbsten.analysis.code.gen.ksp.hybrid.HybridAnalysisAccess
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFile
@@ -40,7 +41,7 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaTypeAliasSymbol
 import org.jetbrains.kotlin.psi.KtFile
 
-class KSFileImpl private constructor(internal val ktFileSymbol: KaFileSymbol) : KSFile, Deferrable {
+class KSFileImpl private constructor(internal val ktFileSymbol: KaFileSymbol) : KSFile, Deferrable, HybridAnalysisAccess {
     companion object : KSObjectCache<KaFileSymbol, KSFileImpl>() {
         fun getCached(ktFileSymbol: KaFileSymbol) = cache.getOrPut(ktFileSymbol) { KSFileImpl(ktFileSymbol) }
     }
@@ -84,6 +85,10 @@ class KSFileImpl private constructor(internal val ktFileSymbol: KaFileSymbol) : 
             }
         }
     }
+
+    // Hybrid API: block には対応する KtFile を渡す
+    override fun <R> withAnalysisOf(target: Any, block: org.jetbrains.kotlin.analysis.api.KaSession.(Any) -> R): R =
+        analyze { block(psi as KtFile) }
 
     override val origin: Origin = Origin.KOTLIN
 

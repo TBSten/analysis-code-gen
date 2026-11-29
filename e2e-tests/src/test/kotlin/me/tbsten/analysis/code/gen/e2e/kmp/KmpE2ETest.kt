@@ -500,7 +500,7 @@ class KmpE2ETest : E2ESpec({
         p.allGenerated().keys.filter { it.endsWith("ModelMapper.kt") } shouldBe listOf("commonMain/kotlin/c/ModelMapper.kt")
     }
 
-    case("KMP-25", "IDE のインポートで、KMP の各 SourceSet に生成ディレクトリが登録される", M2) {
+    case("KMP-25", "IDE のインポートで、KMP の各 SourceSet に生成ディレクトリが登録される") {
         // IDE の Gradle 同期は prepareKotlinIdeaImport を実行し、SourceSet の srcDirs を読む
         val p =
             fixtureProject(Fixture.KMP) {
@@ -509,9 +509,12 @@ class KmpE2ETest : E2ESpec({
                     it +
                         """
 
+                        // 生成ディレクトリは afterEvaluate 以降に足されるので、構成時ではなく実行時に srcDirs を読む
                         tasks.register("printKmpSrcDirs") {
-                            val dirs = kotlin.sourceSets.associate { s -> s.name to s.kotlin.srcDirs.map { d -> d.invariantSeparatorsPath } }
-                            doLast { dirs.forEach { (n, d) -> d.forEach { println("SRC " + n + "=" + it) } } }
+                            notCompatibleWithConfigurationCache("実行時に kotlin 拡張を読む")
+                            doLast {
+                                kotlin.sourceSets.forEach { s -> s.kotlin.srcDirs.forEach { d -> println("SRC " + s.name + "=" + d.invariantSeparatorsPath) } }
+                            }
                         }
                         """.trimIndent()
                 }

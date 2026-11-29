@@ -3,6 +3,7 @@
 // - collectCases: テストを実行せずに spec を生成し、ケース宣言を build/acg/cases.csv に書く（:quality:checkCaseIds が集める）
 // - -Pacg.runPending=true で保留中のケースも中身を実行し、結果を build/acg/pending-runs/ に、予想外に通ったものを build/acg/unexpected-pass/ に書く（夜間の強制実行、ADR-026）
 //   -Pacg.pendingTimeoutSeconds=<秒>（既定 300）で保留ケース 1 件の持ち時間、-Pacg.pendingShard=i/n で保留ケースの分割を決める（ADR-057）
+// OS 別のケース（os = CaseOs.…）は、その OS で動いているときだけ流れる（ADR-089）
 // 適用したモジュールは quality/build.gradle.kts の acgCases にも足すこと
 plugins {
     id("acg.jvm")
@@ -40,12 +41,29 @@ configurations.consumable("acgCasesElements") {
 val runPending = providers.gradleProperty("acg.runPending").orElse("false")
 val pendingTimeoutSeconds = providers.gradleProperty("acg.pendingTimeoutSeconds")
 val pendingShard = providers.gradleProperty("acg.pendingShard")
+// OS 別のケース（CaseOs、ADR-089）: -Pacg.osCases=all で OS に関係なく流す。-Pacg.kotest.tags=os-windows のように kotest の Tag で絞れる
+val osCases = providers.gradleProperty("acg.osCases")
+val kotestTags = providers.gradleProperty("acg.kotest.tags")
 val pendingResultsDir = layout.buildDirectory.dir("acg")
 
+// ベンチマーク（種別 B、PERF・MEM-03 など）は 1 ケースで何十回もビルドを流し、共有ランナーでは時間が揺れる（ADR-084）。
+// 既定のテスト（PR の build・夜間）には含めず、-Pacg.bench=true のときだけ流す。そのときは B だけを流す（定期ベンチ bench.yml が使う）
+val runBench = providers.gradleProperty("acg.bench").orElse("false")
+
 tasks.withType<Test>().configureEach {
+    inputs.property("acg.bench", runBench)
+    systemProperty("kotest.tags", if (runBench.get().toBoolean()) "kind-B" else "!kind-B")
     inputs.property("acg.runPending", runPending)
     systemProperty("acg.runPending", runPending.get())
     pendingTimeoutSeconds.orNull?.let { systemProperty("acg.pendingTimeoutSeconds", it) }
+    osCases.orNull?.let {
+        inputs.property("acg.osCases", it)
+        systemProperty("acg.osCases", it)
+    }
+    kotestTags.orNull?.let {
+        inputs.property("acg.kotest.tags", it)
+        systemProperty("kotest.tags", it)
+    }
     pendingShard.orNull?.let {
         inputs.property("acg.pendingShard", it)
         systemProperty("acg.pendingShard", it)

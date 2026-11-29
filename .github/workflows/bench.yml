@@ -1,0 +1,121 @@
+# 定期ベンチ（ACG-76、ADR-084）。PERF・MEM-03・RW-ALL-P1（種別 B）は共有ランナーで時間が揺れ、1 ケースで何十回もビルドを流すので、
+# PR の build と Nightly には含めず（-Pacg.bench を付けたときだけ流れる）、ここで毎日 1 回流す。
+# - 判定: 各ケースの「Bridge が KSP2 の 100% 以下」（テスト自身の assert）
+# - 退行検出（PERF-10）: 前回成功したときの results.tsv（キャッシュ）と比べ、10% 以上遅くなったものがあれば落とす。
+#   退行したときは基準を更新しない（直るまで同じ基準と比べ続ける）
+# - 落ちたら issue（ラベル bench-regression）。open は 1 つだけ、続けて落ちたらコメント、回復したら閉じる
+name: Bench
+
+on:
+  # schedule は default branch（main）のファイルだけが効く。動かないときは .github/CI.md「schedule が動かないとき」
+  schedule:
+    - cron: "30 21 * * *" # 06:30 JST（Nightly の後）
+  workflow_dispatch:
+
+concurrency:
+  group: bench
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  # schedule が遅れて起きたとき、代わりの起動と 2 度流さない（ADR-059）。20 時間以内に起きていれば飛ばす
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      skip: ${{ steps.gate.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/ci
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/schedule_gate.py --workflow bench.yml --hours 20
+
+  bench:
+    needs: gate
+    if: needs.gate.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Restore baseline
+        uses: actions/cache/restore@v4
+        with:
+          path: bench-baseline
+          key: bench-baseline-${{ github.run_id }}
+          restore-keys: bench-baseline-
+      - name: Run benchmarks
+        env:
+          LC_ALL: C.UTF-8
+        run: |
+          rm -f build/acg/bench/results.tsv
+          ./gradlew :e2e-tests:test --continue --console=plain -Pacg.bench=true
+      - name: Check regression
+        id: regression
+        if: always()
+        run: |
+          if [ ! -f build/acg/bench/results.tsv ]; then echo "result=missing" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ ! -f bench-baseline/results.tsv ]; then echo "result=first" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if python3 scripts/bench/check_regression.py bench-baseline/results.tsv build/acg/bench/results.tsv | tee build/acg/bench/regression.txt; then
+            echo "result=ok" >> "$GITHUB_OUTPUT"
+          else
+            echo "result=regressed" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+      - name: Update baseline
+        # テストも退行検出も通ったときだけ、今回の結果を次の基準にする
+        if: success() && hashFiles('build/acg/bench/results.tsv') != ''
+        run: |
+          mkdir -p bench-baseline
+          cp build/acg/bench/results.tsv bench-baseline/results.tsv
+      - name: Save baseline
+        if: success() && hashFiles('build/acg/bench/results.tsv') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: bench-baseline
+          key: bench-baseline-${{ github.run_id }}
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-${{ github.run_id }}
+          path: |
+            build/acg/bench/**
+            **/build/test-results/**/*.xml
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Report failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body=$(mktemp)
+          {
+            echo "定期ベンチが落ちた（退行検出: ${{ steps.regression.outputs.result || '未実行' }}）。実行: $RUN_URL"
+            echo
+            echo '```'
+            cat build/acg/bench/regression.txt 2>/dev/null || cat build/acg/bench/results.tsv 2>/dev/null || echo "（結果なし）"
+            echo '```'
+          } > "$body"
+          bash scripts/ci/report_issue.sh open bench-regression "定期ベンチの失敗・退行" "$body"
+      - name: Close issue on recovery
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: bash scripts/ci/report_issue.sh close bench-regression "定期ベンチが回復した（${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}）"

@@ -3,6 +3,7 @@
 package me.tbsten.analysis.code.gen.engine
 
 import me.tbsten.analysis.code.gen.analysis.AnalysisEnvironment
+import me.tbsten.analysis.code.gen.analysis.AnalysisLifetimePolicy
 import me.tbsten.analysis.code.gen.analysis.ModuleId
 import me.tbsten.analysis.code.gen.analysis.SourceChangeSet
 import me.tbsten.analysis.code.gen.analysis.SourceFileId
@@ -10,8 +11,10 @@ import me.tbsten.analysis.code.gen.engine.OutputTransaction.Companion.dirName
 import me.tbsten.analysis.code.gen.engine.spi.EngineProcessor
 import me.tbsten.analysis.code.gen.engine.spi.OutputKind
 import me.tbsten.analysis.code.gen.engine.spi.ProcessorComponent
+import me.tbsten.analysis.code.gen.incremental.IncrementalPlan
 import me.tbsten.analysis.code.gen.model.DeferredSeverityModel
 import me.tbsten.analysis.code.gen.model.ExecutionUnitModel
+import me.tbsten.analysis.code.gen.model.KspProcessingModeModel
 import me.tbsten.analysis.code.gen.model.ProjectModel
 import me.tbsten.analysis.code.gen.model.UnitKind
 import me.tbsten.analysis.code.gen.processor.DeferredSymbol
@@ -34,6 +37,7 @@ internal class UnitRun(
     private val model: ProjectModel,
     private val unit: ExecutionUnitModel,
     private val extraComponents: List<ProcessorComponent>,
+    private val forceFull: Boolean = false,
 ) {
     private val rootDir = File(model.rootDir)
     private val frameworkVersion: String =
@@ -46,6 +50,8 @@ internal class UnitRun(
     /** 生成物の所有者となる SourceSet（Compilation 単位では default SourceSet。ADR-013）。 */
     private val owner: String = compilationModel?.defaultSourceSet ?: unit.target
 
+    private val incremental = UnitIncremental(model, unit, owner, rootDir, frameworkVersion, components.dirtyFileCalculator)
+
     private val executionUnit: ExecutionUnit =
         if (unit.kind == UnitKind.Compilation) CompilationUnitImpl(unit.name) else SourceSetUnitImpl(unit.name)
 
@@ -54,8 +60,19 @@ internal class UnitRun(
 
     private var rounds = 0
 
+    /** defer を呼んだ場所（DeferredSymbol は同じインスタンスがラウンドをまたいで持ち越される）。 */
+    private val deferOrigins: MutableMap<DeferredSymbol, String> = java.util.Collections.synchronizedMap(java.util.IdentityHashMap())
+
     /** 作れた Processor（失敗時に onError を呼ぶ相手）。 */
     private val processors = mutableListOf<EngineProcessor>()
+
+    private val kspBridgeConfig = model.analysis.kspBridge
+
+    /** Bridge が Compatible モードか（KSP2 と同じく Compilation 相当のソースを KSP Processor に見せる。ADR-077）。 */
+    private val kspCompatible: Boolean get() = kspBridgeConfig?.processingMode == KspProcessingModeModel.Compatible
+
+    /** [processors] のうち KSP の Provider から作ったもの（Bridge。ADR-077）。 */
+    private val kspProcessors: MutableSet<EngineProcessor> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
 
     fun run(): EngineResult {
         outputs.prepare()
@@ -81,8 +98,11 @@ internal class UnitRun(
         createProcessors(access)
         if (diagnostics.hasErrors) return fail()
         val ordered = orderProcessors(processors.toList())
+        val decision = incremental.decide(processors.toList(), outputs, forceFull)
+        val firstRound = prepareIncremental(decision)
+        writeKspIncrementalLog()
 
-        val roots = RoundFiles.rootsOf(model, OutputKind.entries.map { outputs.stagingDir(it).relativeTo(rootDir).invariantSeparatorsPath })
+        val roots = RoundFiles.rootsOf(model, OutputKind.entries.map(outputs::stagingRootPath))
         val maxRounds = model.analysis.maxRounds
         var previousGenerated: Set<String>? = null
         var pending: Map<EngineProcessor, List<DeferredSymbol>> = emptyMap()
@@ -90,7 +110,14 @@ internal class UnitRun(
         while (true) {
             rounds++
             val restored = restoreDeferred(env, pending)
-            val files = RoundFiles(env, model, unit, owner, roots, previousGenerated)
+            val files = RoundFiles(env, model, unit, owner, roots, previousGenerated, firstRound)
+            // Compatible モードの KSP Processor には、KSP2 の Compilation と同じく上流の SourceSet のソースも見せる（ADR-077）
+            val kspFiles =
+                if (kspProcessors.isNotEmpty() && kspCompatible) {
+                    RoundFiles(env, model, unit, owner, roots, previousGenerated, firstRound, widenToVisible = true)
+                } else {
+                    files
+                }
             val sourceSet = files.sourceSetContext(owner)
             val compilation =
                 compilationModel?.let { c ->
@@ -105,14 +132,17 @@ internal class UnitRun(
                         executionUnit = executionUnit,
                         sourceSet = sourceSet,
                         compilation = compilation,
-                        files = files,
+                        files = if (processor in kspProcessors) kspFiles else files,
                         logger = CodegenLoggerImpl(diagnostics, processor.name),
                         options = processorOptions,
                         deferred = restored[processor].orEmpty(),
                         sink = sink,
+                        deferOrigins = deferOrigins,
                     )
                 try {
-                    processor.process(EngineRoundContextImpl(native, sink, access))
+                    AnalysisLifetimePolicy.strict(
+                        processor.lifetimeInternalPackages,
+                    ) { processor.process(EngineRoundContextImpl(native, sink, access)) }
                 } catch (t: Throwable) {
                     diagnostics.exception(processor.name, "ラウンド $rounds の process", t)
                 } finally {
@@ -120,7 +150,10 @@ internal class UnitRun(
                 }
                 native.deferredByProcessor.takeIf { it.isNotEmpty() }?.let { defers[processor] = it }
             }
-            val commit = outputs.validateAndCommit()
+            val commit =
+                outputs.validateAndCommit { entries ->
+                    DeclarationConflicts(env, diagnostics).report(files.visibleKotlin(owner), entries)
+                }
             if (commit == null || diagnostics.hasErrors) return fail()
             pending = defers
 
@@ -147,7 +180,9 @@ internal class UnitRun(
 
         for (processor in ordered) {
             try {
-                processor.finish(EngineFinishContextImpl(ProcessorOutputSink(processor.name, rounds, outputs)))
+                AnalysisLifetimePolicy.strict(processor.lifetimeInternalPackages) {
+                    processor.finish(EngineFinishContextImpl(ProcessorOutputSink(processor.name, rounds, outputs)))
+                }
             } catch (t: Throwable) {
                 diagnostics.exception(processor.name, "finish", t)
             }
@@ -157,8 +192,50 @@ internal class UnitRun(
             outputs.discard()
             return result(success = false, generated = emptyList())
         }
-        return result(success = true, generated = outputs.buildCommit())
+        val knownPrevious =
+            incremental.previous
+                ?.outputs
+                .orEmpty()
+                .map { it.outputPath }
+                .toSet()
+        val generated =
+            outputs.buildCommit(knownPrevious) {
+                // 出力を入れ替えたあと、journal を消す前に増分キャッシュを書く（ADR-014。途中で止まれば journal が残り、次回は全件処理）
+                incremental.save(incremental.nextState(decision, outputs.records(), outputs))
+            }
+        return result(success = true, generated = generated)
     }
+
+    /**
+     * 増分処理の計画を実行に反映する。増分なら、作り直さない前回の出力を引き継いでラウンド 1 の入力（dirty なソース）を返す。
+     * 全件処理なら null（前回の出力は引き継がない）。
+     */
+    private fun prepareIncremental(decision: UnitIncremental.Decision): RoundFiles.FirstRound? =
+        when (val plan = decision.plan) {
+            is IncrementalPlan.Full -> {
+                if (!forceFull) {
+                    // ⭐️ ADR-039 の書式（観察ログ。CCH-04 などのテストが読む）
+                    diagnostics.report(
+                        Diagnostic.Severity.Info,
+                        "analysisCodeGen[${unit.name}]: plan=full reason=${plan.reason} dirty=${decision.snapshot.sources.size}",
+                        null,
+                    )
+                }
+                null
+            }
+            is IncrementalPlan.Incremental -> {
+                val previousOutputs = incremental.previous!!.outputs
+                outputs.retain(previousOutputs.filter { it.outputPath !in plan.staleOutputs })
+                diagnostics.report(
+                    Diagnostic.Severity.Info,
+                    "analysisCodeGen[${unit.name}]: plan=incremental " +
+                        "reason=変更 ${plan.changedSources.size} 件・削除 ${plan.removedSources.size} 件 " +
+                        "dirty=${plan.dirtySources.size} staleOutputs=${plan.staleOutputs.size} retainedOutputs=${previousOutputs.size - plan.staleOutputs.size}",
+                    null,
+                )
+                RoundFiles.FirstRound(plan.dirtySources, plan.changedSources, plan.removedSources)
+            }
+        }
 
     /** component ごとに Frontend を選んで Processor を作る（ADR-017 の Provider の選択）。 */
     private fun createProcessors(access: AnalysisAccessImpl) {
@@ -209,13 +286,41 @@ internal class UnitRun(
                     componentName = component.coordinates,
                 )
             try {
-                processors += chosen.create(component, environment).map(::withUniqueName)
+                val created = chosen.create(component, environment).map(::withUniqueName)
+                processors += created
+                if (chosen.id == KSP_FRONTEND_ID) kspProcessors += created
             } catch (f: ProcessorFailure) {
                 diagnostics.exception(f.processorName, f.phase, f)
             } catch (t: Throwable) {
                 diagnostics.exception(component.coordinates, "Processor の作成", t)
             }
         }
+    }
+
+    /**
+     * KSP の `ksp.incremental.log=true` のとき、増分の判断を `<cacheDir>/incremental.log` に書く（ADR-035）。
+     * 先頭に効いている KSP の設定を 1 行ずつ書く。Bridge の Processor が無い実行単位では書かない。
+     */
+    private fun writeKspIncrementalLog() {
+        val config = kspBridgeConfig ?: return
+        if (kspProcessors.isEmpty() || !config.incrementalLog) return
+        val lines =
+            buildList {
+                add("ksp.incremental=${config.incremental}")
+                add("ksp.incremental.log=${config.incrementalLog}")
+                add(
+                    if (config.incremental) {
+                        "plan: 増分の判断は Level 2 の依存と名前の参照の追跡（ADR-075・088）で決める"
+                    } else {
+                        "plan: Full（理由: ksp.incremental=false）"
+                    },
+                )
+                add("unit: ${unit.name}")
+                add("processors: ${kspProcessors.joinToString { it.name }}")
+            }
+        val log = File(File(rootDir, unit.cacheDir), "incremental.log")
+        log.parentFile.mkdirs()
+        log.writeText(lines.joinToString("\n", postfix = "\n"))
     }
 
     /**
@@ -249,7 +354,9 @@ internal class UnitRun(
                 if (!ok) {
                     diagnostics.report(
                         Diagnostic.Severity.Warning,
-                        "defer したシンボルを復元できないので落とす（元の宣言が消えた可能性）: ${d.pointer}${d.payload?.let { "（payload: $it）" } ?: ""}",
+                        "${processor.name} が defer したシンボルを復元できないので落とす（元の宣言が消えた可能性）: ${d.pointer}${d.payload?.let {
+                            "（payload: $it）"
+                        } ?: ""}（defer した場所: ${deferOrigins[d] ?: "不明"}）",
                         processor.name,
                     )
                 }
@@ -335,6 +442,7 @@ internal class UnitRun(
     companion object {
         const val RESERVED_PREFIX: String = "analysisCodeGen."
         const val SHUFFLE_SEED: String = "analysisCodeGen.internal.shuffleSeed"
+        const val KSP_FRONTEND_ID: String = "ksp"
         const val KSP_SERVICE: String = "com.google.devtools.ksp.processing.SymbolProcessorProvider"
     }
 }

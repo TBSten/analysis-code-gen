@@ -69,6 +69,17 @@ private fun DeclarationContainerScope.publicApiGroup() = "PublicApi".group {
             allow(anythingElse)
         }
     }
+    "GradlePluginEngineClassLoaderPool".role {
+        summary = "エンジンと AA の ClassLoader を daemon の中で使い回す pool（CCH-04、ADR-084）。ClassLoader を作るので java.net を使う"
+        layout { mainKotlin("analysis-code-gen-gradle-plugin", "gradle") / "EngineClassLoaderPool".ktFile() }
+        "AA・エンジンを import せず、JDK だけを使う（GRD-21）".ktFileContent {
+            `package`(matchingDirectory)
+            fileAnnotation("OptIn")
+            `import`("java.io.**")
+            `import`("java.net.**")
+            allow(anythingElse)
+        }
+    }
     "KspBridgeApi".role {
         summary = "Hybrid Processor の公開 API（実験的。ADR-017）"
         layout { mainKotlin("analysis-code-gen-ksp-bridge-api", "ksp/hybrid") / "*".ktFile() }
@@ -192,6 +203,12 @@ private fun DeclarationContainerScope.engineGroup() = "Engine".group {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
             `import`("java.io.**")
+            // 内容のハッシュ・クラスパスの JAR の読み取り・永続キャッシュの書き込み・JSON（ADR-075）。いずれも JDK と kotlinx.serialization だけ
+            `import`("java.security.**")
+            `import`("java.util.concurrent.**")
+            `import`("java.util.zip.**")
+            `import`("java.nio.file.**")
+            `import`("kotlinx.serialization.**")
             `import`("me.tbsten.analysis.code.gen.processor.**")
             `import`("me.tbsten.analysis.code.gen.model.**")
             `import`("me.tbsten.analysis.code.gen.incremental.**")
@@ -252,6 +269,8 @@ private fun DeclarationContainerScope.engineGroup() = "Engine".group {
             `import`(INTELLIJ)
             `import`("org.jetbrains.org.objectweb.asm.**")
             `import`("me.tbsten.analysis.code.gen.ksp.bridge.**")
+            // Hybrid API: KS 実装クラスが HybridAnalysisAccess を実装する（ADR-017、ADR-076）
+            `import`("me.tbsten.analysis.code.gen.ksp.hybrid.HybridAnalysisAccess")
             allow(anythingElse)
         }
     }

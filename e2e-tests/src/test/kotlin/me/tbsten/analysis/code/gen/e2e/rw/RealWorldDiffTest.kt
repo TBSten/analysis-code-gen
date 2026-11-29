@@ -5,6 +5,7 @@ import io.kotest.matchers.shouldBe
 import me.tbsten.analysis.code.gen.e2e.support.RealWorldSample
 import me.tbsten.analysis.code.gen.e2e.support.SampleEngine
 import me.tbsten.analysis.code.gen.e2e.support.publicAbi
+import me.tbsten.analysis.code.gen.testfoundation.CaseOs
 import me.tbsten.analysis.code.gen.testfoundation.DiffSpec
 import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PendingCase
@@ -36,25 +37,25 @@ private fun RealWorldSample.generatedShouldMatchKsp2(
 }
 
 class RealWorldDiffTest : DiffSpec({
-    case("RW-CRM-B2", "cream.kt（Bridge）: 生成物が KSP2 と一致する（パスと順序は正規化）", pending = PendingCase(Milestone.M2)) {
+    case("RW-CRM-B2", "cream.kt（Bridge）: 生成物が KSP2 と一致する（パスと順序は正規化）") {
         RealWorldSample.open("CRM", "jvm").generatedShouldMatchKsp2()
     }
 
-    case("RW-MSH-B2", "Moshi（Bridge）: 生成物が KSP2 と一致する", pending = PendingCase(Milestone.M2)) {
+    case("RW-MSH-B2", "Moshi（Bridge）: 生成物が KSP2 と一致する") {
         // Moshi は proguard ルール（resources/META-INF/proguard/…）も生成する。リソースも比べる対象に入っている
         RealWorldSample.open("MSH", "jvm").generatedShouldMatchKsp2()
     }
 
-    case("RW-KIN-B2", "kotlin-inject（Bridge）: 生成物が KSP2 と一致する", pending = PendingCase(Milestone.M2)) {
+    case("RW-KIN-B2", "kotlin-inject（Bridge）: 生成物が KSP2 と一致する") {
         RealWorldSample.open("KIN", "jvm").generatedShouldMatchKsp2()
     }
 
     case(
         "RW-KIN-B4",
         "kotlin-inject（Bridge）: KMP のサンプル（JVM + iOS + JS）が Compatible モードで KSP2 と同じ結果になる",
-        pending = PendingCase(Milestone.M3),
+        os = CaseOs.Mac,
     ) {
-        // mac ランナーで流す（iOS）。KSP2 の KMP は Compilation 単位（kspJvm・kspIosArm64・kspJs）に出すので、
+        // mac ランナーで流す（iOS、ADR-089）。Linux では流れない。KSP2 の KMP は Compilation 単位（kspJvm・kspIosArm64・kspJs）に出すので、
         // Bridge の Compatible モードも Compilation 単位の出力を比べる（ADR-016・017）
         RealWorldSample.open("KIN", "kmp").generatedShouldMatchKsp2(
             task = "allTests",
@@ -62,7 +63,7 @@ class RealWorldDiffTest : DiffSpec({
         )
     }
 
-    case("RW-KOI-B2", "Koin Annotations（Bridge）: 生成物が KSP2 と一致する", pending = PendingCase(Milestone.M2)) {
+    case("RW-KOI-B2", "Koin Annotations（Bridge）: 生成物が KSP2 と一致する") {
         RealWorldSample.open("KOI", "jvm").generatedShouldMatchKsp2()
     }
 

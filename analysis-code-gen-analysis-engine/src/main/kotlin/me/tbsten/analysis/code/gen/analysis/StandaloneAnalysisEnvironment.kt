@@ -34,7 +34,7 @@ internal class StandaloneAnalysisEnvironment(
 
     override val project: Project get() = checkOpen().project
 
-    override val moduleGraph: AnalysisModuleGraph = ModelModuleGraph(view)
+    override val moduleGraph: AnalysisModuleGraph = ModelModuleGraph(view, model)
 
     override fun sourceModule(module: ModuleId): KaSourceModule = checkOpen().sourceModules[module.value] ?: unknown(module)
 
@@ -68,13 +68,12 @@ internal class StandaloneAnalysisEnvironment(
             known -= removed
             rebuild()
         } else {
-            val newFiles =
-                added.filter {
-                    it !in known &&
-                        current.kotlinFiles.values
-                            .flatten()
-                            .none { f -> Path.of(f.virtualFilePath) == it }
-                }
+            // ⭐️ 既存ファイルのパスは 1 回だけ集める（ファイルごとに全件を舐めると 5,000 ファイルで 2,500 万回の Path 生成になる）
+            val existing =
+                current.kotlinFiles.values
+                    .flatten()
+                    .mapTo(HashSet()) { Path.of(it.virtualFilePath) }
+            val newFiles = added.filter { it !in known && it !in existing }
             known += newFiles
             current.dropCaches()
             if (newFiles.isNotEmpty()) current.addFiles(moduleName, newFiles)
@@ -121,23 +120,48 @@ internal class StandaloneAnalysisEnvironment(
         throw IllegalArgumentException("モジュール ${module.value} は実行単位 $unitName の解析環境に無い: ${addedFiles.keys}")
 }
 
-/** SourceSet の dependsOn をそのまま写した Module Graph。 */
+/**
+ * 無効化の影響範囲を求める Module Graph（MOD-01・03、ADR-081）。
+ *
+ * [dependents] は環境に入っている SourceSet だけでなく、[ProjectModel] の全 SourceSet を見る。
+ * 同じ Compilation に入らない兄弟（例: iosArm64Main と iosSimulatorArm64Main）の無効化も呼び出し側に伝えるため。
+ *
+ * 影響が伝わる関係は 2 つ:
+ * - regular / expect-actual: `dependsOn` の逆向き（common → actual を持つ platform。actual は dependsOn の先にあるので同じ向き）
+ * - friend: 同じ target の `main` 以外の Compilation（test など）は、`main` の SourceSet の internal を見る。
+ *   main の SourceSet が変わると、その Compilation の defaultSourceSet（とその下流）も影響を受ける
+ */
 internal class ModelModuleGraph(
     view: ModelView,
+    model: ProjectModel,
 ) : AnalysisModuleGraph {
-    private val dependsOn = view.sourceSetsInDependencyOrder.associate { it.name to it.dependsOn }
-    override val modules: Set<ModuleId> = dependsOn.keys.map(::ModuleId).toSet()
+    override val modules: Set<ModuleId> = view.sourceSetsInDependencyOrder.map { ModuleId(it.name) }.toSet()
+
+    private val edges: Map<String, Set<String>> =
+        buildMap<String, MutableSet<String>> {
+            fun edge(
+                from: String,
+                to: String,
+            ) {
+                getOrPut(from) { linkedSetOf() } += to
+            }
+            model.sourceSets.forEach { s -> s.dependsOn.forEach { up -> edge(up, s.name) } }
+            model.compilations
+                .filter { it.compilationName != "main" }
+                .forEach { friend ->
+                    model.compilations
+                        .filter { it.compilationName == "main" && it.targetName == friend.targetName }
+                        .forEach { main -> main.sourceSets.forEach { edge(it, friend.defaultSourceSet) } }
+                }
+        }
 
     override fun dependents(module: ModuleId): Set<ModuleId> {
-        val result = linkedSetOf<ModuleId>()
-        var frontier = setOf(module.value)
-        while (frontier.isNotEmpty()) {
-            frontier =
-                dependsOn
-                    .filter { (name, ups) -> ups.any { it in frontier } && ModuleId(name) !in result }
-                    .keys
-            result += frontier.map(::ModuleId)
+        val result = linkedSetOf<String>()
+        val queue = ArrayDeque(listOf(module.value))
+        while (queue.isNotEmpty()) {
+            edges[queue.removeFirst()].orEmpty().filter { result.add(it) }.forEach(queue::addLast)
         }
-        return result - module
+        result.remove(module.value)
+        return result.map(::ModuleId).toSet()
     }
 }

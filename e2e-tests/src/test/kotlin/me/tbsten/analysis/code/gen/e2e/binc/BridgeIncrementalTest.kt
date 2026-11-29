@@ -17,8 +17,6 @@ import me.tbsten.analysis.code.gen.e2e.support.probeValue
 import me.tbsten.analysis.code.gen.e2e.support.readProbeLines
 import me.tbsten.analysis.code.gen.testfoundation.DiffSpec
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testing.TestEngine
 import me.tbsten.analysis.code.gen.testing.gradle.GradleFixture
 import me.tbsten.analysis.code.gen.testing.runCodegenScenario
@@ -95,8 +93,29 @@ private fun binc02(engine: TestEngine) {
     steps[1].result.generatedFile("ASupers.kt") shouldContain "\"first,second\""
 }
 
+/** C : A、A : B と 2 段つながったとき、B だけを変えても C の出力が作り直される（名前の参照は閉包で広げる。ADR-088）。 */
+private fun bincTransitive(engine: TestEngine) {
+    val steps =
+        runCodegenScenario(engine) {
+            initial {
+                kotlin("com/example/Describe.kt", "package com.example\n\nannotation class Describe")
+                kotlin("com/example/C.kt", "package com.example\n\n@Describe\nclass C : A()")
+                kotlin("com/example/A.kt", "package com.example\n\nopen class A : B()")
+                kotlin("com/example/B.kt", "package com.example\n\nopen class B { val first = 1 }")
+                kotlin("com/example/Other.kt", "package com.example\n\nclass Other { val unrelated = 3 }")
+                ksp(supersProvider)
+            }
+            step("B にプロパティを足す（A.kt・C.kt は変えない）") {
+                kotlin("com/example/B.kt", "package com.example\n\nopen class B { val first = 1\n val second = 2 }")
+            }
+        }
+    steps.forEach { it.result.isSuccess shouldBe true }
+    steps[0].result.generatedFile("CSupers.kt") shouldContain "\"first\""
+    steps[1].result.generatedFile("CSupers.kt") shouldContain "\"first,second\""
+}
+
 class BridgeIncrementalE2ETest : E2ESpec({
-    case("BINC-01", "KSP の Dependencies(isolating) の契約どおりに再処理される", pending = PendingCase(Milestone.M2)) {
+    case("BINC-01", "KSP の Dependencies(isolating) の契約どおりに再処理される") {
         // TP-Mapper（KSP 版）は Dependencies(false, そのクラスのファイル) で書く。A.kt を変えたら A.kt だけが dirty
         val probe = probeFile()
         val fixture =
@@ -111,10 +130,12 @@ class BridgeIncrementalE2ETest : E2ESpec({
         lastDirty(probe) shouldBe setOf("A.kt")
     }
 
-    case("BINC-02", "型解決を通じた暗黙の依存（設計文書 11.7 の superTypes の例）で、B.kt を変えると再生成される", pending = PendingCase(Milestone.M2)) {
+    case("BINC-02", "型解決を通じた暗黙の依存（設計文書 11.7 の superTypes の例）で、B.kt を変えると再生成される") {
         binc02(TestEngine.AnalysisCodegen)
     }
     "[KSP2 で期待を確認] BINC-02" { binc02(TestEngine.Ksp2) }
+    "[補助] BINC-02 の依存が 2 段つながっても、手前の B.kt の変更で再生成される" { bincTransitive(TestEngine.AnalysisCodegen) }
+    "[KSP2 で期待を確認] 補助: 2 段の依存" { bincTransitive(TestEngine.Ksp2) }
 })
 
 /** KSP2 と Bridge で同じ変更を当て、dirty とされたファイルを返す。 */
@@ -149,7 +170,7 @@ private fun dirtyAfterChange(
 }
 
 class BridgeIncrementalDiffTest : DiffSpec({
-    case("BINC-03", "同じ変更に対して KSP2 と同じ dirty なファイル集合を計算する", pending = PendingCase(Milestone.M3)) {
+    case("BINC-03", "同じ変更に対して KSP2 と同じ dirty なファイル集合を計算する") {
         val changes: List<Pair<String, GradleFixture.() -> Unit>> =
             listOf(
                 "isolating の入力を変える" to { kotlin("src/main/kotlin/com/example/A.kt", mappedClass("A", props = "val id: Long")) },

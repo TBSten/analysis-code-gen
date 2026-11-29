@@ -7,6 +7,8 @@ data class CaseDeclaration(
     val kind: CaseKind,
     val pending: PendingCase?,
     val specClass: String,
+    /** そのOSの実機でしか確かめられないケース（ADR-089）。null なら OS を問わない。 */
+    val os: CaseOs? = null,
 ) {
     /** JUnit XML などに出るテスト名。先頭の `[ID]` で集計スクリプトがケースを特定する。 */
     val testName: String get() = testNameOf(id, title)

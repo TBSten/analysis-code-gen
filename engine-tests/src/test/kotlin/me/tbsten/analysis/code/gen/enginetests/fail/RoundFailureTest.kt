@@ -12,8 +12,6 @@ import me.tbsten.analysis.code.gen.processor.AnalysisCodegenRoundContext
 import me.tbsten.analysis.code.gen.processor.Dependencies
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
 import me.tbsten.analysis.code.gen.testfoundation.IntegrationSpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import java.io.File
 
 // 5.12 失敗からの回復（FAIL）のうち I。ラウンドの commit と永続の commit は分かれている（ADR-014）
@@ -54,7 +52,7 @@ private fun File.snapshot(): Map<String, String> =
     }
 
 class RoundFailureTest : IntegrationSpec({
-    case("FAIL-04", "ラウンド 2 で失敗したとき、永続キャッシュは前回成功時のまま（ラウンドの commit と永続の commit が分かれている）", pending = PendingCase(Milestone.M2)) {
+    case("FAIL-04", "ラウンド 2 で失敗したとき、永続キャッシュは前回成功時のまま（ラウンドの commit と永続の commit が分かれている）") {
         val project =
             EngineProject().apply {
                 kotlin("A.kt", "class A")

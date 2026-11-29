@@ -61,6 +61,15 @@ KMP の `kspJvm(...)` のような設定は、下の対応表で置き換えま�
 | `kspJvm(...)` | `analysisCodeGenJvmMainCompilation(...)` |
 | `ksp { arg(k, v) }` | `analysisCodeGen { arg(k, v) }` |
 
+`gradle.properties` の KSP の設定は、書き換えずにそのまま読まれます。
+
+| KSP | Bridge での効果 |
+|---|---|
+| `ksp.incremental=false` | 毎回全件を処理する |
+| `ksp.incremental.log=true` | 増分の判断を `build/analysisCodeGen/caches/<単位>/incremental.log` に書く |
+| `ksp.experimental.metadata.own.sources.only=true` | 読まれない。`SourceSet` モードと `processingScope.own()` に置き換える |
+| 上以外の `ksp.*` | 警告を出して無視する |
+
 ## 同じ結果かテストで確かめる
 
 同じテストを公式の KSP2 と Bridge で流し、生成物を比べます。

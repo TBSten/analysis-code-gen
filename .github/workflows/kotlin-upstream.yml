@@ -1,5 +1,6 @@
 # 上流の Kotlin リリースの検知（ADR-026、VER-04）。毎日 08:00 JST、09:00 の振り返りの前に回す
-# 一覧（gradle/kotlin-versions.txt）に無い stable / 最新プレリリースがあれば issue（ラベル kotlin-upstream）で知らせる
+# 一覧（gradle/kotlin-versions.txt）に無い stable / 最新プレリリースがあれば issue（ラベル kotlin-upstream）で知らせ、
+# 一覧を直す PR（branch automation/kotlin-versions）も作る（VER-04）。CI のマトリクスは一覧から決まるので、PR が入れば対応する版が増える
 name: Kotlin upstream
 
 on:
@@ -9,8 +10,9 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   issues: write
+  pull-requests: write
 
 jobs:
   check:
@@ -24,5 +26,20 @@ jobs:
         run: python3 scripts/ci/kotlin_upstream.py | tee report.md
       - if: steps.diff.outputs.missing == 'true'
         run: scripts/ci/report_issue.sh open kotlin-upstream "新しい Kotlin の版を対応一覧に足す" report.md
+      # 足りない版を scripts/kotlin-versions.py add で足して PR にする。「Actions に PR の作成を許可」の設定が無いと PR だけ作れない（issue は上で出る）
+      - if: steps.diff.outputs.missing == 'true'
+        run: |
+          python3 scripts/ci/kotlin_upstream.py --print-missing > missing.txt
+          while read -r v; do python3 scripts/kotlin-versions.py add "$v"; done < missing.txt
+          python3 scripts/kotlin-versions.py check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C automation/kotlin-versions
+          git commit -am "chore: 対応する Kotlin の一覧に $(paste -sd, missing.txt) を足す"
+          git push --force origin automation/kotlin-versions
+          gh pr create --base main --head automation/kotlin-versions \
+            --title "chore: 対応する Kotlin の一覧を更新する" \
+            --body "上流の新しい Kotlin（$(paste -sd, missing.txt)）を gradle/kotlin-versions.txt に足した（scripts/kotlin-versions.py add）。CI の結果で compat の要否を見る。" \
+            || echo "::warning::PR を作れなかった（既にある、または Actions の PR 作成が許可されていない）"
       - if: steps.diff.outputs.missing == 'false'
         run: scripts/ci/report_issue.sh close kotlin-upstream "一覧が最新になった"

@@ -40,7 +40,10 @@ fun JavaExec.configureCaseCheck(write: Boolean) {
     val ref = baseRef
     val all = requireAll
     val repo = repoDir
+    val workflows = rootDir.resolve(".github/workflows")
     inputs.files(manifests)
+    // OS 別のケースを流す job があるか（ADR-089）を workflow から調べるので、workflow が変わったら検査し直す
+    inputs.files(fileTree(workflows) { include("*.yml", "*.yaml") })
     inputs.file(inventory)
     argumentProviders.add(
         CommandLineArgumentProvider {
@@ -53,6 +56,7 @@ fun JavaExec.configureCaseCheck(write: Boolean) {
                 "--base-ref", ref.get(),
                 "--repo", repo,
                 "--require-all", all.get(),
+                "--workflows", workflows.absolutePath,
                 "--write", write.toString(),
             )
         },

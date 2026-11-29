@@ -44,7 +44,7 @@ object BridgeKsptRunner {
         val main = data.mainModule
         val root = File(workDir, main.name)
         val (kotlinSrc, javaSrc) = Ksp2KsptRunner.writeSources(main, root)
-        val processor = Ksp2KsptRunner.newProcessor(data, features)
+        val processor = Ksp2KsptRunner.newProcessor(data, features, bridge = true)
         val libraries = main.dependencies.map { outDirs.getValue(it) } + Ksp2KsptRunner.runtimeLibraries()
         val friends = main.friends.map { outDirs.getValue(it) }
         // 実行単位・SourceSet の名前を KSP2 に渡すモジュール名（`// COMPILER MODULE NAME:`）にそろえる。internal の名前の mangle に出るため

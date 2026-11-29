@@ -7,6 +7,7 @@ import me.tbsten.analysis.code.gen.processor.AnalysisCodegenRoundContext
 import me.tbsten.analysis.code.gen.processor.Dependencies
 import me.tbsten.analysis.code.gen.processor.ExecutionUnit
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
+import me.tbsten.analysis.code.gen.processor.OptionImpact
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaLibraryModule
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaSourceModule
@@ -72,6 +73,28 @@ public interface EngineProcessor {
 
     /** 増分処理に参加するなら返す。 */
     public val incremental: IncrementalParticipant? get() = null
+
+    /**
+     * 宣言された依存（[Dependencies]）で Level 2 の増分処理を任せてよいか（ADR-015・075）。false の Processor が 1 つでもある実行単位は、
+     * 毎回全件処理する。Native と Bridge は true（Bridge は [incremental] で名前の参照を追う。ADR-088）。
+     */
+    public val supportsLevel2: Boolean get() = false
+
+    /**
+     * `aggregating` な出力を「どれかの入力が変わったら」作り直すか（ADR-091）。
+     * false（既定）は ADR-015 の規則（列挙したファイルが変わった・Scope のファイルが増減した）。KSP2 は「どの入力が変わっても」と広いので、KSP Bridge は true にする。
+     */
+    public val aggregatingOnAnyChange: Boolean get() = false
+
+    /**
+     * `KaSymbol` / `KaType` を `analyze { }` の外で使うことの検出（LIF-02、ADR-081）で、Processor の実装側（エンジンの内部）が
+     * 遅延して使うことを許すクラスのパッケージ接頭辞。Processor のコードが直接使うことだけを検出したい Bridge が返す（ADR-090）。
+     * 空なら、`analyze { }` の外での利用はすべて検出する。
+     */
+    public val lifetimeInternalPackages: List<String> get() = emptyList()
+
+    /** [key] のオプションが変わったときの影響（ADR-051）。宣言が無ければ `Full`。 */
+    public fun optionImpact(key: String): OptionImpact = OptionImpact.Full
 }
 
 @InternalAnalysisCodegenApi
@@ -153,16 +176,36 @@ public interface AnalysisAccess {
     ): R
 }
 
-/** 増分処理への参加口（KSP の Lookup 追跡の移植先）。 */
+/** 増分処理に参加する Processor が、今回の入力のソースを読むための口。パスはすべて rootDir からの相対パス。 */
+@InternalAnalysisCodegenApi
+public interface IncrementalInputs {
+    /** 今回の Processing Scope のソース。 */
+    public val sources: Set<String>
+
+    /** [path] の中身。Scope に無い・読めないときは null。 */
+    public fun read(path: String): String?
+}
+
+/**
+ * 増分処理への参加口（KSP の Lookup 追跡の移植先。ADR-017・088）。
+ *
+ * エンジンは実行の頭で [load]、増分のときだけ [expandDirtyFiles]、ビルドが成功したあと（出力の入れ替えのあと、journal を消す前）に [save] を呼ぶ。
+ * 例外を投げたら追跡できないものとして全件処理にする。
+ */
 @InternalAnalysisCodegenApi
 public interface IncrementalParticipant {
-    /** 変わった・消えたファイルから、追加で dirty にすべきソースを返す。全件処理が必要なら null。 */
+    /** 前回の状態を [stateDir] から読む（無ければ空）。[inputs] は今回の入力。 */
+    public fun load(
+        stateDir: File,
+        inputs: IncrementalInputs,
+    )
+
+    /** 変わった・増えた・消えたファイルから、追加で dirty にすべきソースを返す。全件処理が必要なら null。 */
     public fun expandDirtyFiles(
         changed: Set<String>,
         removed: Set<String>,
     ): Set<String>?
 
-    public fun load(stateDir: File)
-
+    /** 今回の入力から作った状態を [stateDir] へ書く。 */
     public fun save(stateDir: File)
 }

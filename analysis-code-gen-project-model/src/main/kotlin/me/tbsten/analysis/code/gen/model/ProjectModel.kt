@@ -17,7 +17,12 @@ public data class ProjectModel(
     val compilations: List<CompilationModel>,
     val units: List<ExecutionUnitModel>,
     val analysis: AnalysisConfig,
-)
+) {
+    public companion object {
+        /** いまの [schemaVersion]。Gradle plugin・testing が書き、CLI が読める版を決めるのに使う（ADR-040）。 */
+        public const val SCHEMA_VERSION: Int = 1
+    }
+}
 
 @Serializable
 public data class SourceSetModel(
@@ -48,6 +53,11 @@ public data class CompilationModel(
     val friendPaths: List<String>,
     val jdkHome: String?,
     val compilerOptions: CompilerOptionsModel,
+    /**
+     * [classpath] のうち、同じビルドの別モジュールの出力（プロジェクト依存）。変わったときに、影響を受けるソースだけを再処理する（ADR-075）。
+     * それ以外の依存（外部ライブラリ）が変わると全件処理。
+     */
+    val projectClasspath: List<String> = emptyList(),
 )
 
 @Serializable
@@ -119,4 +129,8 @@ public enum class KspProcessingModeModel { Compatible, SourceSet }
 public data class KspBridgeConfig(
     val processingMode: KspProcessingModeModel,
     val kspVersionCheck: Boolean,
+    /** KSP の Gradle プロパティ `ksp.incremental`（既定 true。ADR-035）。false なら Bridge の実行単位は毎回全件処理する。 */
+    val incremental: Boolean = true,
+    /** KSP の Gradle プロパティ `ksp.incremental.log`（既定 false。ADR-035）。true なら増分の判断を incremental.log に書く。 */
+    val incrementalLog: Boolean = false,
 )

@@ -24,8 +24,6 @@ import me.tbsten.analysis.code.gen.processor.ExperimentalAnalysisCodegenApi
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
 import me.tbsten.analysis.code.gen.testfoundation.IntegrationSpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testing.TestEngine
 import me.tbsten.analysis.code.gen.testing.runCodegenTest
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
@@ -121,14 +119,14 @@ private fun hybridProject(): EngineProject =
     }
 
 class HybridProcessorTest : IntegrationSpec({
-    case("HYB-01", "KSFunctionDeclaration から対応する KaSymbol と関数本体にスコープ付きでアクセスできる", pending = PendingCase(Milestone.M3)) {
+    case("HYB-01", "KSFunctionDeclaration から対応する KaSymbol と関数本体にスコープ付きでアクセスできる") {
         HybridRecord.lines.clear()
         hybridProject().run().success shouldBe true
         HybridRecord.lines shouldContain "bridge=true"
         HybridRecord.lines shouldContain "fn=entry callees=[helper, other]"
     }
 
-    case("HYB-02", "KSType → KaType、KSFile → KtFile の対応付けが使え、1:1 にならないものは ADR どおり扱う", pending = PendingCase(Milestone.M3)) {
+    case("HYB-02", "KSType → KaType、KSFile → KtFile の対応付けが使え、1:1 にならないものは ADR どおり扱う") {
         HybridRecord.lines.clear()
         hybridProject().run().success shouldBe true
         HybridRecord.lines.single { it.startsWith("returnType=") } shouldContain "returnType=true:"
@@ -137,7 +135,7 @@ class HybridProcessorTest : IntegrationSpec({
         HybridRecord.lines shouldNotContain "syntheticCount=0"
     }
 
-    case("HYB-03", "スコープの外に KaSymbol を持ち出すと検出される", pending = PendingCase(Milestone.M3)) {
+    case("HYB-03", "スコープの外に KaSymbol を持ち出すと検出される") {
         HybridRecord.leakError = null
         hybridProject().run()
         val error = checkNotNull(HybridRecord.leakError) { "スコープの外で KaSymbol を使っても例外にならなかった" }
@@ -166,7 +164,7 @@ class HybridOnPlainKspProvider : SymbolProcessorProvider {
 }
 
 class HybridOnPlainKspTest : E2ESpec({
-    case("HYB-04", "Hybrid Processor を素の KSP で動かしたときの扱いが ADR どおり（原因が分かるエラーなど）", pending = PendingCase(Milestone.M3)) {
+    case("HYB-04", "Hybrid Processor を素の KSP で動かしたときの扱いが ADR どおり（原因が分かるエラーなど）") {
         // ADR-017: 素の KSP では isAnalysisCodegenBridge = false、withAnalysis は HybridNotSupportedException（原因が分かるメッセージ）
         HybridOnPlainKspProvider.plainKspError = null
         val result =

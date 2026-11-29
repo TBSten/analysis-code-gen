@@ -277,7 +277,22 @@ public class ResourceNativeProvider : TpNativeProvider(TpId.Resource) {
                         }
                     models.forEach { (file, model) ->
                         gen.write(Dependencies.isolating(file), ResourceRender.java(model))
-                        gen.write(Dependencies.isolating(file), ResourceRender.properties(model))
+                        // INC-12: プロジェクトのリソース `src/main/resources/tp-resource.properties` があれば、読んで外部入力として宣言する
+                        val external =
+                            file.virtualFilePath
+                                .substringBefore("/src/", "")
+                                .takeIf { it.isNotEmpty() }
+                                ?.let { java.io.File(it, "src/main/resources/tp-resource.properties") }
+                                ?.takeIf { it.isFile }
+                        val properties = ResourceRender.properties(model)
+                        if (external == null) {
+                            gen.write(Dependencies.isolating(file), properties)
+                        } else {
+                            gen.write(
+                                Dependencies.isolating(file).withExternalInputs(external),
+                                properties.copy(content = properties.content + external.readText().trimEnd() + "\n"),
+                            )
+                        }
                         pending += model to file.virtualFilePath
                     }
                     if (context.round == 1 && models.isNotEmpty()) {
@@ -332,7 +347,10 @@ public class BadNativeProvider : TpNativeProvider(TpId.Bad) {
                             ) { classesWith(context.newFiles, TpAnnotations.BAD_TARGET).firstOrNull()?.first }
                         context.logger.error(BadRender.LOG_ERROR_MESSAGE, target)
                     }
-                    if (BadMode.Throw in modes) {
+                    // @BadTarget のクラスがあるときだけ投げる（直したら成功に戻せる。FAIL-02）
+                    if (BadMode.Throw in modes &&
+                        analyze(context.sourceSet.module) { classesWith(context.newFiles, TpAnnotations.BAD_TARGET).isNotEmpty() }
+                    ) {
                         gen.write(all, BadRender.simple("BadPartial"))
                         throw IllegalStateException(BadRender.THROW_MESSAGE)
                     }

@@ -82,6 +82,8 @@ internal class RoundContextImpl(
     override val options: Map<String, String>,
     override val deferred: List<DeferredSymbol>,
     private val sink: ProcessorOutputSink,
+    /** defer を呼んだ場所（Processor 側の最初のスタックフレーム）。復元できなかったときの診断に使う（DEF-03）。 */
+    private val deferOrigins: MutableMap<DeferredSymbol, String> = mutableMapOf(),
 ) : AnalysisCodegenRoundContext {
     @Volatile private var closed = false
     private val deferredOut = mutableListOf<DeferredSymbol>()
@@ -92,8 +94,8 @@ internal class RoundContextImpl(
     override val allFiles: List<KtFile> get() = files.allKotlin
     override val allJavaFiles: List<PsiJavaFile> get() = files.allJava
     override val newFiles: List<KtFile> get() = files.newKotlin
-    override val changedFiles: List<KtFile> get() = emptyList()
-    override val removedFilePaths: Set<String> get() = emptySet()
+    override val changedFiles: List<KtFile> get() = files.changedKotlin
+    override val removedFilePaths: Set<String> get() = files.removedPaths
 
     override val codeGenerator: CodeGenerator =
         object : CodeGenerator {
@@ -146,12 +148,26 @@ internal class RoundContextImpl(
         payload: String?,
     ) {
         checkOpen()
-        synchronized(deferredOut) { deferredOut += DeferredSymbol(pointer, payload) }
+        val symbol = DeferredSymbol(pointer, payload)
+        deferOrigins[symbol] = callerFrame()
+        synchronized(deferredOut) { deferredOut += symbol }
     }
 
     fun close() {
         closed = true
     }
+
+    /** エンジンと API の外にある最初のフレーム = Processor のコード。 */
+    private fun callerFrame(): String =
+        Throwable()
+            .stackTrace
+            .firstOrNull { f ->
+                !f.className.startsWith("me.tbsten.analysis.code.gen.engine.") &&
+                    !f.className.startsWith("me.tbsten.analysis.code.gen.processor.") &&
+                    !f.className.startsWith("java.") &&
+                    !f.className.startsWith("jdk.") &&
+                    !f.className.startsWith("kotlin.")
+            }?.toString() ?: "不明"
 
     private fun checkOpen() = check(!closed) { "ラウンド $round は終わっている。finish / onError の中や、ラウンドの後では生成・defer できない（ADR-013）" }
 
@@ -178,8 +194,7 @@ internal class ProcessorOutputSink(
         relativePath: String,
         dependencies: Dependencies,
     ) {
-        // 依存の追加は増分（M2、ADR-015）で使う。M1 は全件処理なので記録しない
-        OutputTransaction.checkRelativePath(relativePath)
+        outputs.associate(kind, OutputTransaction.checkRelativePath(relativePath), dependencies)
     }
 
     override fun stagingFile(

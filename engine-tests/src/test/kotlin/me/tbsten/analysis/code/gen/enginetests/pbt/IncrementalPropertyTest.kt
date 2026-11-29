@@ -21,9 +21,7 @@ import me.tbsten.analysis.code.gen.pbt.run.acgCheckAll
 import me.tbsten.analysis.code.gen.pbt.source.render
 import me.tbsten.analysis.code.gen.processor.ExperimentalAnalysisCodegenApi
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PbtSpec
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import java.io.File
 import com.google.devtools.ksp.processing.Dependencies as KspDependencies
@@ -85,21 +83,21 @@ private fun incrementalVsClean(
 }
 
 class IncrementalPropertyTest : PbtSpec({
-    case("INC-14", "ランダムな変更履歴（追加・変更・削除・移動・依存変更）のあとの増分結果が、クリーンビルドと一致する。1 時間ごとの定期実行で回す", pending = PendingCase(Milestone.M2)) {
+    case("INC-14", "ランダムな変更履歴（追加・変更・削除・移動・依存変更）のあとの増分結果が、クリーンビルドと一致する。1 時間ごとの定期実行で回す") {
         acgCheckAll("INC-14 増分 = クリーン（Native）", Arb.changeHistory()) { history ->
             val (incremental, clean) = incrementalVsClean(history) { nativeProcessor(NativeShapeProvider::class) }
             incremental shouldBe clean
         }
     }
 
-    case("BINC-04", "Bridge 版でも、ランダムな変更履歴のあとの増分結果がクリーンビルドと一致する", pending = PendingCase(Milestone.M2)) {
+    case("BINC-04", "Bridge 版でも、ランダムな変更履歴のあとの増分結果がクリーンビルドと一致する") {
         acgCheckAll("BINC-04 増分 = クリーン（Bridge）", Arb.changeHistory()) { history ->
             val (incremental, clean) = incrementalVsClean(history) { kspProcessor(KspShapeProvider::class.java.name) }
             incremental shouldBe clean
         }
     }
 
-    case("MIX-06", "Native と KSP を混ぜた構成でも、増分結果がクリーンビルドと一致する", pending = PendingCase(Milestone.M3)) {
+    case("MIX-06", "Native と KSP を混ぜた構成でも、増分結果がクリーンビルドと一致する") {
         // 同じ出力名にならないよう、KSP 版は Hybrid の <Name>Count、Native 版は <Name>Shape を作る
         acgCheckAll("MIX-06 増分 = クリーン（Native + KSP）", Arb.changeHistory()) { history ->
             val (incremental, clean) =
@@ -111,7 +109,7 @@ class IncrementalPropertyTest : PbtSpec({
         }
     }
 
-    case("HYB-05", "Hybrid の増分（KSP 部分は自動追跡、AA 部分は明示依存）で、増分結果がクリーンビルドと一致する", pending = PendingCase(Milestone.M3)) {
+    case("HYB-05", "Hybrid の増分（KSP 部分は自動追跡、AA 部分は明示依存）で、増分結果がクリーンビルドと一致する") {
         acgCheckAll("HYB-05 増分 = クリーン（Hybrid）", Arb.changeHistory()) { history ->
             val (incremental, clean) = incrementalVsClean(history) { kspProcessor(HybridShapeProvider::class.java.name) }
             incremental shouldBe clean

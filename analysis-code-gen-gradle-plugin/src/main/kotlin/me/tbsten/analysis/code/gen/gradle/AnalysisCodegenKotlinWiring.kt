@@ -11,8 +11,10 @@ import me.tbsten.analysis.code.gen.model.ProcessingScopeModel
 import me.tbsten.analysis.code.gen.model.ProjectModel
 import me.tbsten.analysis.code.gen.model.SourceSetModel
 import me.tbsten.analysis.code.gen.model.UnitKind
+import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
 import org.gradle.api.attributes.Attribute
 import org.gradle.api.file.Directory
 import org.gradle.api.file.FileCollection
@@ -23,6 +25,7 @@ import org.gradle.api.tasks.TaskProvider
 import org.gradle.jvm.toolchain.JavaLauncher
 import org.gradle.jvm.toolchain.JavaToolchainService
 import org.gradle.language.jvm.tasks.ProcessResources
+import org.gradle.plugins.ide.idea.model.IdeaModel
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinSingleTargetExtension
@@ -31,6 +34,7 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinCompilationWithResources
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
+import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompileTool
 import java.io.File
 
@@ -57,10 +61,14 @@ internal class AnalysisCodegenKotlinWiring(
     private val androidVariantSources = mutableMapOf<String, AndroidVariantSources>()
     private var androidVariantsHooked = false
 
+    private val eagerRegistration: Boolean
+        get() = (kotlin as? KotlinSingleTargetExtension<*>)?.target?.platformType == KotlinPlatformType.jvm
+
     private val generatedRoot get() = project.layout.buildDirectory.dir("generated/analysisCodeGen")
 
     fun wire(kotlin: KotlinProjectExtension) {
         this.kotlin = kotlin
+        checkKotlinVersion()
         val root = runtime.processorConfiguration(ROOT_CONFIGURATION)
         root.description = "analysisCodeGen の Processor（ルートの SourceSet: main / commonMain）"
 
@@ -69,7 +77,15 @@ internal class AnalysisCodegenKotlinWiring(
             val configuration = runtime.processorConfiguration(AnalysisCodegenNaming.sourceSetConfigurationName(sourceSet.name))
             addProcessorDependencies(configuration, extension.sourceSets.getByName(sourceSet.name))
             if (sourceSet.name == "main" || sourceSet.name == "commonMain") configuration.extendsFrom(root)
-            whenEvaluated { registerSourceSetUnit(sourceSet, configuration) }
+            // kotlin("jvm") は SourceSet も Compilation も plugin を適用した時点で決まるので、すぐタスクを登録する（GCC-04: 評価前に入力を調べる）。
+            // KMP・Android はターゲットと Variant が評価の途中で増えるので、評価のあとに登録する
+            if (eagerRegistration) {
+                registerSourceSetUnit(sourceSet, configuration)
+            } else {
+                whenEvaluated {
+                    registerSourceSetUnit(sourceSet, configuration)
+                }
+            }
         }
         listOf("com.android.application", "com.android.library").forEach { id ->
             project.pluginManager.withPlugin(id) { collectAndroidVariantSources() }
@@ -87,6 +103,30 @@ internal class AnalysisCodegenKotlinWiring(
                 addProcessorDependencies(configuration, spec)
                 whenEvaluated { registerCompilationUnit(compilation, unitName, configuration) }
             }
+        }
+    }
+
+    /**
+     * 利用者の Kotlin が対応表に無ければ、原因と対応する版を出して止める（ベストエフォートの範囲なら警告だけ。VER-01）。
+     * AGP の組み込み Kotlin（Kotlin の plugin を自分で適用していない）の版は AGP が決めるので、止めずに警告にする。
+     */
+    private fun checkKotlinVersion() {
+        // ⭐️ -Pacg.kotlin があればその版として診断する（テスト用。存在しない新しすぎる版は KGP を取れないため、フィクスチャは別の KGP で動かす。VER-01）
+        val used =
+            project.providers
+                .gradleProperty("acg.kotlin")
+                .orNull
+                ?.takeIf { it.isNotBlank() } ?: project.getKotlinPluginVersion()
+        val builtIn = KOTLIN_USER_PLUGIN_IDS.none { project.pluginManager.hasPlugin(it) }
+        when (val verdict = runtime.kotlinVersionSupport.check(used)) {
+            AnalysisCodegenKotlinVersionSupport.Verdict.Supported -> Unit
+            is AnalysisCodegenKotlinVersionSupport.Verdict.BestEffort -> project.logger.warn("w: ${verdict.message}")
+            is AnalysisCodegenKotlinVersionSupport.Verdict.Unsupported ->
+                if (builtIn) {
+                    project.logger.warn("w: ${verdict.message}。AGP の組み込み Kotlin の版は AGP が決める（KGP を classpath に足すと変えられる）")
+                } else {
+                    throw GradleException(verdict.message)
+                }
         }
     }
 
@@ -146,10 +186,17 @@ internal class AnalysisCodegenKotlinWiring(
         sourceSet: KotlinSourceSet,
         configuration: Configuration,
     ) {
-        if (configuration.allDependencies.isEmpty()) return
         val name = sourceSet.name
-        val spec = extension.sourceSets.getByName(name)
         val outputRel = AnalysisCodegenNaming.sourceSetOutputDir(name)
+        // Processor が無い SourceSet のタスクも登録する（NO-SOURCE になる。GRD-27）。前の生成物はそのとき Gradle が消す（OUT-02）。
+        // 解析に使う Compilation が無い SourceSet は、Processor が無ければ飛ばす
+        if (!eagerRegistration &&
+            configuration.allDependencies.isEmpty() &&
+            runCatching { analysisCompilationOf(sourceSet) }.isFailure
+        ) {
+            return
+        }
+        val spec = extension.sourceSets.getByName(name)
         val taskName = AnalysisCodegenNaming.sourceSetTaskName(name)
         val task =
             project.tasks.register(taskName, AnalysisCodegenTask::class.java) { t ->
@@ -178,6 +225,16 @@ internal class AnalysisCodegenKotlinWiring(
             }
         sourceSetUnits[name] = task
         registerSourceSetOutputs(sourceSet, task, outputRel)
+        runBeforeIdeImport(task)
+    }
+
+    /**
+     * Processor を外した実行単位に、前の生成物が残っているか（OUT-02）。残っていればタスクを登録する。Processor が空のタスクは
+     * NO-SOURCE になり、Gradle が前回の出力を消す。消えたあとの設定では出力が無いので、タスクは登録されない（ADR-016・075）。
+     */
+    private fun hasStaleOutput(outputRel: String): Boolean {
+        val dir = generatedRoot.get().asFile.resolve(outputRel)
+        return dir.isDirectory && dir.walkTopDown().any { it.isFile }
     }
 
     /**
@@ -209,6 +266,28 @@ internal class AnalysisCodegenKotlinWiring(
         } else {
             sourceSet.resources.srcDir(resourcesDir)
         }
+        registerIdeaSourceRoots(sourceSet.name, outputRel)
+    }
+
+    /**
+     * IDE が生成ディレクトリをソースルート（生成物の印付き）として読むよう、idea の module に足す（GRD-04）。
+     * Gradle の IdeaProject モデルは idea plugin を適用して作られるので、適用されたときに足す。
+     * KMP の SourceSet は KGP が IDE 向けの情報に写す（KMP-25）ので、idea の module を持つ単一ターゲットだけが対象になる。
+     */
+    private fun registerIdeaSourceRoots(
+        sourceSetName: String,
+        outputRel: String,
+    ) {
+        project.pluginManager.withPlugin("idea") {
+            val module = project.extensions.getByType(IdeaModel::class.java).module
+            val dirs = listOf("kotlin", "java").map { generatedRoot.get().asFile.resolve("$outputRel/$it") }
+            module.generatedSourceDirs = module.generatedSourceDirs.orEmpty() + dirs
+            if (sourceSetName == "test" || sourceSetName.endsWith("Test")) {
+                module.testSources.from(dirs)
+            } else {
+                module.sourceDirs = module.sourceDirs.orEmpty() + dirs
+            }
+        }
     }
 
     // --- Compilation 単位 ---
@@ -218,9 +297,9 @@ internal class AnalysisCodegenKotlinWiring(
         unitName: String,
         configuration: Configuration,
     ) {
-        if (configuration.allDependencies.isEmpty()) return
-        val spec = extension.compilations.getByName(unitName)
         val outputRel = AnalysisCodegenNaming.compilationOutputDir(unitName)
+        if (configuration.allDependencies.isEmpty() && !hasStaleOutput(outputRel)) return
+        val spec = extension.compilations.getByName(unitName)
         val taskName = AnalysisCodegenNaming.compilationTaskName(compilation.target.unitTargetName(), compilation.name)
         val task =
             project.tasks.register(taskName, AnalysisCodegenTask::class.java) { t ->
@@ -247,12 +326,57 @@ internal class AnalysisCodegenKotlinWiring(
         compilation.compileTaskProvider.configure { compile ->
             (compile as? KotlinCompileTool)?.source(kotlinDir)
         }
+        registerCompilationDirForIde(compilation, kotlinDir)
+        runBeforeIdeImport(task)
+        runBeforeAndroidSourceConsumers(compilation, unitName, task)
         val resourcesDir = outputDir(outputRel, "resources", task)
         (compilation as? KotlinCompilationWithResources<*>)?.processResourcesTaskName?.let { name ->
             if (name in project.tasks.names) {
                 project.tasks.named(name, ProcessResources::class.java).configure { it.from(resourcesDir) }
             }
         }
+    }
+
+    /**
+     * Variant API に静的に足した生成ディレクトリ（[registerGeneratedDirToVariant]）は、AGP のタスクにとって「出力元の分からない入力」になる。
+     * Gradle の検証（implicit dependency）で落ちないよう、Variant のソースを読む AGP のタスクに生成タスクへの依存を足す（GRD-11・14）。
+     */
+    private fun runBeforeAndroidSourceConsumers(
+        compilation: KotlinCompilation<*>,
+        unitName: String,
+        task: TaskProvider<AnalysisCodegenTask>,
+    ) {
+        if (compilation.platformType != KotlinPlatformType.androidJvm) return
+        val variant = unitName.replaceFirstChar { it.uppercaseChar() }
+        val consumers =
+            setOf(
+                "extract${variant}Annotations",
+                "lintAnalyze$variant",
+                "lintVitalAnalyze$variant",
+                "generate${variant}LintModel",
+                "generate${variant}LintVitalModel",
+                "generate${variant}LintReportModel",
+            )
+        project.tasks.matching { it.name in consumers }.configureEach { it.dependsOn(task) }
+    }
+
+    /** IDE の Gradle 同期（KGP の prepareKotlinIdeaImport）の前に生成しておく。IDE が生成ディレクトリの中身を見られるようにする（KMP-25）。 */
+    private fun runBeforeIdeImport(task: TaskProvider<AnalysisCodegenTask>) {
+        project.tasks.matching { it.name == "prepareKotlinIdeaImport" }.configureEach { it.dependsOn(task) }
+    }
+
+    /**
+     * KMP の IDE インポートは SourceSet の srcDirs を読む（KMP-25）ので、Compilation の生成ディレクトリを SourceSet にも見せる。
+     * ただし、その SourceSet を含む Compilation が 1 つだけのときに限る。複数あると、ほかの Compilation にも漏れる（KMP-13）。
+     */
+    private fun registerCompilationDirForIde(
+        compilation: KotlinCompilation<*>,
+        kotlinDir: FileCollection,
+    ) {
+        if (kotlin !is KotlinMultiplatformExtension) return
+        val sourceSet = compilation.defaultSourceSet
+        val owners = targets().flatMap { it.compilations }.count { sourceSet in it.allKotlinSourceSets }
+        if (owners == 1) sourceSet.kotlin.srcDir(kotlinDir)
     }
 
     // --- タスクの設定 ---
@@ -268,6 +392,7 @@ internal class AnalysisCodegenKotlinWiring(
         t.group = "analysisCodeGen"
         t.unitName.set(unitName)
         t.projectDirectory.set(project.layout.projectDirectory)
+        t.buildRootDirectory.set(project.rootProject.layout.projectDirectory)
         t.kotlinOutputDir.set(generatedRoot.map { it.dir("$outputRel/kotlin") })
         t.javaOutputDir.set(generatedRoot.map { it.dir("$outputRel/java") })
         t.resourcesOutputDir.set(generatedRoot.map { it.dir("$outputRel/resources") })
@@ -279,7 +404,11 @@ internal class AnalysisCodegenKotlinWiring(
 
         t.processorClasspath.from(configuration)
         t.processorGraph.set(configuration.incoming.resolutionResult.rootComponent)
-        t.processorArtifacts.set(configuration.incoming.artifacts.resolvedArtifacts)
+        t.processorArtifacts.set(
+            configuration.incoming.artifacts.resolvedArtifacts.map { artifacts ->
+                artifacts.map { ProcessorArtifact(it.id.componentIdentifier.displayName, it.file) }
+            },
+        )
         t.runtimeClasspath.from(runtime.runtime)
         val bridge = runtime.kspBridgeRuntime
         t.kspBridgeClasspath.from(
@@ -297,6 +426,19 @@ internal class AnalysisCodegenKotlinWiring(
         t.unresolvedDeferred.set(extension.unresolvedDeferred)
         t.kspProcessingMode.set(extension.kspBridge.processingMode)
         t.kspVersionCheck.set(extension.kspBridge.kspVersionCheck)
+        t.kspIncremental.set(
+            project.providers
+                .gradleProperty("ksp.incremental")
+                .map { it.toBoolean() }
+                .orElse(true),
+        )
+        t.kspIncrementalLog.set(
+            project.providers
+                .gradleProperty("ksp.incremental.log")
+                .map { it.toBoolean() }
+                .orElse(false),
+        )
+        t.kspProperties.set(project.providers.gradlePropertiesPrefixedBy("ksp."))
         t.workerIsolation.set(extension.worker.isolation)
         t.workerMaxHeapSize.set(extension.worker.maxHeapSize)
         t.workerJvmArgs.set(extension.worker.jvmArgs)
@@ -314,17 +456,37 @@ internal class AnalysisCodegenKotlinWiring(
         androidVariantSources[compilation.name]?.takeIf { compilation.platformType == KotlinPlatformType.androidJvm }?.let { android ->
             t.sources.from(project.files(android.all).asFileTree.matching { it.include("**/*.kt", "**/*.java") })
         }
-        val upstream = upstreamNames(closure, ownSourceSet)
+        // SourceSet 単位は上流（dependsOn の閉包）の生成物だけを入力にする。Compilation 全体の SourceSet を入れると、
+        // webMain ← jsMain のように下流の SourceSet のタスクを入力にして循環する（BKMP-02、PBT-04）
+        val upstreamSets = upstreamNames(closure, ownSourceSet)
         closure
-            .filter { it.name != ownSourceSet && (upstream == null || it.name in upstream) }
+            .filter { it.name != ownSourceSet && (upstreamSets == null || it.name in upstreamSets) }
             .mapNotNull { sourceSetUnits[it.name] }
             .forEach { upstream ->
                 t.upstreamGenerated.from(upstream.flatMap { it.kotlinOutputDir }, upstream.flatMap { it.javaOutputDir })
             }
+        // Processor が読むかもしれないリソース（外部入力。INC-12）。変わったらタスクを再実行し、エンジンが宣言された外部入力かを判定する
+        t.resourceInputs.from(
+            closure.flatMap { s -> resourceRoots(s) }.distinct(),
+        )
+        t.freeCompilerArgs.set(compilation.compilerOptions.options.freeCompilerArgs)
         t.compileClasspath.from(compileDependencies(compilation))
+        t.projectClasspath.from(projectDependencies(compilation))
+        t.rerunTasks.set(project.gradle.startParameter.isRerunTasks)
         t.compileClasspath.from(androidBootClasspath(compilation))
         t.friendPaths.from(compilation.associatedCompilations.map { it.output.classesDirs })
         jvmLauncher(compilation)?.let(t.javaLauncher::convention)
+    }
+
+    /** [sourceSet] が（直接・間接に）dependsOn している SourceSet の名前。自分は含まない。 */
+    private fun dependsOnClosure(sourceSet: KotlinSourceSet): Set<String> {
+        val result = linkedSetOf<String>()
+        val queue = ArrayDeque(sourceSet.dependsOn)
+        while (queue.isNotEmpty()) {
+            val next = queue.removeFirst()
+            if (result.add(next.name)) queue.addAll(next.dependsOn)
+        }
+        return result
     }
 
     /**
@@ -337,13 +499,7 @@ internal class AnalysisCodegenKotlinWiring(
     ): Set<String>? {
         if (ownSourceSet == null) return null
         val own = closure.firstOrNull { it.name == ownSourceSet } ?: return emptySet()
-        val names = linkedSetOf<String>()
-        val queue = ArrayDeque(own.dependsOn)
-        while (queue.isNotEmpty()) {
-            val next = queue.removeFirst()
-            if (names.add(next.name)) queue.addAll(next.dependsOn)
-        }
-        return names
+        return dependsOnClosure(own)
     }
 
     /**
@@ -369,6 +525,23 @@ internal class AnalysisCodegenKotlinWiring(
         return configuration.incoming
             .artifactView { view ->
                 view.attributes { it.attribute(ARTIFACT_TYPE, "android-classes-jar") }
+            }.files
+    }
+
+    /**
+     * [compileDependencies] のうち、同じビルドの別プロジェクトの出力（プロジェクト依存）。変わったときは名前の参照で影響を絞る（INC-16、ADR-075）。
+     * 外部ライブラリが変わったときは全件処理になる。解決できない構成では空（= 全件処理の側に倒れる）。
+     */
+    private fun projectDependencies(compilation: KotlinCompilation<*>): FileCollection {
+        val configuration =
+            project.configurations.findByName(compilation.compileDependencyConfigurationName) ?: return project.files()
+        return configuration.incoming
+            .artifactView { view ->
+                view.isLenient = true
+                view.componentFilter { it is ProjectComponentIdentifier }
+                if (compilation.platformType == KotlinPlatformType.androidJvm) {
+                    view.attributes { it.attribute(ARTIFACT_TYPE, "android-classes-jar") }
+                }
             }.files
     }
 
@@ -399,7 +572,7 @@ internal class AnalysisCodegenKotlinWiring(
         ownSourceSet: String?,
     ): String {
         val compilationName = AnalysisCodegenNaming.compilationUnitName(compilation.target.targetNameForModel(), compilation.name)
-        val upstream = upstreamNames(compilation.allKotlinSourceSets, ownSourceSet)
+        val upstreamSets = upstreamNames(compilation.allKotlinSourceSets, ownSourceSet)
         val sourceSets =
             androidSourceSetModel(compilation)?.let(::listOf) ?: compilation.allKotlinSourceSets.sortedBy { it.name }.map { s ->
                 val javaRoots = javaRoots(s)
@@ -410,7 +583,7 @@ internal class AnalysisCodegenKotlinWiring(
                     javaSourceRoots = javaRoots.map(::rel),
                     dependsOn = s.dependsOn.map { it.name }.sorted(),
                     upstreamGeneratedRoots =
-                        if (s.name != ownSourceSet && s.name in sourceSetUnits && (upstream == null || s.name in upstream)) {
+                        if (s.name != ownSourceSet && s.name in sourceSetUnits && (upstreamSets == null || s.name in upstreamSets)) {
                             val dir = AnalysisCodegenNaming.sourceSetOutputDir(s.name)
                             listOf("$GENERATED/$dir/kotlin", "$GENERATED/$dir/java")
                         } else {
@@ -447,12 +620,13 @@ internal class AnalysisCodegenKotlinWiring(
                         java = "$GENERATED/$outputRel/java",
                         resources = "$GENERATED/$outputRel/resources",
                     ),
-                stagingDir = "$buildDirRel/analysisCodeGen/$workRel/staging",
-                cacheDir = "$buildDirRel/analysisCodeGen/$workRel/caches",
+                // ADR-016: build/analysisCodeGen/{staging,caches}/<unit>/（Compilation は compilations/<名前>。SourceSet と名前が重なるため）
+                stagingDir = "$buildDirRel/analysisCodeGen/staging/${workRel.removePrefix("sourceSets/")}",
+                cacheDir = "$buildDirRel/analysisCodeGen/caches/${workRel.removePrefix("sourceSets/")}",
             )
         val model =
             ProjectModel(
-                schemaVersion = 1,
+                schemaVersion = ProjectModel.SCHEMA_VERSION,
                 rootDir = ".",
                 sourceSets = sourceSets,
                 compilations = listOf(compilationModel),
@@ -541,6 +715,25 @@ internal class AnalysisCodegenKotlinWiring(
             return static.map { value -> directories(value).filterNot(::isGenerated).distinct().sorted() }
         }
         androidVariantSources[name] = AndroidVariantSources(kotlin = staticDirs("getKotlin"), java = staticDirs("getJava"))
+        registerGeneratedDirToVariant(name, sources)
+    }
+
+    /**
+     * この Variant の生成ディレクトリを Variant API のソース（`variant.sources.kotlin`）にも登録する（GRD-14）。
+     * 生成タスクは評価のあとに登録するので、タスクを渡す `addGeneratedSourceDirectory` は使えず、決まったパスを静的に足す。
+     * 生成タスクと compile の順序は、Compilation の compile タスクの入力（[registerCompilationUnit]）が保つ。
+     */
+    private fun registerGeneratedDirToVariant(
+        variantName: String,
+        sources: Any,
+    ) {
+        runCatching {
+            val kotlin = sources.javaClass.getMethod("getKotlin").invoke(sources) ?: return
+            val dir = generatedRoot.get().asFile.resolve("${AnalysisCodegenNaming.compilationOutputDir(variantName)}/kotlin")
+            kotlin.javaClass.getMethod("addStaticSourceDirectory", String::class.java).invoke(kotlin, dir.absolutePath)
+        }.onFailure { e ->
+            project.logger.warn("analysisCodeGen: Variant '$variantName' のソースに生成ディレクトリを登録できなかった（${e.javaClass.simpleName}: ${e.message}）")
+        }
     }
 
     private fun directories(value: Any?): List<File> =
@@ -574,6 +767,17 @@ internal class AnalysisCodegenKotlinWiring(
         val all: Provider<List<File>> = kotlin.zip(java) { k, j -> (k + j).distinct() }
     }
 
+    /** リソースのディレクトリ（生成物のディレクトリは除く）。 */
+    private fun resourceRoots(sourceSet: KotlinSourceSet): List<File> =
+        (
+            sourceSet.resources.srcDirs +
+                javaSourceSets()
+                    ?.findByName(sourceSet.name)
+                    ?.resources
+                    ?.srcDirs
+                    .orEmpty()
+        ).filterNot(::isGenerated).sorted()
+
     private fun kotlinRoots(sourceSet: KotlinSourceSet): List<File> =
         sourceSet.kotlin.srcDirs
             .filterNot(::isGenerated)
@@ -600,6 +804,10 @@ internal class AnalysisCodegenKotlinWiring(
 
     companion object {
         private const val ROOT_CONFIGURATION = "analysisCodeGen"
+
+        /** 利用者が自分で適用する Kotlin の plugin。どれも無くて Kotlin が使えるなら AGP の組み込み Kotlin。 */
+        private val KOTLIN_USER_PLUGIN_IDS =
+            listOf("org.jetbrains.kotlin.jvm", "org.jetbrains.kotlin.android", "org.jetbrains.kotlin.multiplatform")
         private val ARTIFACT_TYPE: Attribute<String> = Attribute.of("artifactType", String::class.java)
 
         /** プロジェクトに Kotlin の拡張（`kotlin { }`）があれば配線して返す。無ければ null。 */
