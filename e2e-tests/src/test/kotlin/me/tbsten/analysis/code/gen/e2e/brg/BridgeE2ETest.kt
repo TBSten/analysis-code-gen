@@ -28,8 +28,6 @@ import me.tbsten.analysis.code.gen.e2e.support.probeValue
 import me.tbsten.analysis.code.gen.e2e.support.readProbeLines
 import me.tbsten.analysis.code.gen.testfoundation.DiffSpec
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testing.TestEngine
 import me.tbsten.analysis.code.gen.testing.runCodegenTest
 import org.gradle.testkit.runner.TaskOutcome
@@ -165,17 +163,27 @@ class BridgeSuiteDiffTest : DiffSpec({
     case(
         "BRG-07",
         "KSP 公式テストスイート（KSP2 の AA 実装のテスト一式）を Bridge で実行し、取り込み時に付けた M どおりに通る（下の 6 章）",
-        pending = PendingCase(Milestone.M1),
     ) {
-        // KSPT-* の 1 件 1 件は ACG-43 が ksp-compatibility-tests にケースとして取り込む。BRG-07 はその集計:
-        // M1 に付いた KSPT が 1 件以上あり、すべて有効（保留でない）になっていること。M2・M3 の分は各マイルストーンの合格判定で見る
+        // KSPT-* の 1 件 1 件は ksp-compatibility-tests の KsptBridgeTest がケースとして Bridge で流す（ADR-024・064・098）。
+        // BRG-07 はその集計（ADR-117）: 取り込んだ全件（M1〜M3）が Bridge で保留なしに有効で、一覧（case-status.csv）と過不足がない
+        fun ids(path: String) = File(Acg45Repo.root, path).readLines().drop(1).filter { it.isNotBlank() }.map { it.substringBefore(',') }
+
+        val imported = ids("ksp-compatibility-tests/src/test/resources/kspt/cases.csv")
+        imported.shouldNotBeEmpty()
+        val bridgeEnabled =
+            File(Acg45Repo.root, "ksp-compatibility-tests/src/test/resources/kspt/bridge-enabled.txt")
+                .readLines()
+                .map { it.substringBefore('#').trim() }
+                .filter { it.isNotEmpty() }
+                .toSet()
+        imported.filterNot { it in bridgeEnabled } shouldBe emptyList()
+
         val status = File(Acg45Repo.root, "quality/case-status.csv").readLines()
         val header = status.first().split(',')
         val id = header.indexOf("id")
-        val milestone = header.indexOf("milestone")
         val state = header.indexOf("status")
-        val m1 = status.drop(1).map { it.split(',') }.filter { it[id].startsWith("KSPT-") && it[milestone] == "M1" }
-        m1.shouldNotBeEmpty()
-        m1.filter { it[state] != "enabled" }.map { it[id] } shouldBe emptyList()
+        val rows = status.drop(1).map { it.split(',') }.filter { it[id].startsWith("KSPT-") }
+        rows.map { it[id] }.toSet() shouldBe imported.toSet()
+        rows.filter { it[state] != "enabled" }.map { it[id] } shouldBe emptyList()
     }
 })

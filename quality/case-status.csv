@@ -151,7 +151,7 @@ BRG-03,D,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.brg.BridgeApiDiffTest
 BRG-04,I,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.brg.BridgeApiIntegrationTest
 BRG-05,I,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.brg.BridgeApiIntegrationTest
 BRG-06,I,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.brg.BridgeApiIntegrationTest
-BRG-07,D,M1〜M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.brg.BridgeSuiteDiffTest
+BRG-07,D,M1〜M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.brg.BridgeSuiteDiffTest
 BRG-08,I,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.brg.BridgeApiIntegrationTest
 BRG-09,D,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.brg.BridgeApiDiffTest
 BRG-10,D,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.brg.BridgeApiDiffTest
