@@ -107,7 +107,7 @@ class DifferentialDiffTest : DiffSpec({
         "Processor 単体 × カタログの全パターンで、K と B の生成コード・リソースが正規化後に一致する",
         pending = PendingCase(Milestone.M2),
     ) {
-        val h = harness(bridge = ComparisonPolicy.forBridge(DiffMilestone.M2))
+        val h = harness(bridge = ComparisonPolicy.forBridge(DiffMilestone.M2), withNative = false)
         acgCheckExhaustive("XD-04 単体 × 全パターンで K と B が一致", singleProcessorInputs(), id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
             h.run(p.toDiffInput(set)).shouldMatch(set, requireNative = false)
         }
@@ -196,8 +196,8 @@ class DifferentialDiffTest : DiffSpec({
         }
     }
 
-    case("XD-13", "Logger 出力（レベル・位置・文言）が K と B で一致する", pending = PendingCase(Milestone.M3)) {
-        val h = harness(bridge = ComparisonPolicy(required = setOf(Aspect.Logs)))
+    case("XD-13", "Logger 出力（レベル・位置・文言）が K と B で一致する") {
+        val h = harness(bridge = ComparisonPolicy(required = setOf(Aspect.Logs)), withNative = false)
         acgCheckExhaustive("XD-13 Logger 出力が K と B で一致", singleProcessorInputs(), id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
             val result = h.run(p.toDiffInput(set))
             withClue(result.report()) {
@@ -223,8 +223,8 @@ class DifferentialDiffTest : DiffSpec({
         }
     }
 
-    case("XD-15", "ラウンド数と各ラウンドの生成ファイルが K と B で一致する", pending = PendingCase(Milestone.M3)) {
-        val h = harness(bridge = ComparisonPolicy(required = setOf(Aspect.Rounds)))
+    case("XD-15", "ラウンド数と各ラウンドの生成ファイルが K と B で一致する") {
+        val h = harness(bridge = ComparisonPolicy(required = setOf(Aspect.Rounds)), withNative = false)
         acgCheckExhaustive("XD-15 ラウンドが K と B で一致", singleProcessorInputs(), id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
             val result = h.run(p.toDiffInput(set))
             withClue(result.report()) {
@@ -248,7 +248,7 @@ class DifferentialDiffTest : DiffSpec({
         "KMP の配置（commonMain / プラットフォーム）を入力の次元に加えても、K（Compatible モード）と B の出力が一致する",
     ) {
         // KMP に置ける Processor のパターンを commonMain と jvmMain に置く。K は Gradle フィクスチャのランナーで動かす（ADR-023）
-        val h = harness(bridge = ComparisonPolicy.forBridge(DiffMilestone.M3))
+        val h = harness(bridge = ComparisonPolicy.forBridge(DiffMilestone.M3), withNative = false)
         val inputs =
             singleProcessorInputs()
                 .filter { (set, _) -> set.order.all { it.kmp } }
