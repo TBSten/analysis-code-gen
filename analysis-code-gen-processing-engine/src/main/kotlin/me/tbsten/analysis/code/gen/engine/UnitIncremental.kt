@@ -170,13 +170,20 @@ internal class UnitIncremental(
                 override val sources: Set<String> = current.sources.keys
 
                 override fun read(path: String): String? =
-                    if (path in
-                        sources
-                    ) {
-                        runCatching { resolve(path).readText() }.getOrNull()
+                    if (path in sources) {
+                        // ⭐️ readText は 1 ファイルで 8KB 級のバッファを何本も作る。1,000 ファイルで GC の負荷になるので 1 回の読みで済ませる（MEM-03）
+                        runCatching {
+                            String(
+                                java.nio.file.Files
+                                    .readAllBytes(resolve(path).toPath()),
+                                Charsets.UTF_8,
+                            )
+                        }.getOrNull()
                     } else {
                         null
                     }
+
+                override fun hashOf(path: String): String? = current.sources[path]
             }
         return processors.mapNotNull { p ->
             val participant = p.incremental ?: return@mapNotNull null
