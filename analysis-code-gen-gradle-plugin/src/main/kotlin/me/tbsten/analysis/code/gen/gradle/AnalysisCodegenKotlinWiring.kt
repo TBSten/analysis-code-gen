@@ -499,7 +499,7 @@ internal class AnalysisCodegenKotlinWiring(
     /**
      * JVM の Compilation が使う JDK。java の toolchain（kotlin { jvmToolchain() } も同じものを設定する）に従い、
      * 指定が無ければ Gradle を動かしている JDK になる。Android も渡す。android.jar は `javax.annotation.processing.Generated` などの JDK 固有のクラスを
-     * 持たず、KSP2 はこれを JDK から解決する。解決できないと Room が `@Generated` を付けず、生成物が KSP2 と変わる（RW-ROM-B2、ADR-092）。
+     * 持たず、KSP2 はこれを JDK から解決する。解決できないと Room が `@Generated` を付けず、生成物が KSP2 と変わる（RW-ROM-B2、ADR-100）。
      */
     private fun jvmLauncher(compilation: KotlinCompilation<*>): Provider<JavaLauncher>? {
         if (compilation.platformType != KotlinPlatformType.jvm && compilation.platformType != KotlinPlatformType.androidJvm) return null

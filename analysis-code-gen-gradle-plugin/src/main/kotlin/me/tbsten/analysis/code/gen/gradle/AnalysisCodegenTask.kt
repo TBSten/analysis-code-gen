@@ -78,7 +78,7 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
 
     /**
      * コンパイルの jvmTarget（`17` など）。Processor が見る PlatformInfo の元になる。Room（XProcessing）は 9 以上のときだけ
-     * `javax.annotation.processing.Generated` を生成物に付けるので、KSP2 と同じ値を渡さないと生成物が変わる（RW-ROM-B2、ADR-092）。
+     * `javax.annotation.processing.Generated` を生成物に付けるので、KSP2 と同じ値を渡さないと生成物が変わる（RW-ROM-B2、ADR-100）。
      */
     @get:Input
     @get:Optional
@@ -271,7 +271,11 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
                     it.copy(
                         classpath = compileClasspath.files.filter(File::exists).map(::rel),
                         projectClasspath = compileClasspath.files.filter { f -> f.exists() && f in projectFiles }.map(::rel),
-                        compilerOptions = it.compilerOptions.copy(freeArgs = freeCompilerArgs.getOrElse(emptyList()), jvmTarget = jvmTarget.orNull),
+                        compilerOptions =
+                            it.compilerOptions.copy(
+                                freeArgs = freeCompilerArgs.getOrElse(emptyList()),
+                                jvmTarget = jvmTarget.orNull,
+                            ),
                         friendPaths = friendPaths.files.filter(File::exists).map(::rel),
                         jdkHome =
                             javaLauncher.orNull

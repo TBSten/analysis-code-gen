@@ -1,4 +1,4 @@
-// K: 公式 KSP2 + 元の Moshi codegen（上流 kotlin/tests/src/test/kotlin をそのまま流す。ADR-092）
+// K: 公式 KSP2 + 元の Moshi codegen（上流 kotlin/tests/src/test/kotlin をそのまま流す。ADR-100）
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.ksp)

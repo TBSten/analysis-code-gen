@@ -180,7 +180,7 @@ dependencyResolutionManagement {
             library("coroutines-core", "org.jetbrains.kotlinx", "kotlinx-coroutines-core").version("1.10.2")
             // Room の DAO を instrumented ではなく JVM で動かす Robolectric（Processor ではないので processors.toml には持たない）
             library("junit", "junit", "junit").version("4.13.2")
-            // Moshi 自身のテスト（RW-MSH-B3、ADR-092）が使う。版は上流（Moshi 1.15.2 の gradle/libs.versions.toml）と同じ
+            // Moshi 自身のテスト（RW-MSH-B3、ADR-100）が使う。版は上流（Moshi 1.15.2 の gradle/libs.versions.toml）と同じ
             library("assertj", "org.assertj", "assertj-core").version("3.11.1")
             library("truth", "com.google.truth", "truth").version("1.1.3")
             library("robolectric", "org.robolectric", "robolectric").version("4.16")

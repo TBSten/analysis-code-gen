@@ -204,7 +204,7 @@ internal data class TestReport(val tests: Int, val failures: Int, val errors: In
 }
 
 /**
- * 上流 Processor 自身のテストスイート（RW-*-B3、ADR-037・ADR-092）。processors.toml の固定コミットを取得し、同じ Gradle ビルドを
+ * 上流 Processor 自身のテストスイート（RW-*-B3、ADR-037・ADR-100）。processors.toml の固定コミットを取得し、同じ Gradle ビルドを
  * KSP2（上流のまま）と Bridge（`fixtures/real-world/upstream/<id>.patch` で KSP の部分だけ Bridge に直したもの）で流す。
  *
  * - Gradle は上流のラッパーが指す版で動かす（上流の Kotlin・plugin はその版を前提にしているため）
@@ -242,7 +242,7 @@ internal object UpstreamSuite {
         val root = generateSequence(dir) { it.parentFile }.first { it.resolve(".git").isDirectory }
         val id = root.name.uppercase()
         harnessOf(id)?.let {
-            // 土台で流す上流は、KSP2 でも通らないテストを K と B の両方で外す patch を当てる（ADR-092）
+            // 土台で流す上流は、KSP2 でも通らないテストを K と B の両方で外す patch を当てる（ADR-100）
             // K と B を同じ checkout で順に流すので、前の実行で当てた patch は戻してから当てる
             git(root, "checkout", "-q", "--force", "--", ".")
             applyPatch(root, id)
@@ -262,14 +262,19 @@ internal object UpstreamSuite {
                 // GitHub Actions の setup-java が JDK 17 を JAVA_HOME_17_X64 で渡す。上流の jvmToolchain(17) が見つけられるようにする
                 System.getenv("JAVA_HOME_17_X64")?.let { add("-Porg.gradle.java.installations.paths=$it") }
             }
-        val runner = GradleRunner.create().withProjectDir(dir).withArguments(args).forwardOutput()
+        val runner =
+            GradleRunner
+                .create()
+                .withProjectDir(dir)
+                .withArguments(args)
+                .forwardOutput()
         wrapperDistribution(dir)?.let { runner.withGradleDistribution(it) }
         return runner.build()
     }
 
     /**
      * 上流のビルドを現在の Gradle・Kotlin で動かせないとき（Moshi 1.15.2 は Gradle 7・Kotlin 1.8）の土台。
-     * 上流のテストのソースだけを取り込む独立したビルドが `fixtures/real-world/<id>/upstream` にあり、K / B は `-Pacg.fixture.engine` で切り替える（ADR-092）。
+     * 上流のテストのソースだけを取り込む独立したビルドが `fixtures/real-world/<id>/upstream` にあり、K / B は `-Pacg.fixture.engine` で切り替える（ADR-100）。
      */
     private fun harnessOf(id: String): File? = repoRoot.resolve("fixtures/real-world/${id.lowercase()}/upstream").takeIf { it.isDirectory }
 
@@ -284,7 +289,12 @@ internal object UpstreamSuite {
         work.deleteRecursively()
         copyProject(harness, work)
         val args = tasks + "--continue" + gradleArgs(engine) + "-Pacg.upstream.dir=${root.absolutePath}"
-        return GradleRunner.create().withProjectDir(work).withArguments(args).forwardOutput().build()
+        return GradleRunner
+            .create()
+            .withProjectDir(work)
+            .withArguments(args)
+            .forwardOutput()
+            .build()
     }
 
     /** 上流のラッパー（`gradle/wrapper/gradle-wrapper.properties`）が指す Gradle の配布 URL。 */
@@ -302,7 +312,7 @@ internal object UpstreamSuite {
         id: String,
     ) {
         val patch = repoRoot.resolve("fixtures/real-world/upstream/${id.lowercase()}.patch")
-        check(patch.isFile) { "$id の patch ${patch.relativeTo(repoRoot)} が無い（ADR-092）" }
+        check(patch.isFile) { "$id の patch ${patch.relativeTo(repoRoot)} が無い（ADR-100）" }
         git(root, "apply", "--whitespace=nowarn", patch.absolutePath)
     }
 

@@ -1,4 +1,4 @@
-// 上流 Processor 自身のテストスイートを Bridge で流すための初期化スクリプト（RW-*-B3、ADR-037・ADR-092）。
+// 上流 Processor 自身のテストスイートを Bridge で流すための初期化スクリプト（RW-*-B3、ADR-037・ADR-100）。
 // 上流のビルドスクリプトは触らず、環境の違いだけをここで吸収する。KSP から Bridge への書き換え（plugin の差し替え・Processor の付け替え・
 // Kotlin と KSP の版）は `fixtures/real-world/upstream/<id>.patch` と UpstreamSuite が受け持ち、上流のコミットに当ててからこの script を渡す。
 //

@@ -1,4 +1,4 @@
-// B: analysisCodeGen の Bridge + 元の Moshi codegen（上流 kotlin/tests/src/test/kotlin をそのまま流す。ADR-092）
+// B: analysisCodeGen の Bridge + 元の Moshi codegen（上流 kotlin/tests/src/test/kotlin をそのまま流す。ADR-100）
 plugins {
     alias(libs.plugins.kotlin.jvm)
     id("me.tbsten.analysis.code.gen")

@@ -1,6 +1,5 @@
 package me.tbsten.analysis.code.gen.e2e.rw
 
-import io.kotest.matchers.collections.shouldNotBeEmpty as shouldNotBeEmptyList
 import io.kotest.matchers.maps.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import me.tbsten.analysis.code.gen.e2e.support.RealWorldSample
@@ -10,6 +9,7 @@ import me.tbsten.analysis.code.gen.testfoundation.CaseOs
 import me.tbsten.analysis.code.gen.testfoundation.DiffSpec
 import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PendingCase
+import io.kotest.matchers.collections.shouldNotBeEmpty as shouldNotBeEmptyList
 
 // 5.20 実用 Processor の E2E（RW）のうち種別 D（KSP2 との差分）のもの。固定サンプルでの一致を見る。ランダムな入力での一致は XD-*
 // 比べ方: 生成物を「kotlin/… などの相対パス → 中身（LF）」の辞書順で並べて丸ごと比べる。パスと順序の正規化は generatedFiles が行う

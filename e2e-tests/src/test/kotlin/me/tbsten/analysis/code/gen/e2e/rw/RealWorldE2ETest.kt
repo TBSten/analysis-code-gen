@@ -100,7 +100,7 @@ class RealWorldE2ETest : E2ESpec({
 
     case("RW-MSH-B3", "Moshi（Bridge）: Moshi の KSP 向けテストスイートが Bridge 上で通る") {
         // 上流の KSP 向けテスト（kotlin/tests と kotlin/tests/codegen-only）を取り込んだ土台で流す。上流のタスク名（`:moshi-kotlin-tests:test` など）は
-        // 実在せず、上流のビルドは Gradle 7・Kotlin 1.8 前提で動かせないため（ADR-092）
+        // 実在せず、上流のビルドは Gradle 7・Kotlin 1.8 前提で動かせないため（ADR-100）
         upstreamSuiteShouldPassOnBridge("MSH", ":tests:test", ":codegen-only:test")
     }
 
@@ -117,7 +117,7 @@ class RealWorldE2ETest : E2ESpec({
     }
 
     case("RW-KIN-B3", "kotlin-inject（Bridge）: kotlin-inject 自身のテストスイートが Bridge 上で通る") {
-        // 上流の統合テストは :integration-tests:ksp（ADR-092 で、ADR-037 の想定名 kotlin-inject-test から実在の名前に直した）と、companion 版
+        // 上流の統合テストは :integration-tests:ksp（ADR-100 で、ADR-037 の想定名 kotlin-inject-test から実在の名前に直した）と、companion 版
         upstreamSuiteShouldPassOnBridge("KIN", ":integration-tests:ksp:jvmTest", ":integration-tests:ksp-companion:jvmTest")
     }
 
@@ -141,7 +141,7 @@ class RealWorldE2ETest : E2ESpec({
     }
 
     case("RW-KOI-B3", "Koin Annotations（Bridge）: Koin Annotations 自身のテストスイートが Bridge 上で通る") {
-        // 上流のテスト（examples/test.sh と同じ）。`jvmTest` は上流に無い名前だったので、実在のタスクに直した（ADR-092）
+        // 上流のテスト（examples/test.sh と同じ）。`jvmTest` は上流に無い名前だったので、実在のタスクに直した（ADR-100）
         upstreamSuiteShouldPassOnBridge(
             "KOI",
             ":other-ksp:test",
