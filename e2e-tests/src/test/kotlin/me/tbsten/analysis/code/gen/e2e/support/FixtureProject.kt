@@ -228,4 +228,12 @@ object E2EEnvironment {
 
     /** フィクスチャの Kotlin（ADR-011）。null なら catalog の版。 */
     val kotlinVersion: String? get() = System.getProperty("acg.kotlin")?.takeIf { it.isNotBlank() }
+
+    /**
+     * リポジトリ自身を TestKit でビルドするとき（VER-06 の publishFixtureDeps など）に足す引数。
+     * テストの JVM は testing-kct などの jar を開いたまま使う。外側の Gradle と違う -Pacg.kotlin で内側をビルドすると、
+     * 内側が同じ jar を書き換えてしまい、あとから読み込むクラスが NoClassDefFoundError になる（Kotlin 2.4.0 の job の XD-09。ADR-099）。
+     * 外側と同じ版を渡して、jar を作り直させない
+     */
+    val repoBuildArgs: List<String> get() = listOfNotNull(kotlinVersion?.let { "-Pacg.kotlin=$it" })
 }

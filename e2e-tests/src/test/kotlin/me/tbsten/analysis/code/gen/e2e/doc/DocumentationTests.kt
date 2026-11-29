@@ -6,6 +6,7 @@ import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import me.tbsten.analysis.code.gen.e2e.support.E2EEnvironment
 import me.tbsten.analysis.code.gen.e2e.support.SampleEngine
 import me.tbsten.analysis.code.gen.e2e.support.TestReport
 import me.tbsten.analysis.code.gen.e2e.support.copyProject
@@ -90,7 +91,7 @@ class DocumentationUnitTest : UnitSpec({
             GradleRunner
                 .create()
                 .withProjectDir(repoRoot)
-                .withArguments(":dokkaGenerate", "--stacktrace")
+                .withArguments(listOf(":dokkaGenerate", "--stacktrace") + E2EEnvironment.repoBuildArgs)
                 .forwardOutput()
                 .build()
         result.output shouldContain "BUILD SUCCESSFUL"
