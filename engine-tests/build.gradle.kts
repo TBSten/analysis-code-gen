@@ -22,10 +22,6 @@ dependencies {
     testImplementation(libs.ksp.api)
     // KMP-23: Gradle plugin のタスク名・出力先の命名（ADR-016）
     testImplementation(project(":analysis-code-gen-gradle-plugin"))
-    // ACG-80: XD-05・XD-10 の N（Native 移植版、ADR-037）。Provider はクラス名で読む
-    testRuntimeOnly(project(":real-world-ports:cream"))
-    testRuntimeOnly(project(":real-world-ports:moshi"))
-    testRuntimeOnly(project(":real-world-ports:koin"))
     // AA Standalone を実際に動かす一式（ADR-060）。Worker に載せる一覧と同じ bundle を使う
     testRuntimeOnly(libs.bundles.aa.runtime) { isTransitive = false }
 }
