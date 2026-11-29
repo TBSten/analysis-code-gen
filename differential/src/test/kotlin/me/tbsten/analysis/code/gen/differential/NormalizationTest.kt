@@ -327,4 +327,42 @@ class NormalizationTest : UnitSpec({
         OutputComparator.compare(k, b, setOf(Aspect.GeneratedSources, Aspect.BuildResult)).shouldNotBeEmpty()
         k shouldNotBe b
     }
+    // ADR-099: ビルドが両方とも失敗したときは、失敗するまでに残った生成物の違い（KSP2 は残し、出力のトランザクションは残さない）を比べない
+    "両方が失敗したビルドは生成物を比べず、成否と診断は比べる" {
+        val k = normalizer.normalize(output(mapOf("kotlin/A.kt" to "partial"), success = false))
+        val b = normalizer.normalize(output(emptyMap(), success = false))
+        OutputComparator.compare(k, b, setOf(Aspect.GeneratedSources, Aspect.GeneratedResources)).shouldBeEmpty()
+        // 片方だけが失敗したときは、成否の不一致と、生成物の不一致の両方が出る
+        val bOk = normalizer.normalize(output(emptyMap(), success = true))
+        OutputComparator
+            .compare(k, bOk, setOf(Aspect.BuildResult, Aspect.GeneratedSources))
+            .map { it.aspect }
+            .toSet() shouldBe setOf(Aspect.BuildResult, Aspect.GeneratedSources)
+    }
+    // ADR-099: kct は KSP のエラーのあともコンパイルを続けるが、analysisCodeGen は生成に失敗した時点で止まる
+    "Processor が失敗した両方失敗のビルドは、コンパイラの診断を比べず、Logger の出力は比べる" {
+        val log = DiagnosticRecord(DiagnosticRecord.Severity.Error, "bad", fromProcessor = true)
+        val kotlinc = DiagnosticRecord(DiagnosticRecord.Severity.Error, "One type argument expected", location = "source.kt:5")
+        val k = normalizer.normalize(output(emptyMap(), listOf(kotlinc, log), success = false))
+        val b = normalizer.normalize(output(emptyMap(), listOf(log), success = false))
+        OutputComparator.compare(k, b, setOf(Aspect.Diagnostics)).shouldBeEmpty()
+        // 例外は kct が診断に出さず、Bridge は Error の診断にする
+        val crash = DiagnosticRecord(DiagnosticRecord.Severity.Error, "ラウンド 1 の process で例外が出た: java.lang.NullPointerException")
+        val kCrash = normalizer.normalize(output(emptyMap(), emptyList(), success = false))
+        val bCrash = normalizer.normalize(output(emptyMap(), listOf(crash), success = false))
+        OutputComparator.compare(kCrash, bCrash, setOf(Aspect.Diagnostics)).shouldBeEmpty()
+        // Processor が失敗していない両方失敗（kotlinc のエラー）は、診断を比べる
+        val kPlain = normalizer.normalize(output(emptyMap(), listOf(kotlinc), success = false))
+        val bPlain = normalizer.normalize(output(emptyMap(), emptyList(), success = false))
+        OutputComparator.compare(kPlain, bPlain, setOf(Aspect.Diagnostics)).shouldNotBeEmpty()
+        // Logger の出力は比べる
+        val bNoLog = normalizer.normalize(output(emptyMap(), emptyList(), success = false))
+        OutputComparator.compare(k, bNoLog, setOf(Aspect.Logs)).shouldNotBeEmpty()
+    }
+    // ADR-099: 集合として使われる @MetaApplication の configurations の並びは本質ではない
+    "@MetaApplication の configurations の並びを揃え、中身は消さない" {
+        fun meta(list: String) = output(mapOf("kotlin/KoinMeta.kt" to "@MetaApplication(x=1,configurations=[$list],y=2)\nfun a() {}\n"))
+        same(meta("\"b\",\"a\""), meta("\"a\",\"b\"")) shouldBe true
+        same(meta("\"a\",\"b\""), meta("\"a\",\"c\"")) shouldBe false
+    }
 })

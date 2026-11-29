@@ -194,6 +194,36 @@ private fun DeclarationContainerScope.realWorldPortGroup() = "RealWorldPort".gro
             "real-world-ports/*/src/main/resources/META-INF/services" / "me.tbsten.analysis.code.gen.processor.AnalysisCodegenProcessorProvider".file()
         }
     }
+    "CreamPortedGeneration".role {
+        summary = "上流 cream-ksp から写した生成層（core・feature・options・util。ADR-018、ADR-105）。KSP 形のモデル（ks/）にだけ触れる。上流との差分を小さく保つ"
+        documented = false
+        layout { mainKotlin("real-world-ports/cream", "port/cream") / "{core,feature,options,util}" / "**" / "*".ktFile() }
+        portedFromHeader()
+        "KSP・AA に触れない（ks/・runtime/ と JDK・Kotlin だけ）。上流の書き方のまま".ktFileContent {
+            `package`(matchingDirectory)
+            `import`("java.**")
+            `import`("kotlin.**")
+            `import`("me.tbsten.analysis.code.gen.port.cream.**")
+            allow(anythingElse)
+        }
+    }
+    "CreamSymbolModel".role {
+        summary = "KSP のシンボル（KSClassDeclaration など）と同じ形の読み取り専用モデルを、AA で実装したもの（ADR-105）。上流の生成層はこれを KSP の型として使う"
+        documented = false
+        layout { mainKotlin("real-world-ports/cream", "port/cream/ks") / "*".ktFile() }
+        "KSP の API を使わず、AA と PSI だけで書く".ktFileContent {
+            `package`(matchingDirectory)
+            fileAnnotation("OptIn")
+            `import`("**")
+            not.`import`("com.google.devtools.ksp.**")
+            allow(anythingElse)
+        }
+    }
+    "CreamRuntimeNames".role {
+        summary = "cream-runtime（me.tbsten.cream）の注釈・enum・定数の名前を、依存せずに持つファイル（ADR-105）"
+        documented = false
+        layout { mainKotlin("real-world-ports/cream", "port/cream/runtime") / "*".ktFile() }
+    }
 }
 
 private fun DeclarationContainerScope.caseTestsGroup() = "CaseTests".group {

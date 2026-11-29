@@ -21,6 +21,7 @@ import me.tbsten.analysis.code.gen.pbt.source.render
 import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PbtSpec
 import me.tbsten.analysis.code.gen.testfoundation.PendingCase
+import me.tbsten.analysis.code.gen.testfoundation.PendingReason
 import me.tbsten.analysis.code.gen.testfoundation.UnitSpec
 import me.tbsten.analysis.code.gen.testing.CodegenTestSpec
 import me.tbsten.analysis.code.gen.testing.TestEngine
@@ -50,7 +51,6 @@ class XdIncrementalPbtTest : PbtSpec({
     case(
         "XD-09",
         "変更の列（状態機械 PBT）の各ステップで、B の増分結果 = B の最終状態のクリーンビルド = K のクリーンビルド",
-        pending = PendingCase(Milestone.M2),
     ) {
         // testing のシナリオは途中で Processor を差し替えられないので、Processor の追加・削除を含む列は Gradle の INC 系で見る（ADR-037）
         val histories = Arb.changeHistory().filter { h -> h.ops.none { it is ChangeOp.ToggleProcessor } }
@@ -87,7 +87,7 @@ class XdCoverageTest : UnitSpec({
     case(
         "XD-11",
         "Kotlin の版ごとに、その版の一巡（版の数 × 24 時間）の定期実行で、カタログのパターン・オプション値・オプション値の組・Processor のペアの網羅率がすべて 100%",
-        pending = PendingCase(Milestone.M2),
+        pending = PendingCase(Milestone.M2, PendingReason.Adr(99)),
     ) {
         // 毎時のワークフロー（pbt-hourly.yml）は acgCheckAll / acgCheckExhaustive が書いた網羅の記録（build/pbt/coverage/*.tsv）を
         // .pbt-state/coverage/<Kotlin の版>/<UTC の yyyyMMddHH>/ に写して持ち回る。網羅率は版ごとに独立に数える（ADR-055）。
