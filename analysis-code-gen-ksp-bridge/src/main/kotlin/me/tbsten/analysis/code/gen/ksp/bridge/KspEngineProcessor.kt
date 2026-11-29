@@ -97,7 +97,8 @@ internal class KspEngineProcessor(
         // 前のラウンドの KS オブジェクトは、エンジンが AA のキャッシュを捨てたので無効。ラウンドの頭で捨てる
         KSObjectCacheManager.clear()
         val libraries = context.analysis.libraryModules
-        compilationPlatform = libraries.firstOrNull()?.targetPlatform
+        // 下流に具体的なプラットフォームの SourceSet がある commonMain は COMMON のまま見せる（ADR-109。TST-04）
+        compilationPlatform = if (context.analysis.hasPlatformDependents) null else libraries.firstOrNull()?.targetPlatform
         enterState(context.analysis.sourceModule, resolver = null)
         run {
             codeGenerator.begin(context.output, round.allFiles + round.allJavaFiles)

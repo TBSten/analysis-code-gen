@@ -181,6 +181,13 @@ public interface AnalysisAccess {
     public val sourceModule: KaSourceModule
     public val libraryModules: List<KaLibraryModule>
 
+    /**
+     * この実行単位の SourceSet に、Common 以外の SourceSet が（直接・間接に）`dependsOn` しているか。
+     * Common の SourceSet が下流の具体的なプラットフォームの上に置かれているなら true。この SourceSet だけで Compilation を
+     * 組んでいる（下流が無い）ときは false で、Bridge は Compilation のプラットフォームで見せてよい（ADR-107・109）。
+     */
+    public val hasPlatformDependents: Boolean
+
     public fun <R> analyze(
         element: KtElement,
         block: KaSession.() -> R,

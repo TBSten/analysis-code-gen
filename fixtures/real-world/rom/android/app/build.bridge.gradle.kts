@@ -27,6 +27,8 @@ kotlin {
 }
 
 analysisCodeGen {
+    // スキーマ JSON は生成物と一緒に KSP2 と比べる（RW-ROM-B2）
+    arg("room.schemaLocation", file("schemas-bridge").absolutePath)
     compilations {
         all { processor(rw.room.compiler) }
     }
