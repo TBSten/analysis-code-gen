@@ -39,27 +39,45 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
             }
 
     /**
-     * 全ソースの名前を求める。前回の記録と内容の指紋が同じファイルは、名前の抽出（正規表現）をやり直さず前回の記録を使う（ACG-86）。
-     * ファイルごとの結果は他に依存しないので、順番や並列の度合いで変わらない。
+     * 全ソースの名前を求める。前回の記録と内容の指紋が同じファイルは、読み直しも名前の抽出もせず前回の記録を使う（ACG-86）。
+     * 指紋はエンジンが入力の記録に使うハッシュ（[IncrementalInputs.hashOf]）。ファイルごとの結果は他に依存しない。
+     *
+     * 1 本のスレッドで順に処理する。並列にすると 1,000 ファイルで ForkJoin のタスクと各スレッドの割り当て領域が増え、
+     * ピークヒープ（MEM-03）が KSP2 より大きくなった。1 ファイル 数十 µs なので、ラウンドの処理と重ねるだけで十分。
      */
     private fun scanAll(
         reader: IncrementalInputs,
         before: Map<String, FileNames>?,
     ): Map<String, FileNames> {
-        val paths = reader.sources.toList()
-        val names = arrayOfNulls<FileNames>(paths.size)
-        java.util.stream.IntStream
-            .range(0, paths.size)
-            .parallel()
-            .forEach { i ->
-                val path = paths[i]
-                val text = reader.read(path).orEmpty()
-                val fingerprint = FileNames.fingerprintOf(text)
-                val old = before?.get(path)
-                names[i] = if (old != null && old.fingerprint == fingerprint) old else FileNames.of(path, text, fingerprint)
+        val intern = HashMap<String, String>(1024)
+        val result = LinkedHashMap<String, FileNames>(reader.sources.size * 2)
+        for (path in reader.sources) {
+            val hash = reader.hashOf(path)
+            val old = before?.get(path)
+            result[path] =
+                if (old != null && hash != null && old.fingerprint == hash) {
+                    old
+                } else {
+                    val text = reader.read(path).orEmpty()
+                    FileNames.of(path, text, hash ?: FileNames.fingerprintOf(text), intern)
+                }
+        }
+        return result
+    }
+
+    private fun startScan(
+        inputs: IncrementalInputs,
+        before: Map<String, FileNames>?,
+    ): java.util.concurrent.CompletableFuture<Map<String, FileNames>> {
+        val future = java.util.concurrent.CompletableFuture<Map<String, FileNames>>()
+        Thread({
+            try {
+                future.complete(scanAll(inputs, before))
+            } catch (e: Throwable) {
+                future.completeExceptionally(e)
             }
-        // 元の並び（sources の順）を保つ
-        return paths.indices.associateTo(LinkedHashMap()) { i -> paths[i] to names[i]!! }
+        }, "acg-bridge-name-scan").apply { isDaemon = true }.start()
+        return future
     }
 
     override fun load(
@@ -69,9 +87,7 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
         val before = readState(File(stateDir, STATE_FILE))
         previous = before
         // ラウンドの処理と重ねるため、別スレッドで始める
-        scan =
-            java.util.concurrent.CompletableFuture
-                .supplyAsync { scanAll(inputs, before) }
+        scan = startScan(inputs, before)
     }
 
     override fun expandDirtyFiles(
@@ -186,19 +202,54 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
                 path: String,
                 text: String,
                 fingerprint: String,
+                intern: MutableMap<String, String> = HashMap(),
             ): FileNames {
                 val code = stripCommentsAndLiterals(text)
-                val mentioned = IDENTIFIER.findAll(text).map { it.value }.toSet() - KEYWORDS
+                val mentioned = identifiers(text, intern)
                 val declared = linkedSetOf<String>()
-                TYPE_DECLARATION.findAll(code).forEach { declared += it.groupValues[2] }
+                TYPE_DECLARATION.findAll(code).forEach { declared += intern.intern(it.groupValues[2]) }
                 if (path.endsWith(".kt") || path.endsWith(".kts")) {
                     topLevel(code).let { top ->
-                        FUNCTION_DECLARATION.findAll(top).forEach { declared += it.groupValues[1] }
-                        PROPERTY_DECLARATION.findAll(top).forEach { declared += it.groupValues[1] }
+                        FUNCTION_DECLARATION.findAll(top).forEach { declared += intern.intern(it.groupValues[1]) }
+                        PROPERTY_DECLARATION.findAll(top).forEach { declared += intern.intern(it.groupValues[1]) }
                     }
                 }
-                return FileNames(declared - KEYWORDS, mentioned, OPERATOR.containsMatchIn(code), fingerprint)
+                declared.removeAll(KEYWORDS)
+                return FileNames(declared, mentioned, OPERATOR.containsMatchIn(code), fingerprint)
             }
+
+            private fun MutableMap<String, String>.intern(value: String): String = getOrPut(value) { value }
+
+            /**
+             * 書いている識別子（`[A-Za-z_][A-Za-z0-9_]*`）の集合。キーワードは除く。
+             * 正規表現の findAll は識別子 1 個ごとに MatchResult と文字列を作るので、手で走査し、文字列は [intern] で共有する。
+             * 同じ識別子は多くのファイルに出る（型名・パッケージ名）ので、記録の保持量（MEM-03）も減る。
+             */
+            private fun identifiers(
+                text: String,
+                intern: MutableMap<String, String>,
+            ): Set<String> {
+                val result = HashSet<String>()
+                val n = text.length
+                var i = 0
+                while (i < n) {
+                    val c = text[i]
+                    if (isIdentifierStart(c)) {
+                        var j = i + 1
+                        while (j < n && isIdentifierPart(text[j])) j++
+                        val name = text.substring(i, j)
+                        if (name !in KEYWORDS) result += intern.intern(name)
+                        i = j
+                    } else {
+                        i++
+                    }
+                }
+                return result
+            }
+
+            private fun isIdentifierStart(c: Char): Boolean = c in 'a'..'z' || c in 'A'..'Z' || c == '_'
+
+            private fun isIdentifierPart(c: Char): Boolean = isIdentifierStart(c) || c in '0'..'9'
 
             /** コメントと文字列・文字リテラルの中身を空白にする（改行は残す）。 */
             private fun stripCommentsAndLiterals(text: String): String {
@@ -279,9 +330,7 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
 
     private companion object {
         const val STATE_FILE = "name-references.tsv"
-        const val FORMAT = "acg-bridge-names-2"
-
-        val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
+        const val FORMAT = "acg-bridge-names-3"
 
         /** `class` `interface` `object` `typealias`（Kotlin）、`enum` `record` `@interface`（Java）の名前。 */
         val TYPE_DECLARATION = Regex("""\b(class|interface|object|typealias|enum|record)\s+([A-Za-z_][A-Za-z0-9_]*)""")

@@ -195,6 +195,12 @@ public interface IncrementalInputs {
 
     /** [path] の中身。Scope に無い・読めないときは null。 */
     public fun read(path: String): String?
+
+    /**
+     * [path] の中身のハッシュ。エンジンが入力の記録（今回の [sources]）にもう計算したものなので、同じ中身かどうかを見るだけなら
+     * [read] で読み直さずにこれを使う（ACG-86）。Scope に無いときは null。
+     */
+    public fun hashOf(path: String): String? = null
 }
 
 /**

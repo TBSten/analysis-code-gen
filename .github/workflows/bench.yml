@@ -10,7 +10,18 @@ on:
   # schedule は default branch（main）のファイルだけが効く。動かないときは .github/CI.md「schedule が動かないとき」
   schedule:
     - cron: "30 21 * * *" # 06:30 JST（Nightly の後）
+  # 手で起動するときは、流すケースを絞れる。保留を外す前の確認（保留中のケースも流す）にも使う（ACG-86）。
+  # 絞ったとき（tags あり）の結果は一部なので、退行検出・基準の更新・issue の起票はしない
   workflow_dispatch:
+    inputs:
+      tags:
+        description: 'kotest の Tag 式で流すケースを絞る。空なら種別 B をすべて。例: "RW-ALL-P1" や "PERF-07 | PERF-09 | MEM-03"'
+        required: false
+        default: ''
+      run_pending:
+        description: "true なら保留中のケースも流す（保留を外す前の確認。保留ケースの結果は build/acg/pending-runs に出る）"
+        required: false
+        default: "false"
 
 concurrency:
   group: bench
@@ -60,12 +71,34 @@ jobs:
       - name: Run benchmarks
         env:
           LC_ALL: C.UTF-8
+          TAGS: ${{ github.event.inputs.tags }}
+          RUN_PENDING: ${{ github.event.inputs.run_pending }}
         run: |
           rm -f build/acg/bench/results.tsv
-          ./gradlew :e2e-tests:test --continue --console=plain -Pacg.bench=true
+          args=(-Pacg.bench=true)
+          if [ -n "$TAGS" ]; then args+=("-Pacg.kotest.tags=$TAGS"); fi
+          if [ "$RUN_PENDING" = "true" ]; then args+=(-Pacg.runPending=true -Pacg.pendingTimeoutSeconds=3000); fi
+          ./gradlew :e2e-tests:test --continue --console=plain "${args[@]}"
+      - name: Show results
+        # アーティファクトを落とせない環境でも比率が読めるよう、ログと Job Summary に出す
+        if: always()
+        run: |
+          {
+            echo '### bench results.tsv'
+            echo '```'
+            cat build/acg/bench/results.tsv 2>/dev/null || echo "（結果なし）"
+            echo '```'
+            for f in e2e-tests/build/acg/pending-runs/*.tsv; do
+              [ -f "$f" ] || continue
+              echo "### $f"
+              echo '```'
+              cat "$f"
+              echo '```'
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Check regression
         id: regression
-        if: always()
+        if: always() && github.event.inputs.tags == ''
         run: |
           if [ ! -f build/acg/bench/results.tsv ]; then echo "result=missing" >> "$GITHUB_OUTPUT"; exit 0; fi
           if [ ! -f bench-baseline/results.tsv ]; then echo "result=first" >> "$GITHUB_OUTPUT"; exit 0; fi
@@ -77,12 +110,12 @@ jobs:
           fi
       - name: Update baseline
         # テストも退行検出も通ったときだけ、今回の結果を次の基準にする
-        if: success() && hashFiles('build/acg/bench/results.tsv') != ''
+        if: success() && github.event.inputs.tags == '' && hashFiles('build/acg/bench/results.tsv') != ''
         run: |
           mkdir -p bench-baseline
           cp build/acg/bench/results.tsv bench-baseline/results.tsv
       - name: Save baseline
-        if: success() && hashFiles('build/acg/bench/results.tsv') != ''
+        if: success() && github.event.inputs.tags == '' && hashFiles('build/acg/bench/results.tsv') != ''
         uses: actions/cache/save@v4
         with:
           path: bench-baseline
@@ -94,11 +127,13 @@ jobs:
           name: bench-${{ github.run_id }}
           path: |
             build/acg/bench/**
+            e2e-tests/build/acg/pending-runs/**
+            e2e-tests/build/acg/unexpected-pass/**
             **/build/test-results/**/*.xml
           if-no-files-found: ignore
           retention-days: 30
       - name: Report failure
-        if: failure()
+        if: failure() && github.event.inputs.tags == ''
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -114,7 +149,7 @@ jobs:
           } > "$body"
           bash scripts/ci/report_issue.sh open bench-regression "定期ベンチの失敗・退行" "$body"
       - name: Close issue on recovery
-        if: success()
+        if: success() && github.event.inputs.tags == ''
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
