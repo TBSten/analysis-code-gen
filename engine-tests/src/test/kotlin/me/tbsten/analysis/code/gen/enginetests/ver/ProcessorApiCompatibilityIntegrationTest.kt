@@ -5,8 +5,6 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import me.tbsten.analysis.code.gen.enginetests.support.NATIVE_SERVICE
 import me.tbsten.analysis.code.gen.testfoundation.IntegrationSpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testing.TestEngine
 import me.tbsten.analysis.code.gen.testing.runCodegenTest
 
@@ -77,11 +75,7 @@ private val FUTURE_PROCESSOR =
     )
 
 class ProcessorApiCompatibilityIntegrationTest : IntegrationSpec({
-    case(
-        "VER-02",
-        "非互換な analysis-code-gen-processor-api バージョンでビルドされた Native Processor では、原因が分かる診断が出る",
-        pending = PendingCase(Milestone.M2),
-    ) {
+    case("VER-02", "非互換な analysis-code-gen-processor-api バージョンでビルドされた Native Processor では、原因が分かる診断が出る") {
         // 1. 将来の analysis-code-gen-processor-api の写しをコンパイルし、2. それだけを見て Processor をコンパイルする（本物の analysis-code-gen-processor-api は見ない）
         val futureApi = compileToClasses(FUTURE_PROCESSOR_API, classpath = listOf(kotlinStdlib), inherit = false)
         val processorClasses = compileToClasses(FUTURE_PROCESSOR, classpath = listOf(futureApi, kotlinStdlib), inherit = false)
