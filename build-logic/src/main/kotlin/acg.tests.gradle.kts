@@ -115,6 +115,8 @@ tasks.withType<Test>().configureEach {
         // 重み: ソースの有効な case( の数 + 4。1 つのファイルに複数のテストクラスがあれば、case( の数は等分する。
         // + 4 はクラスごとの固定費（フィクスチャのビルドなど。ケースが 1 つのクラスも 0.5〜1.5 分かかる）。*Test・*Tests でない補助のクラスは 0
         val caseLine = Regex("""^\s*case\(""")
+        // 1 ケースが数分かかるクラスは、ファイルの先頭近くに `// shard-weight: <数>` を書いて重みを直接指定する（ADR-110）
+        val explicitWeight = Regex("""^//\s*shard-weight:\s*(\d+)""")
         val classDecl = Regex("""^(?:internal |public )?(?:class|object) (\w+)""")
         val weights = mutableMapOf<String, Int>()
         sourceDirs.filter { it.isDirectory }.forEach { dir ->
@@ -122,7 +124,8 @@ tasks.withType<Test>().configureEach {
                 val lines = file.readLines()
                 val pkg = file.parentFile.relativeTo(dir).path.replace(File.separatorChar, '.')
                 val prefix = if (pkg.isEmpty()) "" else "$pkg."
-                val n = lines.count { caseLine.containsMatchIn(it) && !it.contains("pending") }
+                val n = lines.firstNotNullOfOrNull { explicitWeight.find(it)?.groupValues?.get(1)?.toInt() }
+                    ?: lines.count { caseLine.containsMatchIn(it) && !it.contains("pending") }
                 val specs = lines.mapNotNull { classDecl.find(it)?.groupValues?.get(1) }.filter { it.endsWith("Test") || it.endsWith("Tests") }
                 specs.forEach { weights["$prefix$it"] = n / specs.size + 4 }
             }
