@@ -79,7 +79,7 @@ internal class RealWorldSample private constructor(
     fun build(
         engine: SampleEngine,
         vararg tasks: String,
-    ): BuildResult = runner(engine, *tasks).build()
+    ): BuildResult = retryOnTransientNetworkFailure { runner(engine, *tasks).build() }
 
     fun buildAndFail(
         engine: SampleEngine,
@@ -269,7 +269,7 @@ internal object UpstreamSuite {
                 .withArguments(args)
                 .forwardOutput()
         wrapperDistribution(dir)?.let { runner.withGradleDistribution(it) }
-        return runner.build()
+        return retryOnTransientNetworkFailure { runner.build() }
     }
 
     /**
@@ -289,12 +289,14 @@ internal object UpstreamSuite {
         work.deleteRecursively()
         copyProject(harness, work)
         val args = tasks + "--continue" + gradleArgs(engine) + "-Pacg.upstream.dir=${root.absolutePath}"
-        return GradleRunner
-            .create()
-            .withProjectDir(work)
-            .withArguments(args)
-            .forwardOutput()
-            .build()
+        return retryOnTransientNetworkFailure {
+            GradleRunner
+                .create()
+                .withProjectDir(work)
+                .withArguments(args)
+                .forwardOutput()
+                .build()
+        }
     }
 
     /** 上流のラッパー（`gradle/wrapper/gradle-wrapper.properties`）が指す Gradle の配布 URL。 */

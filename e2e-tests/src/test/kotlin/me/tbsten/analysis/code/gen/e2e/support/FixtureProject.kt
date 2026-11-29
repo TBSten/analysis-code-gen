@@ -78,7 +78,7 @@ class FixtureProject internal constructor(
     fun moduleDir(module: String): File = if (module.isEmpty()) dir else dir.resolve(module.removePrefix(":").replace(':', '/'))
 
     /** 成功するはずのビルド。 */
-    fun build(vararg arguments: String): BuildResult = runner(*arguments).build()
+    fun build(vararg arguments: String): BuildResult = retryOnTransientNetworkFailure { runner(*arguments).build() }
 
     /** 失敗するはずのビルド。 */
     fun buildAndFail(vararg arguments: String): BuildResult = runner(*arguments).buildAndFail()
