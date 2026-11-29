@@ -1,0 +1,397 @@
+diff --git a/examples/android-coffee-maker/build.gradle.kts b/examples/android-coffee-maker/build.gradle.kts
+index 579916c..1752fc0 100644
+--- a/examples/android-coffee-maker/build.gradle.kts
++++ b/examples/android-coffee-maker/build.gradle.kts
+@@ -1,7 +1,7 @@
+ plugins {
+     alias(libs.plugins.androidApplication)
+     alias(libs.plugins.kotlinAndroid)
+-    alias(libs.plugins.ksp)
++    id("me.tbsten.analysis.code.gen")
+ }
+ 
+ val androidCompileSDK : String by project
+@@ -24,22 +24,15 @@ android {
+         }
+     }
+ 
+-    // to use KSP generated Code
+-    applicationVariants.all {
+-        val variantName = name
+-        sourceSets {
+-            getByName("main") {
+-                java.srcDir(File("build/generated/ksp/$variantName/kotlin"))
+-            }
+-        }
+-    }
+-
+     compileOptions {
+         sourceCompatibility = JavaVersion.VERSION_17
+         targetCompatibility = JavaVersion.VERSION_17
+     }
+-    kotlinOptions {
+-        jvmTarget = "17"
++}
++
++kotlin {
++    compilerOptions {
++        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+     }
+ }
+ 
+@@ -47,7 +40,6 @@ dependencies {
+     implementation(libs.koin.android)
+     implementation(libs.koin.annotations)
+     implementation(libs.android.appcompat)
+-    ksp(libs.koin.ksp)
+     implementation(project(":android-library"))
+     implementation(project(":android-library-other"))
+     implementation(project(":coffee-maker-module"))
+@@ -56,7 +48,10 @@ dependencies {
+     testImplementation(libs.junit)
+ }
+ 
+-ksp {
++analysisCodeGen {
++    compilations {
++        all { processor(libs.koin.ksp) }
++    }
+     arg("KOIN_CONFIG_CHECK","true")
+     arg("KOIN_DEFAULT_MODULE","true")
+     arg("KOIN_LOG_TIMES","true")
+diff --git a/examples/android-library-other/build.gradle.kts b/examples/android-library-other/build.gradle.kts
+index 9dcaf16..e55ee0e 100644
+--- a/examples/android-library-other/build.gradle.kts
++++ b/examples/android-library-other/build.gradle.kts
+@@ -1,7 +1,7 @@
+ plugins {
+     alias(libs.plugins.kotlinAndroid)
+     alias(libs.plugins.androidLibrary)
+-    alias(libs.plugins.ksp)
++    id("me.tbsten.analysis.code.gen")
+ }
+ 
+ val androidCompileSDK: String by project
+@@ -13,22 +13,15 @@ android {
+         namespace = "org.koin.sample.android.library.other"
+         minSdk = androidMinSDK.toInt()
+     }
+-    // to use KSP generated Code
+-    libraryVariants.all {
+-        val variantName = name
+-        sourceSets {
+-            getByName("main") {
+-                java.srcDir(File("build/generated/ksp/$variantName/kotlin"))
+-            }
+-        }
+-    }
+-
+     compileOptions {
+         sourceCompatibility = JavaVersion.VERSION_17
+         targetCompatibility = JavaVersion.VERSION_17
+     }
+-    kotlinOptions {
+-        jvmTarget = "17"
++}
++
++kotlin {
++    compilerOptions {
++        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+     }
+ }
+ 
+@@ -36,14 +29,16 @@ dependencies {
+     implementation(libs.koin.android)
+     implementation(libs.koin.annotations)
+     implementation(libs.android.appcompat)
+-    ksp(libs.koin.ksp)
+     implementation(project(":coffee-maker-module"))
+     api(libs.ktor.core)
+     implementation(libs.ktor.cio)
+     testImplementation(libs.koin.test)
+ }
+ 
+-ksp {
++analysisCodeGen {
++    compilations {
++        all { processor(libs.koin.ksp) }
++    }
+     arg("KOIN_CONFIG_CHECK", "true")
+     arg("KOIN_DEFAULT_MODULE", "false")
+     arg("KOIN_LOG_TIMES","true")
+diff --git a/examples/android-library/build.gradle.kts b/examples/android-library/build.gradle.kts
+index 7f4ab20..7602957 100644
+--- a/examples/android-library/build.gradle.kts
++++ b/examples/android-library/build.gradle.kts
+@@ -1,7 +1,7 @@
+ plugins {
+     alias(libs.plugins.kotlinAndroid)
+     alias(libs.plugins.androidLibrary)
+-    alias(libs.plugins.ksp)
++    id("me.tbsten.analysis.code.gen")
+ }
+ 
+ val androidCompileSDK : String by project
+@@ -13,22 +13,15 @@ android {
+         namespace = "org.koin.sample.android.library"
+         minSdk = androidMinSDK.toInt()
+     }
+-    // to use KSP generated Code
+-    libraryVariants.all {
+-        val variantName = name
+-        sourceSets {
+-            getByName("main") {
+-                java.srcDir(File("build/generated/ksp/$variantName/kotlin"))
+-            }
+-        }
+-    }
+-
+     compileOptions {
+         sourceCompatibility = JavaVersion.VERSION_17
+         targetCompatibility = JavaVersion.VERSION_17
+     }
+-    kotlinOptions {
+-        jvmTarget = "17"
++}
++
++kotlin {
++    compilerOptions {
++        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+     }
+ }
+ 
+@@ -36,14 +29,16 @@ dependencies {
+     implementation(libs.koin.android)
+     implementation(libs.koin.annotations)
+     implementation(libs.android.appcompat)
+-    ksp(libs.koin.ksp)
+     implementation(project(":coffee-maker-module"))
+     api(libs.ktor.core)
+     implementation(libs.ktor.cio)
+     testImplementation(libs.koin.test)
+ }
+ 
+-ksp {
++analysisCodeGen {
++    compilations {
++        all { processor(libs.koin.ksp) }
++    }
+     arg("KOIN_CONFIG_CHECK","true")
+     arg("KOIN_DEFAULT_MODULE","false")
+     arg("KOIN_LOG_TIMES","true")
+diff --git a/examples/coffee-maker-glob/build.gradle.kts b/examples/coffee-maker-glob/build.gradle.kts
+index 3450b42..280bb40 100644
+--- a/examples/coffee-maker-glob/build.gradle.kts
++++ b/examples/coffee-maker-glob/build.gradle.kts
+@@ -1,12 +1,8 @@
+ plugins {
+-    alias(libs.plugins.ksp)
++    id("me.tbsten.analysis.code.gen")
+     kotlin("jvm")
+ }
+ 
+-sourceSets.main {
+-    java.srcDirs("build/generated/ksp/main/kotlin")
+-}
+-
+ version = "1.0-SNAPSHOT"
+ 
+ repositories {
+@@ -19,7 +15,6 @@ dependencies {
+     implementation(libs.koin.core)
+     implementation(libs.koin.annotations)
+     implementation(libs.koin.jsr330)
+-    ksp(libs.koin.ksp)
+     implementation(project(":coffee-maker-module"))
+ 
+     testImplementation(libs.koin.ksp)
+@@ -27,6 +22,9 @@ dependencies {
+     testImplementation(libs.junit)
+ }
+ 
+-ksp {
++analysisCodeGen {
++    sourceSets {
++        main { processor(libs.koin.ksp) }
++    }
+     arg("KOIN_CONFIG_CHECK", "true")
+ }
+diff --git a/examples/coffee-maker-module/build.gradle.kts b/examples/coffee-maker-module/build.gradle.kts
+index b5210d9..75325b6 100644
+--- a/examples/coffee-maker-module/build.gradle.kts
++++ b/examples/coffee-maker-module/build.gradle.kts
+@@ -1,12 +1,8 @@
+ plugins {
+-    alias(libs.plugins.ksp)
++    id("me.tbsten.analysis.code.gen")
+     kotlin("jvm")
+ }
+ 
+-sourceSets.main {
+-    java.srcDirs("build/generated/ksp/main/kotlin")
+-}
+-
+ repositories {
+     mavenCentral()
+     mavenLocal()
+@@ -17,10 +13,12 @@ dependencies {
+     implementation(libs.koin.core)
+     implementation(libs.koin.annotations)
+     implementation(libs.koin.jsr330)
+-    ksp(libs.koin.ksp)
+ }
+ 
+-ksp {
++analysisCodeGen {
++    sourceSets {
++        main { processor(libs.koin.ksp) }
++    }
+     arg("KOIN_CONFIG_CHECK","true")
+     arg("KOIN_LOG_TIMES","true")
+ }
+\ No newline at end of file
+diff --git a/examples/coffee-maker/build.gradle.kts b/examples/coffee-maker/build.gradle.kts
+index 30e53e7..5807b8b 100644
+--- a/examples/coffee-maker/build.gradle.kts
++++ b/examples/coffee-maker/build.gradle.kts
+@@ -1,12 +1,8 @@
+ plugins {
+-    alias(libs.plugins.ksp)
++    id("me.tbsten.analysis.code.gen")
+     kotlin("jvm")
+ }
+ 
+-sourceSets.main {
+-    java.srcDirs("build/generated/ksp/main/kotlin")
+-}
+-
+ version = "1.0-SNAPSHOT"
+ 
+ repositories {
+@@ -19,14 +15,16 @@ dependencies {
+     implementation(libs.koin.core)
+     implementation(libs.koin.annotations)
+     implementation(libs.koin.jsr330)
+-    ksp(libs.koin.ksp)
+     implementation(project(":coffee-maker-module"))
+ 
+     testImplementation(libs.koin.test)
+     testImplementation(libs.junit)
+ }
+ 
+-ksp {
++analysisCodeGen {
++    sourceSets {
++        main { processor(libs.koin.ksp) }
++    }
+     arg("KOIN_CONFIG_CHECK","true")
+     arg("KOIN_LOG_TIMES","true")
+ }
+diff --git a/examples/compile-perf/build.gradle.kts b/examples/compile-perf/build.gradle.kts
+index a01ee1e..1224ad1 100644
+--- a/examples/compile-perf/build.gradle.kts
++++ b/examples/compile-perf/build.gradle.kts
+@@ -1,12 +1,8 @@
+ plugins {
+-    alias(libs.plugins.ksp)
++    id("me.tbsten.analysis.code.gen")
+     kotlin("jvm")
+ }
+ 
+-sourceSets.main {
+-    java.srcDirs("build/generated/ksp/main/kotlin")
+-}
+-
+ repositories {
+     mavenCentral()
+     mavenLocal()
+@@ -16,13 +12,15 @@ repositories {
+ dependencies {
+     implementation(libs.koin.core)
+     implementation(libs.koin.annotations)
+-    ksp(libs.koin.ksp)
+ 
+     testImplementation(libs.koin.test)
+     testImplementation(libs.junit)
+ }
+ 
+-ksp {
++analysisCodeGen {
++    sourceSets {
++        main { processor(libs.koin.ksp) }
++    }
+     arg("KOIN_CONFIG_CHECK","true")
+     arg("KOIN_LOG_TIMES","true")
+ }
+diff --git a/examples/cycle-module/build.gradle.kts b/examples/cycle-module/build.gradle.kts
+index ec603c6..3113030 100644
+--- a/examples/cycle-module/build.gradle.kts
++++ b/examples/cycle-module/build.gradle.kts
+@@ -1,12 +1,8 @@
+ plugins {
+-    alias(libs.plugins.ksp)
++    id("me.tbsten.analysis.code.gen")
+     kotlin("jvm")
+ }
+ 
+-sourceSets.main {
+-    java.srcDirs("build/generated/ksp/main/kotlin")
+-}
+-
+ version = "1.0-SNAPSHOT"
+ 
+ //tasks.named("compileKotlin", org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask::class.java) {
+@@ -24,13 +20,15 @@ repositories {
+ dependencies {
+     implementation(libs.koin.core)
+     implementation(libs.koin.annotations)
+-    ksp(libs.koin.ksp)
+ 
+     testImplementation(libs.koin.test)
+     testImplementation(libs.junit)
+ }
+ 
+-ksp {
++analysisCodeGen {
++    sourceSets {
++        main { processor(libs.koin.ksp) }
++    }
+     arg("KOIN_CONFIG_CHECK","true")
+     arg("KOIN_DEFAULT_MODULE","true")
+     arg("KOIN_LOG_TIMES","true")
+diff --git a/examples/other-ksp/build.gradle.kts b/examples/other-ksp/build.gradle.kts
+index 89aba47..c0fee50 100644
+--- a/examples/other-ksp/build.gradle.kts
++++ b/examples/other-ksp/build.gradle.kts
+@@ -1,12 +1,8 @@
+ plugins {
+-    alias(libs.plugins.ksp)
++    id("me.tbsten.analysis.code.gen")
+     kotlin("jvm")
+ }
+ 
+-sourceSets.main {
+-    java.srcDirs("build/generated/ksp/main/kotlin")
+-}
+-
+ version = "1.0-SNAPSHOT"
+ 
+ //tasks.named("compileKotlin", org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask::class.java) {
+@@ -25,13 +21,15 @@ dependencies {
+     implementation(libs.koin.core)
+     implementation(libs.koin.annotations)
+     implementation(libs.koin.jsr330)
+-    ksp(libs.koin.ksp)
+ 
+     testImplementation(libs.koin.test)
+     testImplementation(libs.junit)
+ }
+ 
+-ksp {
++analysisCodeGen {
++    sourceSets {
++        main { processor(libs.koin.ksp) }
++    }
+     arg("KOIN_CONFIG_CHECK","true")
+     arg("KOIN_DEFAULT_MODULE","true")
+     arg("KOIN_LOG_TIMES","true")

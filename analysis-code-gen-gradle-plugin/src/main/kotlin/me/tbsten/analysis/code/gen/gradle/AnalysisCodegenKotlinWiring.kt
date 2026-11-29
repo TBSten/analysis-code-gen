@@ -410,11 +410,12 @@ internal class AnalysisCodegenKotlinWiring(
             },
         )
         t.runtimeClasspath.from(runtime.runtime)
-        val bridge = runtime.kspBridgeRuntime
+        // Configuration そのものを lambda に捕まえると Configuration Cache に載らない（上流が cache を有効にしている場合）。ファイルの集まりだけを持つ
+        val bridgeFiles = runtime.kspBridgeRuntime.incoming.files
         t.kspBridgeClasspath.from(
             configuration.incoming.artifacts.resolvedArtifacts.map { artifacts ->
                 if (artifacts.any { with(AnalysisCodegenTask) { it.file.hasService(AnalysisCodegenTask.KSP_PROVIDER_SERVICE) } }) {
-                    bridge.incoming.files.files
+                    bridgeFiles.files
                 } else {
                     emptySet()
                 }
@@ -694,11 +695,14 @@ internal class AnalysisCodegenKotlinWiring(
         val name = variant.javaClass.getMethod("getName").invoke(variant) as String
         val sources = variant.javaClass.getMethod("getSources").invoke(variant)
 
+        // map の lambda はこのクラス（KGP の拡張を持つ）を捕まえない。捕まえると Configuration Cache に載らない（上流が cache を有効にしている場合）
+        val generatedDir = generatedRoot.get().asFile
+
         fun staticDirs(getter: String): Provider<List<File>> {
             val flat = sources.javaClass.getMethod(getter).invoke(sources) ?: return project.provider { emptyList() }
             // AGP の版で Provider<List<Directory>> と Provider<List<Collection<Directory>>> のどちらも返るので、入れ子をたどって集める
             val static = flat.javaClass.getMethod("getStatic").invoke(flat) as Provider<*>
-            return static.map { value -> directories(value).filterNot(::isGenerated).distinct().sorted() }
+            return static.map { value -> flattenDirectories(value).filterNot { it.startsWith(generatedDir) }.distinct().sorted() }
         }
         androidVariantSources[name] = AndroidVariantSources(kotlin = staticDirs("getKotlin"), java = staticDirs("getJava"))
         registerGeneratedDirToVariant(name, sources)
@@ -722,13 +726,6 @@ internal class AnalysisCodegenKotlinWiring(
         }
     }
 
-    private fun directories(value: Any?): List<File> =
-        when (value) {
-            is Directory -> listOf(value.asFile)
-            is File -> listOf(value)
-            is Iterable<*> -> value.flatMap(::directories)
-            else -> emptyList()
-        }
 
     /** Android の Compilation は Variant のソースをまとめて 1 つの SourceSet として渡す。 */
     private fun androidSourceSetModel(compilation: KotlinCompilation<*>): SourceSetModel? {
@@ -789,6 +786,14 @@ internal class AnalysisCodegenKotlinWiring(
     ): FileCollection = project.files(generatedRoot.map { it.dir("$outputRel/$kind") }).builtBy(task)
 
     companion object {
+        private fun flattenDirectories(value: Any?): List<File> =
+            when (value) {
+                is Directory -> listOf(value.asFile)
+                is File -> listOf(value)
+                is Iterable<*> -> value.flatMap(::flattenDirectories)
+                else -> emptyList()
+            }
+
         private const val ROOT_CONFIGURATION = "analysisCodeGen"
 
         /** 利用者が自分で適用する Kotlin の plugin。どれも無くて Kotlin が使えるなら AGP の組み込み Kotlin。 */

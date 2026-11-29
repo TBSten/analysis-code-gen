@@ -3,6 +3,7 @@ package me.tbsten.analysis.code.gen.e2e.support
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
 import java.io.File
+import java.net.URI
 import java.nio.file.Files
 
 // ACG-46 の補助（保留テスト③: RW・TST・VER・DOC・PERF・MEM）。ADR-037
@@ -203,48 +204,132 @@ internal data class TestReport(val tests: Int, val failures: Int, val errors: In
 }
 
 /**
- * 上流 Processor 自身のテストスイート（RW-*-B3）。processors.toml の固定コミットを取得し、
- * 初期化スクリプト `fixtures/real-world/init/ksp-to-bridge.init.gradle.kts` で KSP を Bridge に差し替えて流す（ADR-037）。
+ * 上流 Processor 自身のテストスイート（RW-*-B3、ADR-037・ADR-092）。processors.toml の固定コミットを取得し、同じ Gradle ビルドを
+ * KSP2（上流のまま）と Bridge（`fixtures/real-world/upstream/<id>.patch` で KSP の部分だけ Bridge に直したもの）で流す。
+ *
+ * - Gradle は上流のラッパーが指す版で動かす（上流の Kotlin・plugin はその版を前提にしているため）
+ * - patch は plugin の差し替え・Processor の付け替え・KSP の Gradle 設定の移し替えだけ。テストのコードには触れない
+ * - 上流が使う古い Kotlin と KSP の版は、リポジトリの catalog の版（対応する版）に書き換える。Bridge は対応外の Kotlin では動かないため
+ * - 初期化スクリプト `fixtures/real-world/init/ksp-to-bridge.init.gradle.kts` が取得元（fixture-repo・Analysis API・ミラー）を足す
  */
 internal object UpstreamSuite {
-    /** 上流を `build/acg/upstream/<id>` に取得する（取得済みなら再利用）。 */
+    /** 上流のうち Gradle のプロジェクトが置かれているサブディレクトリ（既定はリポジトリのルート）。 */
+    private val projectSubdir = mapOf("KOI" to "examples")
+
+    /** 上流を `build/acg/upstream/<id>` に取得する（取得済みなら再利用）。返すのは Gradle のプロジェクトのディレクトリ。 */
     fun checkout(id: String): File {
         val processor = TargetProcessors.of(id)
         val match = Regex("""github:([^@]+)@([0-9a-f]{40})""").matchEntire(processor.source)
         checkNotNull(match) { "$id の上流は GitHub の固定コミットではない: ${processor.source}" }
         val (repo, sha) = match.destructured
-        val dir = repoRoot.resolve("build/acg/upstream/${id.lowercase()}")
-        if (!dir.resolve(".git").isDirectory) {
-            dir.mkdirs()
-            git(dir, "init", "-q")
-            git(dir, "remote", "add", "origin", "https://github.com/$repo.git")
+        val root = repoRoot.resolve("build/acg/upstream/${id.lowercase()}")
+        if (!root.resolve(".git").isDirectory) {
+            root.mkdirs()
+            git(root, "init", "-q")
+            git(root, "remote", "add", "origin", "https://github.com/$repo.git")
         }
-        git(dir, "fetch", "-q", "--depth", "1", "origin", sha)
-        git(dir, "checkout", "-q", "--force", sha)
-        return dir
+        git(root, "fetch", "-q", "--depth", "1", "origin", sha)
+        git(root, "checkout", "-q", "--force", sha)
+        return projectSubdir[id]?.let(root::resolve) ?: root
     }
 
-    /** 上流の [tasks] を [engine] で流す。Bridge なら初期化スクリプトで KSP を差し替える。 */
+    /** 上流の [tasks] を [engine] で流す。Bridge なら KSP の部分を Bridge に直してから流す。 */
     fun run(
         dir: File,
         engine: SampleEngine,
         vararg tasks: String,
     ): BuildResult {
+        val root = generateSequence(dir) { it.parentFile }.first { it.resolve(".git").isDirectory }
+        val id = root.name.uppercase()
+        harnessOf(id)?.let {
+            // 土台で流す上流は、KSP2 でも通らないテストを K と B の両方で外す patch を当てる（ADR-092）
+            // K と B を同じ checkout で順に流すので、前の実行で当てた patch は戻してから当てる
+            git(root, "checkout", "-q", "--force", "--", ".")
+            applyPatch(root, id)
+            return runHarness(root, it, engine, tasks.toList())
+        }
+        // 前の実行の書き換えを捨て、上流のままにしてから必要なものを当てる（K と B を同じ checkout で順に流すため）
+        git(root, "checkout", "-q", "--force", "--", ".")
+        if (engine != SampleEngine.Ksp2) prepareBridge(root, id)
         val init = repoRoot.resolve("fixtures/real-world/init/ksp-to-bridge.init.gradle.kts")
-        if (engine != SampleEngine.Ksp2) check(init.isFile) { "初期化スクリプト ${init.relativeTo(repoRoot)} がまだ無い（ADR-037）" }
+        check(init.isFile) { "初期化スクリプト ${init.relativeTo(repoRoot)} がまだ無い（ADR-037）" }
         val args =
             buildList {
                 addAll(tasks)
                 add("--continue")
-                if (engine != SampleEngine.Ksp2) addAll(listOf("--init-script", init.absolutePath))
+                addAll(listOf("--init-script", init.absolutePath))
                 addAll(gradleArgs(engine))
+                // GitHub Actions の setup-java が JDK 17 を JAVA_HOME_17_X64 で渡す。上流の jvmToolchain(17) が見つけられるようにする
+                System.getenv("JAVA_HOME_17_X64")?.let { add("-Porg.gradle.java.installations.paths=$it") }
             }
-        return GradleRunner
-            .create()
-            .withProjectDir(dir)
-            .withArguments(args)
-            .forwardOutput()
-            .build()
+        val runner = GradleRunner.create().withProjectDir(dir).withArguments(args).forwardOutput()
+        wrapperDistribution(dir)?.let { runner.withGradleDistribution(it) }
+        return runner.build()
+    }
+
+    /**
+     * 上流のビルドを現在の Gradle・Kotlin で動かせないとき（Moshi 1.15.2 は Gradle 7・Kotlin 1.8）の土台。
+     * 上流のテストのソースだけを取り込む独立したビルドが `fixtures/real-world/<id>/upstream` にあり、K / B は `-Pacg.fixture.engine` で切り替える（ADR-092）。
+     */
+    private fun harnessOf(id: String): File? = repoRoot.resolve("fixtures/real-world/${id.lowercase()}/upstream").takeIf { it.isDirectory }
+
+    private fun runHarness(
+        root: File,
+        harness: File,
+        engine: SampleEngine,
+        tasks: List<String>,
+    ): BuildResult {
+        // 結果（build/test-results）は checkout の下に置き、TestReport が checkout を見れば足りるようにする。前の実行の結果は残さない
+        val work = root.resolve("acg-harness")
+        work.deleteRecursively()
+        copyProject(harness, work)
+        val args = tasks + "--continue" + gradleArgs(engine) + "-Pacg.upstream.dir=${root.absolutePath}"
+        return GradleRunner.create().withProjectDir(work).withArguments(args).forwardOutput().build()
+    }
+
+    /** 上流のラッパー（`gradle/wrapper/gradle-wrapper.properties`）が指す Gradle の配布 URL。 */
+    private fun wrapperDistribution(dir: File): URI? {
+        val props =
+            generateSequence(dir) { it.parentFile }
+                .map { it.resolve("gradle/wrapper/gradle-wrapper.properties") }
+                .firstOrNull { it.isFile } ?: return null
+        val url = props.readLines().firstOrNull { it.startsWith("distributionUrl=") } ?: return null
+        return URI(url.substringAfter('=').replace("\\:", ":"))
+    }
+
+    private fun applyPatch(
+        root: File,
+        id: String,
+    ) {
+        val patch = repoRoot.resolve("fixtures/real-world/upstream/${id.lowercase()}.patch")
+        check(patch.isFile) { "$id の patch ${patch.relativeTo(repoRoot)} が無い（ADR-092）" }
+        git(root, "apply", "--whitespace=nowarn", patch.absolutePath)
+    }
+
+    /** Bridge で流すための書き換え: patch を当て、各 `libs.versions.toml` の Kotlin と KSP の版を対応する版にする。 */
+    private fun prepareBridge(
+        root: File,
+        id: String,
+    ) {
+        applyPatch(root, id)
+        val catalog = repoRoot.resolve("gradle/libs.versions.toml").readText()
+
+        fun version(key: String) =
+            Regex("""(?m)^$key\s*=\s*"([^"]*)"""").find(catalog)?.groupValues?.get(1) ?: error("gradle/libs.versions.toml に $key が無い")
+        val kotlin = System.getProperty("acg.kotlin")?.takeIf { it.isNotBlank() } ?: version("kotlin")
+        val ksp = version("ksp")
+        root
+            .walkTopDown()
+            .onEnter { it.name != ".git" && it.name != "build" && it.name != "node_modules" }
+            .filter { it.isFile && it.name == "libs.versions.toml" }
+            .forEach { file ->
+                file.writeText(
+                    file
+                        .readText()
+                        .replace(Regex("""(?m)^kotlin(\s*=\s*)"[^"]*""""), "kotlin$1\"$kotlin\"")
+                        .replace(Regex("""(?m)^ksp(\s*=\s*)"[^"]*""""), "ksp$1\"$ksp\""),
+                )
+            }
     }
 
     private fun git(

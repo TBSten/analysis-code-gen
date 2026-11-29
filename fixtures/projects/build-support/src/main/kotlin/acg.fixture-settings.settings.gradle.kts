@@ -156,6 +156,7 @@ dependencyResolutionManagement {
             library("cream-native", "me.tbsten.analysis.code.gen", "real-world-ports-cream").versionRef("acg")
             library("moshi-native", "me.tbsten.analysis.code.gen", "real-world-ports-moshi").versionRef("acg")
             library("moshi-runtime", "com.squareup.moshi", "moshi").versionRef("moshi")
+            library("moshi-kotlin", "com.squareup.moshi", "moshi-kotlin").versionRef("moshi")
             library("moshi-codegen", "com.squareup.moshi", "moshi-kotlin-codegen").versionRef("moshi")
             library("koin-native", "me.tbsten.analysis.code.gen", "real-world-ports-koin").versionRef("acg")
             library("koin-annotations", "io.insert-koin", "koin-annotations").versionRef("koin")
@@ -172,6 +173,9 @@ dependencyResolutionManagement {
             library("room-compiler", "androidx.room", "room-compiler").versionRef("room")
             // Room の DAO を instrumented ではなく JVM で動かす Robolectric（Processor ではないので processors.toml には持たない）
             library("junit", "junit", "junit").version("4.13.2")
+            // Moshi 自身のテスト（RW-MSH-B3、ADR-092）が使う。版は上流（Moshi 1.15.2 の gradle/libs.versions.toml）と同じ
+            library("assertj", "org.assertj", "assertj-core").version("3.11.1")
+            library("truth", "com.google.truth", "truth").version("1.1.3")
             library("robolectric", "org.robolectric", "robolectric").version("4.16")
             library("androidx-test-core", "androidx.test", "core").version("1.6.1")
         }

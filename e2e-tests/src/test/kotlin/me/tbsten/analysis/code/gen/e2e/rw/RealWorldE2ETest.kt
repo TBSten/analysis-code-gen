@@ -69,7 +69,7 @@ class RealWorldE2ETest : E2ESpec({
         sample.generated(SampleEngine.Bridge).keys.shouldNotBeEmpty()
     }
 
-    case("RW-CRM-B3", "cream.kt（Bridge）: cream.kt 自身のテストスイートが Bridge 上で通る", pending = PendingCase(Milestone.M3)) {
+    case("RW-CRM-B3", "cream.kt（Bridge）: cream.kt 自身のテストスイートが Bridge 上で通る") {
         upstreamSuiteShouldPassOnBridge("CRM", ":test:allTests")
     }
 
@@ -98,8 +98,10 @@ class RealWorldE2ETest : E2ESpec({
         sample.generated(SampleEngine.Bridge).keys.any { it.endsWith("JsonAdapter.kt") } shouldBe true
     }
 
-    case("RW-MSH-B3", "Moshi（Bridge）: Moshi の KSP 向けテストスイートが Bridge 上で通る", pending = PendingCase(Milestone.M3)) {
-        upstreamSuiteShouldPassOnBridge("MSH", ":moshi-kotlin-tests:test", ":moshi-kotlin-codegen:test")
+    case("RW-MSH-B3", "Moshi（Bridge）: Moshi の KSP 向けテストスイートが Bridge 上で通る") {
+        // 上流の KSP 向けテスト（kotlin/tests と kotlin/tests/codegen-only）を取り込んだ土台で流す。上流のタスク名（`:moshi-kotlin-tests:test` など）は
+        // 実在せず、上流のビルドは Gradle 7・Kotlin 1.8 前提で動かせないため（ADR-092）
+        upstreamSuiteShouldPassOnBridge("MSH", ":tests:test", ":codegen-only:test")
     }
 
     case("RW-MSH-N1", "Moshi（Native）: 書き直し版が元と同じ JSON 往復テストを通る") {
@@ -114,8 +116,9 @@ class RealWorldE2ETest : E2ESpec({
         sample.generated(SampleEngine.Bridge).keys.any { it.substringAfterLast('/').startsWith("Inject") } shouldBe true
     }
 
-    case("RW-KIN-B3", "kotlin-inject（Bridge）: kotlin-inject 自身のテストスイートが Bridge 上で通る", pending = PendingCase(Milestone.M3)) {
-        upstreamSuiteShouldPassOnBridge("KIN", ":integration-tests:kotlin-inject-test:jvmTest")
+    case("RW-KIN-B3", "kotlin-inject（Bridge）: kotlin-inject 自身のテストスイートが Bridge 上で通る") {
+        // 上流の統合テストは :integration-tests:ksp（ADR-092 で、ADR-037 の想定名 kotlin-inject-test から実在の名前に直した）と、companion 版
+        upstreamSuiteShouldPassOnBridge("KIN", ":integration-tests:ksp:jvmTest", ":integration-tests:ksp-companion:jvmTest")
     }
 
     case("RW-KIN-N1", "kotlin-inject（Native）: 書き直し版が元と同じ DI の実行時テストを通る", pending = PendingCase(Milestone.Optional)) {
@@ -137,12 +140,16 @@ class RealWorldE2ETest : E2ESpec({
         sample.generated(SampleEngine.Bridge).keys.shouldNotBeEmpty()
     }
 
-    case(
-        "RW-KOI-B3",
-        "Koin Annotations（Bridge）: Koin Annotations 自身のテストスイートが Bridge 上で通る",
-        pending = PendingCase(Milestone.M3),
-    ) {
-        upstreamSuiteShouldPassOnBridge("KOI", "jvmTest")
+    case("RW-KOI-B3", "Koin Annotations（Bridge）: Koin Annotations 自身のテストスイートが Bridge 上で通る") {
+        // 上流のテスト（examples/test.sh と同じ）。`jvmTest` は上流に無い名前だったので、実在のタスクに直した（ADR-092）
+        upstreamSuiteShouldPassOnBridge(
+            "KOI",
+            ":other-ksp:test",
+            ":coffee-maker:test",
+            ":coffee-maker-glob:test",
+            ":compile-perf:test",
+            ":android-coffee-maker:testDebugUnitTest",
+        )
     }
 
     case("RW-KOI-N1", "Koin Annotations（Native）: 書き直し版が元と同じ DI の実行時テストを通る") {

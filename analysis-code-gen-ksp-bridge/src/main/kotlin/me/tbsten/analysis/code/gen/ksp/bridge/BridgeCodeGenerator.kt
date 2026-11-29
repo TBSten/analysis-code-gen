@@ -36,6 +36,9 @@ internal class BridgeCodeGenerator : CodeGenerator {
     /** このラウンドで作ったファイル（パス → 出力先）。KSP2 の generatedFile と同じくラウンドの頭で空にする。 */
     private val openedThisRound = linkedMapOf<String, OutputKind>()
 
+    /** 閉じられていない stream。KSP2 は書いた内容をすぐファイルに出し、閉じ忘れもラウンドの終わりに回収するので、同じようにする。 */
+    private val unclosed = linkedSetOf<OutputStream>()
+
     val knownFiles: List<PsiFile> get() = filesByPath.values.toList()
 
     /** ラウンド（または finish）の頭で、今の出力口と、その時点のソースを受け取る。 */
@@ -117,17 +120,30 @@ internal class BridgeCodeGenerator : CodeGenerator {
         if (!opened.add(path)) throw FileAlreadyExistsException(output.stagingFile(kind, path))
         openedThisRound[path] = kind
         val engineDependencies = dependencies.toEngine()
-        return object : ByteArrayOutputStream() {
-            private var closed = false
+        val stream =
+            object : ByteArrayOutputStream() {
+                private var closed = false
 
-            override fun close() {
-                if (closed) return
-                closed = true
-                super.close()
-                // 同じパスへの 2 回目は KSP と同じ FileAlreadyExistsException（ADR-017・TRM-04）
-                output.write(kind, path, toByteArray(), engineDependencies, DuplicatePolicy.ThrowKspException)
+                override fun close() {
+                    if (closed) return
+                    closed = true
+                    unclosed.remove(this)
+                    super.close()
+                    // 同じパスへの 2 回目は KSP と同じ FileAlreadyExistsException（ADR-017・TRM-04）
+                    output.write(kind, path, toByteArray(), engineDependencies, DuplicatePolicy.ThrowKspException)
+                }
             }
-        }
+        unclosed.add(stream)
+        return stream
+    }
+
+    /**
+     * Processor が閉じ忘れた stream をラウンドの終わり（と finish の後）に閉じて、書いた内容を出力にする。
+     * KSP2 の CodeGeneratorImpl は FileOutputStream へ直接書くので、閉じなくても内容は残り、ラウンドの終わりに次のラウンドの入力になる
+     * （Koin Annotations の `@KoinApplication` の生成は閉じない。RW-KOI-B3）。
+     */
+    fun closeUnclosed() {
+        unclosed.toList().forEach { it.close() }
     }
 
     private fun associateByPathInternal(
