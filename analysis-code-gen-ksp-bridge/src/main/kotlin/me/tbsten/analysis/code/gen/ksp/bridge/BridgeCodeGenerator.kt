@@ -39,6 +39,12 @@ internal class BridgeCodeGenerator : CodeGenerator {
     /** まだ閉じていない stream。Processor が `close()` を忘れても、ラウンドの終わりに書いた分を出力へ渡す（[flushUnclosed]）。 */
     private val unclosed = linkedSetOf<PendingStream>()
 
+    /** このラウンドで [OutputSink.write] に渡した中身（パス → 中身）。同じパスの 2 回目で staging に実体を作るのに使う。 */
+    private val writtenThisRound = hashMapOf<String, ByteArray>()
+
+    /** 同じラウンドの 2 回目以降で `FileAlreadyExistsException` を投げたパス。Processor が直接書き直したかを、ラウンドの終わりに見る。 */
+    private val rewritable = linkedMapOf<String, OutputKind>()
+
     val knownFiles: List<PsiFile> get() = filesByPath.values.toList()
 
     /** ラウンド（または finish）の頭で、今の出力口と、その時点のソースを受け取る。 */
@@ -49,6 +55,8 @@ internal class BridgeCodeGenerator : CodeGenerator {
         sink = output
         filesByPath = files.associateBy { it.pathKey() }
         openedThisRound.clear()
+        writtenThisRound.clear()
+        rewritable.clear()
     }
 
     /**
@@ -123,6 +131,14 @@ internal class BridgeCodeGenerator : CodeGenerator {
             unclosed.filter { it.path == path }.forEach { it.close() }
             val existing = output.stagingFile(kind, path)
             existing.parentFile?.mkdirs()
+            // 同じラウンドで作ったパスは staging にまだ実体が無い（Round Commit で置かれる）。KSP2 は 1 回目の時点で実体があるので、
+            // 直接書き直す側（Koin）が書いた内容が最終になる。実体を置き、ラウンドの終わりに書き直された内容を取り込む（ADR-108）
+            val written = writtenThisRound[path]
+            if (written != null) {
+                // 1 回目の重複でだけ実体を（前の実行の残りがあっても）このラウンドの中身にそろえる。2 回目以降は直接書いた内容を残す
+                if (path !in rewritable) existing.writeBytes(written)
+                rewritable[path] = kind
+            }
             throw FileAlreadyExistsException(existing)
         }
         openedThisRound[path] = kind
@@ -137,6 +153,23 @@ internal class BridgeCodeGenerator : CodeGenerator {
      */
     fun flushUnclosed() {
         unclosed.toList().forEach { it.close() }
+        adoptRewrites()
+    }
+
+    /**
+     * 同じパスを 2 回作って `FileAlreadyExistsException.file` へ直接書き直された内容を、そのパスの出力の中身にする（ADR-108）。
+     * KSP2 は最後に書いた内容がファイルに残る。Round Commit は [OutputSink.write] に渡した中身で staging を上書きするので、
+     * 先に差し替えておかないと書き直しが消える。
+     */
+    private fun adoptRewrites() {
+        val output = sink ?: return
+        for ((path, kind) in rewritable) {
+            val file = output.stagingFile(kind, path)
+            if (!file.isFile) continue
+            val content = file.readBytes()
+            if (!content.contentEquals(writtenThisRound[path])) output.replace(kind, path, content)
+        }
+        rewritable.clear()
     }
 
     private inner class PendingStream(
@@ -153,7 +186,9 @@ internal class BridgeCodeGenerator : CodeGenerator {
             unclosed -= this
             super.close()
             // 同じパスへの 2 回目は KSP と同じ FileAlreadyExistsException（ADR-017・TRM-04）
-            output.write(kind, path, toByteArray(), dependencies, DuplicatePolicy.ThrowKspException)
+            val content = toByteArray()
+            output.write(kind, path, content, dependencies, DuplicatePolicy.ThrowKspException)
+            writtenThisRound[path] = content
         }
     }
 

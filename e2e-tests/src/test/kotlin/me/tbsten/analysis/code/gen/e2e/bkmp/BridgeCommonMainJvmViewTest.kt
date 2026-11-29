@@ -5,7 +5,7 @@ import io.kotest.matchers.string.shouldContain
 import me.tbsten.analysis.code.gen.e2e.brg.inspectBoth
 import me.tbsten.analysis.code.gen.testfoundation.IntegrationSpec
 
-// ADR-109: KSP2 は JVM ターゲットの Compilation を、commonMain と jvmMain を合わせた 1 つの JVM モジュールとして解析する。
+// ADR-107: KSP2 は JVM ターゲットの Compilation を、commonMain と jvmMain を合わせた 1 つの JVM モジュールとして解析する。
 // Bridge も、commonMain だけにソースがあるときに同じものを Processor に見せる（XD-18 が commonMain 配置で K と B を比べる）。
 // ケース ID の無い補助テスト（進捗には数えない）
 class BridgeCommonMainJvmViewTest : IntegrationSpec({

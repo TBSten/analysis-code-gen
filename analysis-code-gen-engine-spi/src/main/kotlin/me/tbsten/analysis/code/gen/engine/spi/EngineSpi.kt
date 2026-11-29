@@ -142,6 +142,17 @@ public interface OutputSink {
     )
 
     /**
+     * このラウンドで [write] した出力の中身を差し替える（依存はそのまま）。同じラウンドで同じパスを 2 回作ったとき、
+     * KSP2 では例外の file へ直接書き直した内容が最終の中身になる。Bridge は staging 上のその内容を、Round Commit の前に
+     * ここで取り込む（ADR-108）。このラウンドで書いていないパスなら何もしない。
+     */
+    public fun replace(
+        kind: OutputKind,
+        relativePath: String,
+        content: ByteArray,
+    )
+
+    /**
      * [relativePath] の出力が Round Commit で置かれる staging 上のファイル（絶対パス）。KSP の
      * `FileAlreadyExistsException.file` に使う。前のラウンドで書いた出力なら中身があり、そこへ直接書いた内容は
      * Build Commit で出力ディレクトリへ移る（KSP2 で例外の file に書き直す Processor との互換。ADR-069）。
