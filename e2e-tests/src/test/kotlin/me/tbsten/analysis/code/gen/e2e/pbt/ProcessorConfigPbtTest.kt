@@ -12,10 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import me.tbsten.analysis.code.gen.pbt.run.acgCheckAll
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PbtSpec
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
-import me.tbsten.analysis.code.gen.testfoundation.PendingReason
 import me.tbsten.analysis.code.gen.testing.CodegenTestResult
 import me.tbsten.analysis.code.gen.testing.TestEngine
 import me.tbsten.analysis.code.gen.testing.runCodegenTest
@@ -108,7 +105,6 @@ class ProcessorConfigPbtTest : PbtSpec({
     case(
         "PBT-05",
         "ランダムな Processor 構成（連鎖の段数・defer・出力の形）で、必ず停止し、生成物が実行順に依存しない",
-        pending = PendingCase(Milestone.M2, PendingReason.Adr(99)),
     ) {
         acgCheckAll("PBT-05 Processor の構成によらず停止し、生成物が実行順に依存しない", Arb.processorConfig()) { config ->
             // withTimeout が切れたら停止しなかったとして失敗する
@@ -117,12 +113,15 @@ class ProcessorConfigPbtTest : PbtSpec({
             val unresolvable = config.deferTargets.any { it < 0 } || (config.deferTargets.isNotEmpty() && config.chainDepths.isEmpty())
 
             withClue(config) {
-                if (unresolvable) {
-                    // 最後まで解決しない defer は、最終ラウンドの診断（既定は Error、ADR-014）で止まる
-                    first.isSuccess shouldBe false
-                    first.errors.any { "DeferUntil" in it.message || "defer" in it.message.lowercase() } shouldBe true
-                } else {
-                    first.isSuccess shouldBe true
+                // 最後まで解決しない defer は、KSP2 と同じくエラーにならず黙って残る（Compatible モードは KSP に合わせる。ADR-014・ADR-099）。
+                // 「診断で止まる」のは Native Processor の既定で、Bridge で動かすこの PBT には当てはまらない。K でも成功することを確かめた
+                first.isSuccess shouldBe true
+                config.deferTargets.forEachIndexed { i, t ->
+                    if (t < 0 || config.chainDepths.isEmpty()) {
+                        first.generatedFiles.keys.none { it.endsWith("/D${i}Resolved.kt") } shouldBe true
+                    }
+                }
+                if (!unresolvable) {
                     // 連鎖は段数ぶんだけ作られる
                     config.chainDepths.forEachIndexed { i, d ->
                         first.generatedFiles.keys.count { it.substringAfterLast('/').startsWith("C${i}Chain") } shouldBe d
