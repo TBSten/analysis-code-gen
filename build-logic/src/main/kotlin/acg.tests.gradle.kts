@@ -85,7 +85,8 @@ tasks.withType<Test>().configureEach {
 
 // テストクラスの分割実行（ACG-86、ADR-106）: -Pacg.testShard=i/n で、テストクラスを n 個に分け、i 番目だけを流す。
 // CI の e2e-tests が 1 つの JVM で 30 分を超えて timeout に近づいたので、job を n 個に分けて並列に流す。
-// 分け方: クラスの重み（ソースの有効な case( の数。保留は数えない。テストでない補助のクラスは 0）が大きい順に、いまの合計が最も小さい分割へ入れていく。
+// 分け方: クラスの重み（ソースの有効な case( の数 + 4。保留は数えない。1 ファイルに複数のクラスがあれば等分。テストでない補助のクラスは 0）が大きい順に、いまの合計が最も小さい分割へ入れていく。
+// + 4 はクラスごとの固定費（フィクスチャのビルドなど）。ケースが 1 つのクラスも 0.5〜1.5 分かかるため、ケース数だけだと偏った（ACG-86 の最初の実測: 分割ごとの test が 15 / 5 / 5 分）
 // 入力（テストのソースとクラス）だけで決まるので、どの job でも同じ分け方になり、n 個を全部流せば分割しないときと同じになる。
 // 入力が変わらないときだけキャッシュに載るよう、分割の指定をタスクの入力にする
 val testShard = providers.gradleProperty("acg.testShard")
@@ -111,14 +112,19 @@ tasks.withType<Test>().configureEach {
                 classes += path.removeSuffix(".class").replace('/', '.')
             }
         }
+        // 重み: ソースの有効な case( の数 + 4。1 つのファイルに複数のテストクラスがあれば、case( の数は等分する。
+        // + 4 はクラスごとの固定費（フィクスチャのビルドなど。ケースが 1 つのクラスも 0.5〜1.5 分かかる）。*Test・*Tests でない補助のクラスは 0
         val caseLine = Regex("""^\s*case\(""")
+        val classDecl = Regex("""^(?:internal |public )?(?:class|object) (\w+)""")
         val weights = mutableMapOf<String, Int>()
         sourceDirs.filter { it.isDirectory }.forEach { dir ->
             dir.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { file ->
-                val name = file.relativeTo(dir).path.removeSuffix(".kt").replace(File.separatorChar, '.')
-                val n = file.readLines().count { caseLine.containsMatchIn(it) && !it.contains("pending") }
-                // テストでない補助のクラス（support/ など）は重み 0。ケースの無いテストクラスは 1
-                weights[name] = if (name.endsWith("Test") || name.endsWith("Tests")) maxOf(1, n) else 0
+                val lines = file.readLines()
+                val pkg = file.parentFile.relativeTo(dir).path.replace(File.separatorChar, '.')
+                val prefix = if (pkg.isEmpty()) "" else "$pkg."
+                val n = lines.count { caseLine.containsMatchIn(it) && !it.contains("pending") }
+                val specs = lines.mapNotNull { classDecl.find(it)?.groupValues?.get(1) }.filter { it.endsWith("Test") || it.endsWith("Tests") }
+                specs.forEach { weights["$prefix$it"] = n / specs.size + 4 }
             }
         }
         val load = IntArray(count)
