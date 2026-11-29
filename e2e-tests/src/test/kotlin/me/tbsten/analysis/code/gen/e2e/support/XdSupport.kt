@@ -141,13 +141,22 @@ internal fun ProjectSpec.toDiffInput(
         classpath = set.order.flatMap(::catalogRuntimeClasspath).distinct(),
     )
 
-/** 比べる強さを指定したハーネス。K は K 結果キャッシュ付き（ADR-023）。 */
+/**
+ * 比べる強さを指定したハーネス。K は K 結果キャッシュ付き（ADR-023）。
+ * [withNative] が false なら N を動かさない（K と B だけを比べるケース。N の結果で落ちたり、時間を使ったりしない）。
+ */
 internal fun harness(
     bridge: ComparisonPolicy = ComparisonPolicy.forBridge(),
     native: ComparisonPolicy = ComparisonPolicy.forNative(),
+    withNative: Boolean = true,
 ): DifferentialHarness =
     DifferentialHarness(
-        runners = listOf(KspReferenceRunner(FileKResultStore.default()), BridgeRunner(), NativeRunner()),
+        runners =
+            listOfNotNull(
+                KspReferenceRunner(FileKResultStore.default()),
+                BridgeRunner(),
+                NativeRunner().takeIf { withNative },
+            ),
         policies = mapOf(EngineKind.B to bridge, EngineKind.N to native),
     )
 
