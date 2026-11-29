@@ -34,6 +34,8 @@ public data class SourceSetModel(
     val dependsOn: List<String>,
     /** 上流の実行単位が生成したディレクトリ。解析対象に含める。 */
     val upstreamGeneratedRoots: List<String>,
+    /** friend 依存の SourceSet の名前。この SourceSet からは相手の `internal` が見える（テストから main を見る。KMP-15）。 */
+    val friendOf: List<String> = emptyList(),
 )
 
 @Serializable

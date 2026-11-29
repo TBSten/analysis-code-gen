@@ -291,6 +291,7 @@ internal class AaSession private constructor(
                                         // 1 つの JVM モジュールとして解析する（KotlinSymbolProcessing の buildKspSourceModule、ADR-087・107）
                                         if (jdk != null) addRegularDependency(jdk)
                                         sourceSet.dependsOn.forEach { addDependsOnDependency(sourceModules.getValue(it)) }
+                                        sourceSet.friendOf.forEach { addFriendDependency(sourceModules.getValue(it)) }
                                         addSourceRoots(view.sourceRoots(sourceSet, includeJava = isJvm))
                                     }.build()
                             sourceModules[sourceSet.name] = module
@@ -512,6 +513,8 @@ internal class ModelView(
                 if (!visited.add(name)) return
                 val sourceSet = sourceSetsByName[name] ?: error("SourceSet $name が ProjectModel に無い")
                 sourceSet.dependsOn.forEach(::visit)
+                // friend は friend 依存として参照するので、先に作る
+                sourceSet.friendOf.forEach(::visit)
                 add(sourceSet)
             }
             compilation.sourceSets.forEach(::visit)

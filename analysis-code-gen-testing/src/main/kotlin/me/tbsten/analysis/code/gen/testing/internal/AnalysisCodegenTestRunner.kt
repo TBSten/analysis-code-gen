@@ -249,6 +249,7 @@ internal object AnalysisCodegenTestRunner {
                     javaSourceRoots = listOf("src/${ss.name}/java"),
                     dependsOn = ss.dependsOn.filter { it in names },
                     upstreamGeneratedRoots = closure(ss.name, sourceSets).drop(1).map { "${outputBase(it)}/kotlin" },
+                    friendOf = ss.friendOf.filter { it in names },
                 )
             }
         // 依存の末端（どこからも dependsOn されない SourceSet）ごとに Compilation を 1 つ作る
@@ -269,7 +270,8 @@ internal object AnalysisCodegenTestRunner {
                             platformOf(leaf.name).takeIf { it != PlatformKind.Common } ?: PlatformKind.Jvm
                         },
                     defaultSourceSet = leaf.name,
-                    sourceSets = closure(leaf.name, sourceSets),
+                    // friend の SourceSet も KaSourceModule として要るので、Compilation の SourceSet に足す（KMP-15）
+                    sourceSets = (closure(leaf.name, sourceSets) + leaf.friendOf.filter { it in names }).distinct(),
                     classpath = classpath.map { it.absolutePath },
                     friendPaths = emptyList(),
                     jdkHome = System.getProperty("java.home"),
