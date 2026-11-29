@@ -36,3 +36,6 @@ dependencies {
     "analysisCodeGenJvmMainSourceSet"(project(":deferred-processor"))
     "analysisCodeGenIosArm64MainCompilation"(project(":deferred-processor"))
 }
+
+// 生成物しか無いテスト Compilation（テストのコードは書いていない）でも、Gradle 9 の「テストが見つからない」で落ちないようにする
+tasks.withType<Test>().configureEach { failOnNoDiscoveredTests = false }

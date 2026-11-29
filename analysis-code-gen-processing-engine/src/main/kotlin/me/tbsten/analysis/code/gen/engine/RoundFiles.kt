@@ -102,12 +102,26 @@ internal class RoundFiles(
     /** rootDir からの相対パス（rootDir の外ならそのまま）。 */
     fun rootRelative(file: PsiFile): String {
         val raw = (file.virtualFile?.path ?: file.name).replace('\\', '/')
-        val f = File(raw)
-        return if (f.isAbsolute && f.startsWith(rootDir)) f.relativeTo(rootDir).invariantSeparatorsPath else raw
+        return rootRelativeOf(raw)
     }
 
+    private val rootRelativeFast = RootRelative(rootDir)
+    private val rootRelativeCache = HashMap<String, String>()
+
+    private fun rootRelativeOf(raw: String): String =
+        rootRelativeCache.getOrPut(raw) {
+            rootRelativeFast.fast(raw) ?: File(raw).let { f ->
+                if (f.isAbsolute && f.startsWith(rootDir)) f.relativeTo(rootDir).invariantSeparatorsPath else raw
+            }
+        }
+
     private fun <F : PsiFile> sorted(files: List<F>): List<F> {
-        val keyed = files.map { file -> Triple(file, sourceRelative(rootRelative(file)), rootRelative(file)) }
+        // ⭐️ ファイルごとに相対パスを 1 回だけ求める（全件処理で 1,000 ファイルを毎ラウンド並べ替えるため）
+        val keyed =
+            files.map { file ->
+                val rel = rootRelative(file)
+                Triple(file, sourceRelative(rel), rel)
+            }
         return keyed.sortedWith(compareBy({ it.second }, { it.third })).map { it.first }
     }
 

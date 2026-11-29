@@ -33,7 +33,10 @@ public object EngineEntryPoint {
         log: BiConsumer<String, String>,
     ): Boolean {
         val model = json.decodeFromString(ProjectModel.serializer(), modelJson)
-        val result = AnalysisCodegenEngine().run(EngineRequest(model = model, unitName = unitName, forceFull = forceFull))
+        val result =
+            AnalysisCodegenEngine().run(
+                EngineRequest(model = model, unitName = unitName, forceFull = forceFull, shareProcessorClassLoaders = true),
+            )
         result.diagnostics.forEach { d ->
             val severity =
                 when (d.severity) {

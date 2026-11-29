@@ -29,7 +29,7 @@ KSP の API では、関数の本体や式は読めません。Hybrid API を使
 
 `KaSymbol` や `KaType` は、ブロックの外では使えません。必要な情報は文字列などに変えてから返します。
 
-```kotlin
+```kotlin title="hybrid-processor/src/main/kotlin/com/example/hybrid/HybridPitfall.kt"
 val symbol = function.withAnalysis { it } // ブロックの外で触ると例外
 ```
 

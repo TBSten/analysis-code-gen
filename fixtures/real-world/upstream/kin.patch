@@ -1,0 +1,116 @@
+diff --git a/integration-tests/ksp-companion/build.gradle.kts b/integration-tests/ksp-companion/build.gradle.kts
+index fb0b298..45c278a 100644
+--- a/integration-tests/ksp-companion/build.gradle.kts
++++ b/integration-tests/ksp-companion/build.gradle.kts
+@@ -2,11 +2,14 @@ plugins {
+     id("kotlin-inject.multiplatform")
+     id("kotlin-inject.detekt")
+     id("kotlin-inject.merge-tests")
+-    id("com.google.devtools.ksp")
++    id("me.tbsten.analysis.code.gen")
+ }
+ 
+-dependencies {
+-    addAllKspTargets(kotlin, project(":kotlin-inject-compiler:kotlin-inject-compiler-ksp"))
++// Bridge: KSP の addAllKspTargets（各ターゲットの main）と kspJvmTest に当たる、全 Compilation への付与
++analysisCodeGen {
++    compilations {
++        all { processor(project(":kotlin-inject-compiler:kotlin-inject-compiler-ksp")) }
++    }
+ }
+ 
+ kotlin {
+@@ -15,7 +18,6 @@ kotlin {
+     sourceSets {
+         commonMain {
+             kotlin.srcDir("../common-companion/src/main/kotlin")
+-            kotlin.srcDir("build/generated/ksp/metadata/commonMain/kotlin")
+             dependencies {
+                 implementation(project(":kotlin-inject-runtime-kmp"))
+                 implementation(project(":integration-tests:module"))
+@@ -37,6 +39,6 @@ kotlin {
+     }
+ }
+ 
+-ksp {
++analysisCodeGen {
+     arg("me.tatarka.inject.generateCompanionExtensions", "true")
+ }
+diff --git a/integration-tests/ksp/build.gradle.kts b/integration-tests/ksp/build.gradle.kts
+index f14ec49..e1ada34 100644
+--- a/integration-tests/ksp/build.gradle.kts
++++ b/integration-tests/ksp/build.gradle.kts
+@@ -2,12 +2,14 @@ plugins {
+     id("kotlin-inject.multiplatform")
+     id("kotlin-inject.detekt")
+     id("kotlin-inject.merge-tests")
+-    id("com.google.devtools.ksp")
++    id("me.tbsten.analysis.code.gen")
+ }
+ 
+-dependencies {
+-    addAllKspTargets(kotlin, project(":kotlin-inject-compiler:kotlin-inject-compiler-ksp"))
+-    kspJvmTest(project(":kotlin-inject-compiler:kotlin-inject-compiler-ksp"))
++// Bridge: KSP の addAllKspTargets（各ターゲットの main）と kspJvmTest に当たる、全 Compilation への付与
++analysisCodeGen {
++    compilations {
++        all { processor(project(":kotlin-inject-compiler:kotlin-inject-compiler-ksp")) }
++    }
+ }
+ 
+ kotlin {
+@@ -16,7 +18,6 @@ kotlin {
+     sourceSets {
+         commonMain {
+             kotlin.srcDir("../common/src/main/kotlin")
+-            kotlin.srcDir("build/generated/ksp/metadata/commonMain/kotlin")
+             dependencies {
+                 implementation(project(":kotlin-inject-runtime-kmp"))
+                 implementation(project(":integration-tests:module"))
+@@ -71,6 +72,6 @@ java {
+     }
+ }
+ 
+-ksp {
++analysisCodeGen {
+     arg("me.tatarka.inject.enableJavaxAnnotations", "true")
+ }
+diff --git a/integration-tests/module/build.gradle.kts b/integration-tests/module/build.gradle.kts
+index dac0d18..7bb2852 100644
+--- a/integration-tests/module/build.gradle.kts
++++ b/integration-tests/module/build.gradle.kts
+@@ -1,28 +1,22 @@
+-import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
+-
+ plugins {
+     id("kotlin-inject.multiplatform")
+     id("kotlin-inject.detekt")
+-    id("com.google.devtools.ksp")
++    id("me.tbsten.analysis.code.gen")
+ }
+ 
+-dependencies {
+-    kspCommonMainMetadata(project(":kotlin-inject-compiler:kotlin-inject-compiler-ksp"))
++// Bridge: KSP の kspCommonMainMetadata と同じく commonMain に 1 回だけ付ける
++analysisCodeGen {
++    sourceSets {
++        commonMain { processor(project(":kotlin-inject-compiler:kotlin-inject-compiler-ksp")) }
++    }
+ }
+ 
+ kotlin {
+     sourceSets {
+         commonMain {
+-            kotlin.srcDir("build/generated/ksp/metadata/commonMain/kotlin")
+             dependencies {
+                 implementation(project(":kotlin-inject-runtime-kmp"))
+             }
+         }
+     }
+ }
+-
+-tasks.withType(KotlinCompilationTask::class.java).configureEach {
+-    if(name != "kspCommonMainKotlinMetadata") {
+-        dependsOn("kspCommonMainKotlinMetadata")
+-    }
+-}

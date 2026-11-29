@@ -153,9 +153,26 @@ internal class OutputTransaction(
         )
     }
 
+    private val rootRelative = RootRelative(rootDir)
+
+    /** 生成物の置き場（staging・出力）ごとの、パスの接頭辞の判定と、依存キーに付ける接頭辞。 */
+    private val generatedBases: List<Pair<RootRelative, String>> by lazy {
+        OutputKind.entries.flatMap { kind ->
+            listOf(stagingDir(kind), outputDir(kind)).map { base ->
+                RootRelative(base) to
+                    DirtyFileCalculator.GENERATED_PREFIX + kind.dirName + "/"
+            }
+        }
+    }
+
     /** 依存するファイルのキー。ソースは rootDir 相対のパス、この実行単位の生成物（staging・出力）は `@out:<出力のキー>`。 */
     private fun dependencyKey(file: PsiFile): String {
         val raw = (file.virtualFile?.path ?: file.name).replace('\\', '/')
+        // ⭐️ 絶対パスなら文字列の接頭辞で決める（File の startsWith・relativeTo は 1 ファイルごとに確保が多く、1,000 ファイルで目立つ。ACG-86）
+        if (raw.startsWith("/")) {
+            for ((base, prefix) in generatedBases) base.fast(raw)?.let { return prefix + it }
+            rootRelative.fast(raw)?.let { return it }
+        }
         val f = File(raw).let { if (it.isAbsolute) it else File(rootDir, raw) }.absoluteFile
         for (kind in OutputKind.entries) {
             for (base in listOf(stagingDir(kind), outputDir(kind))) {
@@ -196,6 +213,21 @@ internal class OutputTransaction(
         synchronized(this) {
             written += entry.key
             staged += entry
+        }
+    }
+
+    /** このラウンドで書いた出力（まだ Round Commit 前）の中身を差し替える。依存・Processor・ラウンドはそのまま（ADR-108）。 */
+    fun replaceStaged(
+        kind: OutputKind,
+        relativePath: String,
+        content: ByteArray,
+    ) {
+        val key = "${kind.dirName}/$relativePath"
+        synchronized(this) {
+            val i = staged.indexOfLast { it.key == key }
+            if (i < 0) return
+            val e = staged[i]
+            staged[i] = Entry(e.kind, e.relativePath, content, e.processorName, e.round, e.dependencies)
         }
     }
 

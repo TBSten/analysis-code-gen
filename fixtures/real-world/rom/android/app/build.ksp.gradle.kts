@@ -26,6 +26,16 @@ kotlin {
     }
 }
 
+ksp {
+    // スキーマ JSON は生成物と一緒に Bridge と比べる（RW-ROM-B2）
+    arg("room.schemaLocation", file("schemas-ksp").absolutePath)
+}
+
+// ⭐️ Debug と Release が同じ schemaLocation を同時に読み書きして壊れる（EOF）のを避けるため、順に流す。B 側にも同じ順を課す
+tasks
+    .matching { it.name == "kspReleaseKotlin" }
+    .configureEach { mustRunAfter(tasks.matching { it.name == "kspDebugKotlin" }) }
+
 dependencies {
     implementation(rw.room.runtime)
     testImplementation(rw.junit)

@@ -4,6 +4,7 @@ package me.tbsten.analysis.code.gen.analysis
 
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.ModificationTracker
+import me.tbsten.analysis.code.gen.processor.HybridExposure
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
 import org.jetbrains.kotlin.analysis.api.lifetime.KaLifetimeToken
 import org.jetbrains.kotlin.analysis.api.platform.lifetime.KaLifetimeTracker
@@ -91,6 +92,8 @@ public object AnalysisLifetimePolicy {
     internal fun isInternalAccess(): Boolean {
         val packages = internalPackages.get().orEmpty()
         if (packages.isEmpty()) return false
+        // ⭐️ Hybrid API を通っていなければ、Processor が AA の値を持ち出すことは無いので、スタックを調べずに許す（ADR-101）
+        if (!HybridExposure.isExposed) return true
         val caller =
             StackWalker.getInstance().walk { frames ->
                 frames

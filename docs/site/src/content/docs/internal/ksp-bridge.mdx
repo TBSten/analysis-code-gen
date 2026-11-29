@@ -1,6 +1,7 @@
 ---
 title: KSP Bridge の仕組み
 description: 既存の KSP Processor が、Native の Processor と同じエンジンで動く仕組みです。
+fixture: .
 ---
 
 :::note[レビューで判断してほしいこと]
@@ -65,9 +66,11 @@ Processor の依存（Gradle の 1 つの座標）ごとに決めます。
 
 既定の `Compatible` モードでは、`getAllFiles()` が KSP2 と同じく「その Compilation の全ソース」になります。
 
-```kotlin
+```kotlin title="fixtures/docs/migration/kmp-mode-app/build.gradle.kts"
 analysisCodeGen {
-    kspBridge { processingMode = KspProcessingMode.SourceSet }
+    kspBridge {
+        processingMode = KspProcessingMode.SourceSet
+    }
 }
 ```
 
@@ -77,10 +80,10 @@ analysisCodeGen {
 
 KSP API の実装は、KSP2 2.3.14 から移植します。移植したファイルは、上流のヘッダの直後に出所の 3 行を書き、`porting/ksp/port-map.csv` に記録します。
 
-```kotlin
-// Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/FileCache.kt
+```kotlin title="analysis-code-gen-ksp-bridge/src/main/kotlin/me/tbsten/analysis/code/gen/ksp/bridge/common/PersistentMap.kt"
+// Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/common/PersistentMap.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: パッケージ名を変更。キャッシュの寿命を解析セッション単位に変更。
+// Modifications: パッケージ名のみ変更
 ```
 
 出所の書き漏れは CI の検査で落ちます。書き方はリポジトリの `.claude/rules/porting.md` にあります。

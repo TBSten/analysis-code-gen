@@ -82,3 +82,64 @@ tasks.withType<Test>().configureEach {
         resultsDir.resolve("unexpected-pass").deleteRecursively()
     }
 }
+
+// テストクラスの分割実行（ACG-86、ADR-106）: -Pacg.testShard=i/n で、テストクラスを n 個に分け、i 番目だけを流す。
+// CI の e2e-tests が 1 つの JVM で 30 分を超えて timeout に近づいたので、job を n 個に分けて並列に流す。
+// 分け方: クラスの重み（ソースの有効な case( の数 + 4。保留は数えない。1 ファイルに複数のクラスがあれば等分。テストでない補助のクラスは 0）が大きい順に、いまの合計が最も小さい分割へ入れていく。
+// + 4 はクラスごとの固定費（フィクスチャのビルドなど）。ケースが 1 つのクラスも 0.5〜1.5 分かかるため、ケース数だけだと偏った（ACG-86 の最初の実測: 分割ごとの test が 15 / 5 / 5 分）
+// 入力（テストのソースとクラス）だけで決まるので、どの job でも同じ分け方になり、n 個を全部流せば分割しないときと同じになる。
+// 入力が変わらないときだけキャッシュに載るよう、分割の指定をタスクの入力にする
+val testShard = providers.gradleProperty("acg.testShard")
+
+tasks.withType<Test>().configureEach {
+    val spec = testShard.orNull ?: return@configureEach
+    inputs.property("acg.testShard", spec)
+    val parts = spec.split("/")
+    require(parts.size == 2 && parts[0].toIntOrNull() != null && parts[1].toIntOrNull() != null) {
+        "acg.testShard は i/n（0 <= i < n）で書く: '$spec'"
+    }
+    val index = parts[0].toInt()
+    val count = parts[1].toInt()
+    require(count > 0 && index in 0 until count) { "acg.testShard は i/n（0 <= i < n）で書く: '$spec'" }
+    val sourceDirs = project.extensions.getByType<SourceSetContainer>()["test"].allSource.srcDirs
+    // 分割の中にクラスが 1 つも無くても落とさない（クラスが少ないモジュールに n を大きく指定したとき）
+    filter.isFailOnNoMatchingTests = false
+    doFirst {
+        val classes = mutableListOf<String>()
+        testClassesDirs.asFileTree.visit {
+            val path = relativePath.pathString
+            if (!isDirectory && path.endsWith(".class") && !path.contains('$')) {
+                classes += path.removeSuffix(".class").replace('/', '.')
+            }
+        }
+        // 重み: ソースの有効な case( の数 + 4。1 つのファイルに複数のテストクラスがあれば、case( の数は等分する。
+        // + 4 はクラスごとの固定費（フィクスチャのビルドなど。ケースが 1 つのクラスも 0.5〜1.5 分かかる）。*Test・*Tests でない補助のクラスは 0
+        val caseLine = Regex("""^\s*case\(""")
+        // 1 ケースが数分かかるクラスは、ファイルの先頭近くに `// shard-weight: <数>` を書いて重みを直接指定する（ADR-110）
+        val explicitWeight = Regex("""^//\s*shard-weight:\s*(\d+)""")
+        val classDecl = Regex("""^(?:internal |public )?(?:class|object) (\w+)""")
+        val weights = mutableMapOf<String, Int>()
+        sourceDirs.filter { it.isDirectory }.forEach { dir ->
+            dir.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { file ->
+                val lines = file.readLines()
+                val pkg = file.parentFile.relativeTo(dir).path.replace(File.separatorChar, '.')
+                val prefix = if (pkg.isEmpty()) "" else "$pkg."
+                val n = lines.firstNotNullOfOrNull { explicitWeight.find(it)?.groupValues?.get(1)?.toInt() }
+                    ?: lines.count { caseLine.containsMatchIn(it) && !it.contains("pending") }
+                val specs = lines.mapNotNull { classDecl.find(it)?.groupValues?.get(1) }.filter { it.endsWith("Test") || it.endsWith("Tests") }
+                specs.forEach { weights["$prefix$it"] = n / specs.size + 4 }
+            }
+        }
+        val load = IntArray(count)
+        val mine = mutableListOf<String>()
+        classes.sortedWith(compareBy({ -(weights[it] ?: 0) }, { it })).forEach { name ->
+            val target = load.indices.minByOrNull { load[it] }!!
+            load[target] += weights[name] ?: 0
+            if (target == index) mine += name
+        }
+        logger.lifecycle("acg.testShard=$spec: 全 ${classes.size} クラスのうち ${mine.size} クラスを流す（重み ${load.joinToString("/")}）")
+        // includeTestsMatching が 1 つも無いと全部流れてしまうので、どれにも当たらない名前を入れる
+        if (mine.isEmpty()) filter.includeTestsMatching("acg.testShard.NoSuchClass")
+        mine.forEach { filter.includeTestsMatching(it) }
+    }
+}

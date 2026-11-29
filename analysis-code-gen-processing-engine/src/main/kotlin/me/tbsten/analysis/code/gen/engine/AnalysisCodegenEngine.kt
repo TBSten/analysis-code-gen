@@ -24,7 +24,14 @@ public class AnalysisCodegenEngine(
             requireNotNull(request.model.units.firstOrNull { it.name == request.unitName }) {
                 "実行単位 ${request.unitName} がモデルに無い。ある単位: ${request.model.units.map { it.name }}"
             }
-        return UnitRun(components, request.model, unit, request.extraComponents, request.forceFull).run()
+        return UnitRun(
+            components,
+            request.model,
+            unit,
+            request.extraComponents,
+            request.forceFull,
+            request.shareProcessorClassLoaders,
+        ).run()
     }
 }
 
@@ -39,6 +46,11 @@ public data class EngineRequest(
      * （[InstanceProcessorComponent]、ADR-061）。
      */
     val extraComponents: List<ProcessorComponent> = emptyList(),
+    /**
+     * KSP の Processor の ClassLoader を、同じエンジンの次の実行単位・次のビルドでも使い回す（KSP2 の `IsolatedClassLoaderCache` と同じ。ADR-112）。
+     * 同じプロセスで何度も動かす Gradle の daemon だけが `true` にする。テストや CLI は実行ごとに読み直す。
+     */
+    val shareProcessorClassLoaders: Boolean = false,
 )
 
 @InternalAnalysisCodegenApi

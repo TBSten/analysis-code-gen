@@ -48,7 +48,7 @@ flowchart LR
 
 ラウンドの入力には、目的の違うファイル集合が並んでいます。
 
-```kotlin
+```kotlin title="builder-processor/src/main/kotlin/com/example/builder/RoundFileSets.kt"
 context.allFiles          // 処理対象の Kotlin ファイル全部
 context.newFiles          // このラウンドで処理すべきもの
 context.sourceSet.visibleFiles // 解析で見える上流のファイルも含めたもの

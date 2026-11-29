@@ -88,8 +88,13 @@ internal class UnitIncremental(
 
     private fun resolve(path: String): File = File(path).let { if (it.isAbsolute) it else File(rootDir, path) }
 
+    private val rootRelative = RootRelative(rootDir)
+
     private fun relative(file: File): String =
-        file.absoluteFile.let { if (it.startsWith(rootDir)) it.relativeTo(rootDir).invariantSeparatorsPath else it.invariantSeparatorsPath }
+        file.absoluteFile.let { abs ->
+            rootRelative.fast(abs.invariantSeparatorsPath)
+                ?: if (abs.startsWith(rootDir)) abs.relativeTo(rootDir).invariantSeparatorsPath else abs.invariantSeparatorsPath
+        }
 
     private fun sourceFiles(roots: List<String>): List<File> =
         roots
@@ -97,7 +102,9 @@ internal class UnitIncremental(
             .filter { it.isDirectory }
             .flatMap { dir -> dir.walkTopDown().filter { it.isFile && it.extension in SOURCE_EXTENSIONS }.toList() }
             .distinct()
-            .sortedBy(::relative)
+            .map { it to relative(it) } // ⭐️ sortedBy は比べるたびに selector を呼ぶので、先に 1 回だけ求める
+            .sortedBy { it.second }
+            .map { it.first }
 
     /** 外から見えるクラスパスの要素のうち、プロジェクト内の依存（キー → ファイル）。 */
     private fun projectEntries(): Map<String, File> =
@@ -163,13 +170,20 @@ internal class UnitIncremental(
                 override val sources: Set<String> = current.sources.keys
 
                 override fun read(path: String): String? =
-                    if (path in
-                        sources
-                    ) {
-                        runCatching { resolve(path).readText() }.getOrNull()
+                    if (path in sources) {
+                        // ⭐️ readText は 1 ファイルで 8KB 級のバッファを何本も作る。1,000 ファイルで GC の負荷になるので 1 回の読みで済ませる（MEM-03）
+                        runCatching {
+                            String(
+                                java.nio.file.Files
+                                    .readAllBytes(resolve(path).toPath()),
+                                Charsets.UTF_8,
+                            )
+                        }.getOrNull()
                     } else {
                         null
                     }
+
+                override fun hashOf(path: String): String? = current.sources[path]
             }
         return processors.mapNotNull { p ->
             val participant = p.incremental ?: return@mapNotNull null

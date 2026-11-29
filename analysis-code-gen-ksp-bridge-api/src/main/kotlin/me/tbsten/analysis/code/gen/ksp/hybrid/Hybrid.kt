@@ -7,6 +7,7 @@ import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSType
 import me.tbsten.analysis.code.gen.processor.ExperimentalAnalysisCodegenApi
+import me.tbsten.analysis.code.gen.processor.HybridExposure
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.symbols.KaDeclarationSymbol
@@ -70,7 +71,11 @@ private fun hybridAccessOf(
     target: Any,
     kind: String,
 ): HybridAnalysisAccess {
-    if (target is HybridAnalysisAccess) return target
+    if (target is HybridAnalysisAccess) {
+        // ⭐️ Processor に AA の値が渡りうる印（ADR-101）
+        HybridExposure.markExposed()
+        return target
+    }
     if (isBridgeObject(target)) {
         throw UnsupportedHybridConversionException(
             "この $kind（${target.javaClass.simpleName}）は AA のシンボル・型・ファイルに 1:1 で対応しないため、withAnalysis は使えません",

@@ -22,19 +22,74 @@ import java.io.File
  * KSP2 と同じ dirty の集合にする（BINC-03）には、記録を名前（scope + name）の単位まで細かくする必要がある。ここは「正しい」が目的。
  */
 internal class BridgeNameReferenceParticipant : IncrementalParticipant {
+    /** 識別子の文字列は表で 1 つだけ持ち、ファイルごとの記録は番号の配列で持つ（保持量が約 1/10。MEM-03、ACG-86）。 */
+    private val table = NameTable()
+
     private var previous: Map<String, FileNames>? = null
-    private var inputs: IncrementalInputs? = null
-    private val current: Map<String, FileNames> by lazy {
-        val reader = inputs ?: return@lazy emptyMap()
-        reader.sources.associateWith { path -> FileNames.of(path, reader.read(path).orEmpty()) }
+
+    /**
+     * 今回の全ソースの名前。ラウンドの処理と重ねるため、[load] で別スレッドの計算を始める（ACG-86）。
+     * 結果が要る [expandDirtyFiles]・[save] で待つ。ファイルごとの結果は他に依存しないので、順番や並列の度合いで変わらない。
+     */
+    private var scan: java.util.concurrent.CompletableFuture<Map<String, FileNames>>? = null
+
+    private val current: Map<String, FileNames>
+        get() =
+            try {
+                scan?.join() ?: emptyMap()
+            } catch (e: java.util.concurrent.CompletionException) {
+                throw e.cause ?: e
+            }
+
+    /**
+     * 全ソースの名前を求める。前回の記録と内容の指紋が同じファイルは、読み直しも名前の抽出もせず前回の記録を使う（ACG-86）。
+     * 指紋はエンジンが入力の記録に使うハッシュ（[IncrementalInputs.hashOf]）。ファイルごとの結果は他に依存しない。
+     *
+     * 1 本のスレッドで順に処理する。並列にすると 1,000 ファイルで ForkJoin のタスクと各スレッドの割り当て領域が増え、
+     * ピークヒープ（MEM-03）が KSP2 より大きくなった。1 ファイル 数十 µs なので、ラウンドの処理と重ねるだけで十分。
+     */
+    private fun scanAll(
+        reader: IncrementalInputs,
+        before: Map<String, FileNames>?,
+    ): Map<String, FileNames> {
+        val result = LinkedHashMap<String, FileNames>(reader.sources.size * 2)
+        for (path in reader.sources) {
+            val hash = reader.hashOf(path)
+            val old = before?.get(path)
+            result[path] =
+                if (old != null && hash != null && old.fingerprint == hash) {
+                    old
+                } else {
+                    val text = reader.read(path).orEmpty()
+                    FileNames.of(path, text, hash ?: FileNames.fingerprintOf(text), table)
+                }
+        }
+        return result
+    }
+
+    private fun startScan(
+        inputs: IncrementalInputs,
+        before: Map<String, FileNames>?,
+    ): java.util.concurrent.CompletableFuture<Map<String, FileNames>> {
+        val future = java.util.concurrent.CompletableFuture<Map<String, FileNames>>()
+        Thread({
+            try {
+                future.complete(scanAll(inputs, before))
+            } catch (e: Throwable) {
+                future.completeExceptionally(e)
+            }
+        }, "acg-bridge-name-scan").apply { isDaemon = true }.start()
+        return future
     }
 
     override fun load(
         stateDir: File,
         inputs: IncrementalInputs,
     ) {
-        this.inputs = inputs
-        previous = readState(File(stateDir, STATE_FILE))
+        val before = readState(File(stateDir, STATE_FILE))
+        previous = before
+        // ラウンドの処理と重ねるため、別スレッドで始める
+        scan = startScan(inputs, before)
     }
 
     override fun expandDirtyFiles(
@@ -43,32 +98,51 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
     ): Set<String>? {
         val before = previous ?: return null
         val seeds = changed + removed
+        val current = current
         // 前回も今回も無いファイル（たとえば Scope の外）の名前は無視する
-        val seedNames = linkedSetOf<String>()
+        val seedNames = java.util.BitSet()
         for (path in seeds) {
             val old = before[path]
             val now = current[path]
             if (old?.usesOperators == true || now?.usesOperators == true) return null
-            old?.let { seedNames += it.declared }
-            now?.let { seedNames += it.declared }
+            old?.declared?.forEach(seedNames::set)
+            now?.declared?.forEach(seedNames::set)
+        }
+        // 名前 → その名前を書いているファイル（今回・前回のどちらでも）。閉包を、全ファイルを何度も走査せず、名前ごとの幅優先でたどるため（ACG-86）
+        val mentionedBy = arrayOfNulls<MutableList<String>>(table.size)
+
+        fun addMention(
+            name: Int,
+            path: String,
+        ) = (mentionedBy[name] ?: ArrayList<String>(2).also { mentionedBy[name] = it }).add(path)
+        for ((path, now) in current) {
+            if (path in seeds) continue
+            for (name in now.mentioned) addMention(name, path)
+            before[path]?.mentioned?.forEach { name -> if (!now.mentions(name)) addMention(name, path) }
         }
         val dirty = linkedSetOf<String>()
-        val known = linkedSetOf<String>().apply { addAll(seedNames) }
-        var frontier: Set<String> = seedNames
+        val known = seedNames.clone() as java.util.BitSet
+        val queue = ArrayDeque<Int>()
+        seedNames.stream().forEach { queue.addLast(it) }
         // dirty になったファイルが宣言する名前を書いているファイルも dirty にする、を新しい名前が出なくなるまで繰り返す
-        while (frontier.isNotEmpty()) {
-            val discovered = linkedSetOf<String>()
-            for ((path, now) in current) {
-                if (path in seeds || path in dirty) continue
-                val old = before[path]
-                if (now.mentioned.any { it in frontier } || old?.mentioned?.any { it in frontier } == true) {
-                    dirty += path
-                    discovered += now.declared
-                    old?.let { discovered += it.declared }
+        while (queue.isNotEmpty()) {
+            val name = queue.removeFirst()
+            for (path in mentionedBy[name].orEmpty()) {
+                if (!dirty.add(path)) continue
+                val discovered = current.getValue(path).declared
+                for (next in discovered) {
+                    if (!known.get(next)) {
+                        known.set(next)
+                        queue.addLast(next)
+                    }
+                }
+                before[path]?.declared?.forEach { next ->
+                    if (!known.get(next)) {
+                        known.set(next)
+                        queue.addLast(next)
+                    }
                 }
             }
-            frontier = discovered - known
-            known += frontier
         }
         return dirty
     }
@@ -76,21 +150,25 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
     override fun save(stateDir: File) {
         stateDir.mkdirs()
         val tmp = File(stateDir, "$STATE_FILE.tmp")
-        tmp.writeText(
-            buildString {
-                appendLine(FORMAT)
-                for ((path, names) in current.toSortedMap()) {
-                    appendLine(
-                        listOf(
-                            path,
-                            if (names.usesOperators) "1" else "0",
-                            names.declared.sorted().joinToString(","),
-                            names.mentioned.sorted().joinToString(","),
-                        ).joinToString("\t"),
-                    )
-                }
-            },
-        )
+        // ⭐️ 全ファイル分を 1 つの文字列に組み立てず、書きながら出す（1,000 ファイルで 1 ビルドに数十 MB の確保が減る。MEM-03、ACG-86）
+        tmp.bufferedWriter().use { out ->
+            out.appendLine(FORMAT)
+            for ((path, names) in current.toSortedMap()) {
+                out.append(path).append('\t')
+                out.append(if (names.usesOperators) "1" else "0").append('\t')
+                names.declared
+                    .map(table::nameOf)
+                    .sorted()
+                    .joinTo(out, ",")
+                out.append('\t')
+                names.mentioned
+                    .map(table::nameOf)
+                    .sorted()
+                    .joinTo(out, ",")
+                out.append('\t').append(names.fingerprint)
+                out.appendLine()
+            }
+        }
         java.nio.file.Files.move(
             tmp.toPath(),
             File(stateDir, STATE_FILE).toPath(),
@@ -106,37 +184,64 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
             val cols = line.split('\t')
             cols[0] to
                 FileNames(
-                    declared =
-                        cols
-                            .getOrElse(2) { "" }
-                            .split(',')
-                            .filter { it.isNotEmpty() }
-                            .toSet(),
-                    mentioned =
-                        cols
-                            .getOrElse(3) { "" }
-                            .split(',')
-                            .filter { it.isNotEmpty() }
-                            .toSet(),
+                    declared = table.idsOf(cols.getOrElse(2) { "" }),
+                    mentioned = table.idsOf(cols.getOrElse(3) { "" }),
                     usesOperators = cols.getOrElse(1) { "0" } == "1",
+                    fingerprint = cols.getOrElse(4) { "" },
                 )
         }
     }
 
-    /** 1 ファイルが宣言する名前・書いている名前。 */
+    /** 識別子の文字列と番号の対応。文字列は 1 つだけ持つ。書き込むのは [load] の後の 1 本のスレッドだけで、読むのはその完了を待ったあと。 */
+    internal class NameTable {
+        private val ids = HashMap<String, Int>(4096)
+        private val names = ArrayList<String>(4096)
+        val size: Int get() = names.size
+
+        fun idOf(name: String): Int = ids.getOrPut(name) { names.add(name).let { names.size - 1 } }
+
+        fun nameOf(id: Int): String = names[id]
+
+        /** `,` 区切りの名前を、重複を除いた昇順の番号の配列にする。 */
+        fun idsOf(joined: String): IntArray =
+            joined
+                .split(',')
+                .filter { it.isNotEmpty() }
+                .map(::idOf)
+                .toIntArray()
+                .sortedDistinct()
+    }
+
+    /** 1 ファイルが宣言する名前・書いている名前（どちらも [NameTable] の番号を、昇順・重複なしで並べたもの）。 */
     internal class FileNames(
-        val declared: Set<String>,
-        val mentioned: Set<String>,
+        val declared: IntArray,
+        val mentioned: IntArray,
         val usesOperators: Boolean,
+        /** ソースの内容の指紋。前回と同じなら名前を抽出し直さない。 */
+        val fingerprint: String,
     ) {
+        fun mentions(name: Int): Boolean = java.util.Arrays.binarySearch(mentioned, name) >= 0
+
         companion object {
+            fun fingerprintOf(text: String): String =
+                java.security.MessageDigest
+                    .getInstance("SHA-1")
+                    .digest(text.toByteArray(Charsets.UTF_8))
+                    .let {
+                        java.util.HexFormat
+                            .of()
+                            .formatHex(it)
+                    }
+
             fun of(
                 path: String,
                 text: String,
+                fingerprint: String,
+                table: NameTable,
             ): FileNames {
                 val code = stripCommentsAndLiterals(text)
-                val mentioned = IDENTIFIER.findAll(text).map { it.value }.toSet() - KEYWORDS
-                val declared = linkedSetOf<String>()
+                val mentioned = identifiers(text, table)
+                val declared = ArrayList<String>()
                 TYPE_DECLARATION.findAll(code).forEach { declared += it.groupValues[2] }
                 if (path.endsWith(".kt") || path.endsWith(".kts")) {
                     topLevel(code).let { top ->
@@ -144,8 +249,49 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
                         PROPERTY_DECLARATION.findAll(top).forEach { declared += it.groupValues[1] }
                     }
                 }
-                return FileNames(declared - KEYWORDS, mentioned, OPERATOR.containsMatchIn(code))
+                val declaredIds =
+                    declared
+                        .filter { it !in KEYWORDS }
+                        .map(table::idOf)
+                        .toIntArray()
+                        .sortedDistinct()
+                return FileNames(declaredIds, mentioned, OPERATOR.containsMatchIn(code), fingerprint)
             }
+
+            /**
+             * 書いている識別子（`[A-Za-z_][A-Za-z0-9_]*`）の番号の配列（昇順・重複なし）。キーワードは除く。
+             * 正規表現の findAll は識別子 1 個ごとに MatchResult と文字列を作るので、手で走査し、文字列は [table] で共有する。
+             * 同じ識別子は多くのファイルに出る（型名・パッケージ名）。HashSet ではなく番号の配列にして、記録の保持量（MEM-03）を減らす。
+             */
+            private fun identifiers(
+                text: String,
+                table: NameTable,
+            ): IntArray {
+                var found = IntArray(256)
+                var count = 0
+                val n = text.length
+                var i = 0
+                while (i < n) {
+                    val c = text[i]
+                    if (isIdentifierStart(c)) {
+                        var j = i + 1
+                        while (j < n && isIdentifierPart(text[j])) j++
+                        val name = text.substring(i, j)
+                        if (name !in KEYWORDS) {
+                            if (count == found.size) found = found.copyOf(count * 2)
+                            found[count++] = table.idOf(name)
+                        }
+                        i = j
+                    } else {
+                        i++
+                    }
+                }
+                return found.sortedDistinct(count)
+            }
+
+            private fun isIdentifierStart(c: Char): Boolean = c in 'a'..'z' || c in 'A'..'Z' || c == '_'
+
+            private fun isIdentifierPart(c: Char): Boolean = isIdentifierStart(c) || c in '0'..'9'
 
             /** コメントと文字列・文字リテラルの中身を空白にする（改行は残す）。 */
             private fun stripCommentsAndLiterals(text: String): String {
@@ -226,9 +372,7 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
 
     private companion object {
         const val STATE_FILE = "name-references.tsv"
-        const val FORMAT = "acg-bridge-names-1"
-
-        val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
+        const val FORMAT = "acg-bridge-names-3"
 
         /** `class` `interface` `object` `typealias`（Kotlin）、`enum` `record` `@interface`（Java）の名前。 */
         val TYPE_DECLARATION = Regex("""\b(class|interface|object|typealias|enum|record)\s+([A-Za-z_][A-Za-z0-9_]*)""")
@@ -294,4 +438,12 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
                 "void",
             )
     }
+}
+
+/** 先頭の [length] 個を昇順にして重複を除いた、新しい配列。 */
+private fun IntArray.sortedDistinct(length: Int = size): IntArray {
+    java.util.Arrays.sort(this, 0, length)
+    var unique = 0
+    for (i in 0 until length) if (i == 0 || this[i] != this[i - 1]) this[unique++] = this[i]
+    return copyOf(unique)
 }

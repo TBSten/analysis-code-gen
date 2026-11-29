@@ -142,6 +142,17 @@ public interface OutputSink {
     )
 
     /**
+     * このラウンドで [write] した出力の中身を差し替える（依存はそのまま）。同じラウンドで同じパスを 2 回作ったとき、
+     * KSP2 では例外の file へ直接書き直した内容が最終の中身になる。Bridge は staging 上のその内容を、Round Commit の前に
+     * ここで取り込む（ADR-108）。このラウンドで書いていないパスなら何もしない。
+     */
+    public fun replace(
+        kind: OutputKind,
+        relativePath: String,
+        content: ByteArray,
+    )
+
+    /**
      * [relativePath] の出力が Round Commit で置かれる staging 上のファイル（絶対パス）。KSP の
      * `FileAlreadyExistsException.file` に使う。前のラウンドで書いた出力なら中身があり、そこへ直接書いた内容は
      * Build Commit で出力ディレクトリへ移る（KSP2 で例外の file に書き直す Processor との互換。ADR-069）。
@@ -170,6 +181,13 @@ public interface AnalysisAccess {
     public val sourceModule: KaSourceModule
     public val libraryModules: List<KaLibraryModule>
 
+    /**
+     * この実行単位の SourceSet に、Common 以外の SourceSet が（直接・間接に）`dependsOn` しているか。
+     * Common の SourceSet が下流の具体的なプラットフォームの上に置かれているなら true。この SourceSet だけで Compilation を
+     * 組んでいる（下流が無い）ときは false で、Bridge は Compilation のプラットフォームで見せてよい（ADR-107・109）。
+     */
+    public val hasPlatformDependents: Boolean
+
     public fun <R> analyze(
         element: KtElement,
         block: KaSession.() -> R,
@@ -184,6 +202,12 @@ public interface IncrementalInputs {
 
     /** [path] の中身。Scope に無い・読めないときは null。 */
     public fun read(path: String): String?
+
+    /**
+     * [path] の中身のハッシュ。エンジンが入力の記録（今回の [sources]）にもう計算したものなので、同じ中身かどうかを見るだけなら
+     * [read] で読み直さずにこれを使う（ACG-86）。Scope に無いときは null。
+     */
+    public fun hashOf(path: String): String? = null
 }
 
 /**

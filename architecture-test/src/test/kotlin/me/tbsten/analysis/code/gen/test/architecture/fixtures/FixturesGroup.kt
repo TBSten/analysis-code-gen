@@ -12,7 +12,7 @@ private const val COMMON_FIXTURES = "fixtures/projects/{android,java,jvm,jvm-mul
 private const val REAL_WORLD_SAMPLES = "fixtures/real-world/*/*"
 
 /** docs のコード例の出所になるビルド。docs の区分に合わせる（ADR-031） */
-private const val DOC_FIXTURES = "fixtures/docs/{guides,install,migration,quick-start,testing}"
+private const val DOC_FIXTURES = "fixtures/docs/{guides,install,migrate-kct,migration,quick-start,testing}"
 
 fun DeclarationContainerScope.fixturesGroup() = "Fixtures".group {
     summary = "テストと docs が使う独立したビルドとデータ（ADR-027、ADR-031）"
@@ -62,6 +62,21 @@ fun DeclarationContainerScope.fixturesGroup() = "Fixtures".group {
         )
     }
 
+    "RealWorldUpstream".group {
+        summary = "上流 Processor 自身のテストスイートを Bridge で流すための差分と初期化スクリプト（ADR-100）"
+
+        "UpstreamPatch".role {
+            summary = "上流のビルドの KSP を analysisCodeGen に替える差分（git apply で当てる）"
+            documented = false
+            layout { "fixtures/real-world/upstream" / "*.patch".file() }
+        }
+        "UpstreamInitScript".role {
+            summary = "上流のビルドに取得元を足す Gradle の初期化スクリプト"
+            documented = false
+            layout { "fixtures/real-world/init" / "*.init.gradle".ktsFile() }
+        }
+    }
+
     "FixtureBuildSupport".group {
         summary = "フィクスチャの settings が共通で使う settings plugin のビルド"
         documented = false
@@ -77,13 +92,14 @@ fun DeclarationContainerScope.fixturesGroup() = "Fixtures".group {
         summary = "docs のコード例の出所。check_snippets が docs と一致するかを検査する（ADR-031）"
 
         "DocFixtureSource".role {
+            // 移行の前後を並べるビルド（migrate-kct/{before,after}・migration/real-world/<processor>/{before,after}）は 1 段深い
             summary = "docs に載せるコード例のソース"
-            layout { DOC_FIXTURES / "*/src/*/kotlin" / "**" / "*".ktFile() }
+            layout { DOC_FIXTURES / "**/src/*/kotlin" / "**" / "*".ktFile() }
         }
         "DocFixtureServiceRegistration".role {
             summary = "コード例の Processor を ServiceLoader に登録するファイル"
             documented = false
-            layout { DOC_FIXTURES / "*/src/main/resources/META-INF/services" / "*".file() }
+            layout { DOC_FIXTURES / "**/src/main/resources/META-INF/services" / "*".file() }
         }
         "DocFixtureReadme".role {
             summary = "コード例のビルドの説明（どの docs のページに対応するか）"
@@ -95,7 +111,7 @@ fun DeclarationContainerScope.fixturesGroup() = "Fixtures".group {
             documented = false
             layout { "fixtures/docs/*/expected" / "**" / "*".ktFile() }
         }
-        independentBuildFiles("DocFixture", DOC_FIXTURES)
+        independentBuildFiles("DocFixture", DOC_FIXTURES, withGradleProperties = true)
     }
 
     "FixturesReadme".role {

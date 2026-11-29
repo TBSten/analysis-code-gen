@@ -28,6 +28,9 @@ tasks.register("publishFixtureDeps") {
             ":analysis-code-gen-processing-engine",
             ":analysis-code-gen-ksp-bridge-api",
             ":analysis-code-gen-ksp-bridge",
+            // 利用者のテストが依存する testing（TST-07）と、その kct fork
+            ":analysis-code-gen-testing-kct",
+            ":analysis-code-gen-testing",
             ":test-processors:core",
             ":test-processors:ksp",
             ":test-processors:native",

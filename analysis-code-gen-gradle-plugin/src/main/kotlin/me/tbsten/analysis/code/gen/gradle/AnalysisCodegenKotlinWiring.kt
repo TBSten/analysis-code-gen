@@ -26,6 +26,7 @@ import org.gradle.jvm.toolchain.JavaLauncher
 import org.gradle.jvm.toolchain.JavaToolchainService
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.plugins.ide.idea.model.IdeaModel
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinSingleTargetExtension
@@ -411,11 +412,12 @@ internal class AnalysisCodegenKotlinWiring(
             },
         )
         t.runtimeClasspath.from(runtime.runtime)
-        val bridge = runtime.kspBridgeRuntime
+        // Configuration そのものを lambda に捕まえると Configuration Cache に載らない（上流が cache を有効にしている場合）。ファイルの集まりだけを持つ
+        val bridgeFiles = runtime.kspBridgeRuntime.incoming.files
         t.kspBridgeClasspath.from(
             configuration.incoming.artifacts.resolvedArtifacts.map { artifacts ->
                 if (artifacts.any { with(AnalysisCodegenTask) { it.file.hasService(AnalysisCodegenTask.KSP_PROVIDER_SERVICE) } }) {
-                    bridge.incoming.files.files
+                    bridgeFiles.files
                 } else {
                     emptySet()
                 }
@@ -471,6 +473,11 @@ internal class AnalysisCodegenKotlinWiring(
             closure.flatMap { s -> resourceRoots(s) }.distinct(),
         )
         t.freeCompilerArgs.set(compilation.compilerOptions.options.freeCompilerArgs)
+        if (compilation.platformType == KotlinPlatformType.jvm || compilation.platformType == KotlinPlatformType.androidJvm) {
+            (compilation.compilerOptions.options as? KotlinJvmCompilerOptions)?.let { options ->
+                t.jvmTarget.set(options.jvmTarget.map { it.target })
+            }
+        }
         t.compileClasspath.from(compileDependencies(compilation))
         t.projectClasspath.from(projectDependencies(compilation))
         t.rerunTasks.set(project.gradle.startParameter.isRerunTasks)
@@ -505,10 +512,11 @@ internal class AnalysisCodegenKotlinWiring(
 
     /**
      * JVM の Compilation が使う JDK。java の toolchain（kotlin { jvmToolchain() } も同じものを設定する）に従い、
-     * 指定が無ければ Gradle を動かしている JDK になる。Android は android.jar を使うので渡さない（GRD-08）。
+     * 指定が無ければ Gradle を動かしている JDK になる。Android も渡す。android.jar は `javax.annotation.processing.Generated` などの JDK 固有のクラスを
+     * 持たず、KSP2 はこれを JDK から解決する。解決できないと Room が `@Generated` を付けず、生成物が KSP2 と変わる（RW-ROM-B2、ADR-100）。
      */
     private fun jvmLauncher(compilation: KotlinCompilation<*>): Provider<JavaLauncher>? {
-        if (compilation.platformType != KotlinPlatformType.jvm) return null
+        if (compilation.platformType != KotlinPlatformType.jvm && compilation.platformType != KotlinPlatformType.androidJvm) return null
         val toolchains = project.extensions.findByType(JavaToolchainService::class.java) ?: return null
         val java = project.extensions.findByType(JavaPluginExtension::class.java)
         return if (java != null) toolchains.launcherFor(java.toolchain) else toolchains.launcherFor { }
@@ -709,11 +717,14 @@ internal class AnalysisCodegenKotlinWiring(
         val name = variant.javaClass.getMethod("getName").invoke(variant) as String
         val sources = variant.javaClass.getMethod("getSources").invoke(variant)
 
+        // map の lambda はこのクラス（KGP の拡張を持つ）を捕まえない。捕まえると Configuration Cache に載らない（上流が cache を有効にしている場合）
+        val generatedDir = generatedRoot.get().asFile
+
         fun staticDirs(getter: String): Provider<List<File>> {
             val flat = sources.javaClass.getMethod(getter).invoke(sources) ?: return project.provider { emptyList() }
             // AGP の版で Provider<List<Directory>> と Provider<List<Collection<Directory>>> のどちらも返るので、入れ子をたどって集める
             val static = flat.javaClass.getMethod("getStatic").invoke(flat) as Provider<*>
-            return static.map { value -> directories(value).filterNot(::isGenerated).distinct().sorted() }
+            return static.map { value -> flattenDirectories(value).filterNot { it.startsWith(generatedDir) }.distinct().sorted() }
         }
         androidVariantSources[name] = AndroidVariantSources(kotlin = staticDirs("getKotlin"), java = staticDirs("getJava"))
         registerGeneratedDirToVariant(name, sources)
@@ -728,22 +739,20 @@ internal class AnalysisCodegenKotlinWiring(
         variantName: String,
         sources: Any,
     ) {
-        runCatching {
-            val kotlin = sources.javaClass.getMethod("getKotlin").invoke(sources) ?: return
-            val dir = generatedRoot.get().asFile.resolve("${AnalysisCodegenNaming.compilationOutputDir(variantName)}/kotlin")
-            kotlin.javaClass.getMethod("addStaticSourceDirectory", String::class.java).invoke(kotlin, dir.absolutePath)
-        }.onFailure { e ->
-            project.logger.warn("analysisCodeGen: Variant '$variantName' のソースに生成ディレクトリを登録できなかった（${e.javaClass.simpleName}: ${e.message}）")
+        // Kotlin の生成物は kotlin、Java の生成物（Hilt の hilt_aggregated_deps など）は java に足す。java に足さないと javac が生成物を
+        // コンパイルせず、下流のモジュールが集約された Java のクラスを見つけられない（RW-DAG-B2）
+        for ((getter, kind) in listOf("getKotlin" to "kotlin", "getJava" to "java")) {
+            runCatching {
+                val container = sources.javaClass.getMethod(getter).invoke(sources) ?: return@runCatching
+                val dir = generatedRoot.get().asFile.resolve("${AnalysisCodegenNaming.compilationOutputDir(variantName)}/$kind")
+                container.javaClass.getMethod("addStaticSourceDirectory", String::class.java).invoke(container, dir.absolutePath)
+            }.onFailure { e ->
+                project.logger.warn(
+                    "analysisCodeGen: Variant '$variantName' のソースに生成ディレクトリ（$kind）を登録できなかった（${e.javaClass.simpleName}: ${e.message}）",
+                )
+            }
         }
     }
-
-    private fun directories(value: Any?): List<File> =
-        when (value) {
-            is Directory -> listOf(value.asFile)
-            is File -> listOf(value)
-            is Iterable<*> -> value.flatMap(::directories)
-            else -> emptyList()
-        }
 
     /** Android の Compilation は Variant のソースをまとめて 1 つの SourceSet として渡す。 */
     private fun androidSourceSetModel(compilation: KotlinCompilation<*>): SourceSetModel? {
@@ -804,6 +813,14 @@ internal class AnalysisCodegenKotlinWiring(
     ): FileCollection = project.files(generatedRoot.map { it.dir("$outputRel/$kind") }).builtBy(task)
 
     companion object {
+        private fun flattenDirectories(value: Any?): List<File> =
+            when (value) {
+                is Directory -> listOf(value.asFile)
+                is File -> listOf(value)
+                is Iterable<*> -> value.flatMap(::flattenDirectories)
+                else -> emptyList()
+            }
+
         private const val ROOT_CONFIGURATION = "analysisCodeGen"
 
         /** 利用者が自分で適用する Kotlin の plugin。どれも無くて Kotlin が使えるなら AGP の組み込み Kotlin。 */

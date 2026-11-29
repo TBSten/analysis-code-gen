@@ -12,29 +12,33 @@ import java.io.File
  * クラスは [ProcessorClassLoader] で読む。processor-api・AA・Kotlin の標準ライブラリなどエンジンと型を共有するものは親を先に、
  * それ以外（Guava・kotlinx-serialization など Processor が持ち込む依存）は Processor の JAR を先に探す（GRD-20、ADR-085）。
  * サービスの一覧は [classpath] の中だけを見る（エンジンやテストの classpath にある登録を拾わないため）。
+ *
+ * [shared] が true のとき、同じ JAR の組（パス・サイズ・更新時刻が同じ）の読み込み済みのクラスとサービスの一覧を、
+ * 同じエンジンの次の実行単位・次のビルドと共有する（ADR-112）。クラスの共有は [shareClassLoader] を呼んだ component だけ。
  */
 @InternalAnalysisCodegenApi
 public class ClasspathProcessorComponent(
     override val coordinates: String,
     public val classpath: List<File>,
-    parent: ClassLoader = ClasspathProcessorComponent::class.java.classLoader,
+    private val parent: ClassLoader = ClasspathProcessorComponent::class.java.classLoader,
+    private val shared: Boolean = false,
 ) : ProcessorComponent {
-    private val urls = classpath.map { it.toURI().toURL() }.toTypedArray()
+    private val classPath: ProcessorClassPath =
+        if (shared) SharedProcessorClassPaths.obtain(classpath, parent) else ProcessorClassPath(classpath, parent)
 
-    override val classLoader: ClassLoader = ProcessorClassLoader(urls, parent)
+    private var shareClasses = false
 
-    /** 親を持たない、サービスの登録を読むためだけの ClassLoader。 */
-    private val resourceLoader = java.net.URLClassLoader(urls, null)
+    private val ownClassLoader: ClassLoader by lazy { ProcessorClassLoader(classPath.urls, parent) }
+
+    /** この component のクラスの読み込みを、同じ JAR の組を使う他の実行と共有する。[shared] が false なら何もしない。 */
+    public fun shareClassLoader() {
+        shareClasses = shared
+    }
+
+    override val classLoader: ClassLoader get() = if (shareClasses) classPath.sharedClassLoader else ownClassLoader
 
     /** `META-INF/services/<serviceName>` に書かれた実装クラス名（classpath の順、重複なし）。 */
-    public fun serviceClassNames(serviceName: String): List<String> =
-        resourceLoader
-            .getResources("META-INF/services/$serviceName")
-            .toList()
-            .flatMap { url -> url.openStream().bufferedReader().use { it.readLines() } }
-            .map { it.substringBefore('#').trim() }
-            .filter { it.isNotEmpty() }
-            .distinct()
+    public fun serviceClassNames(serviceName: String): List<String> = classPath.serviceClassNames(serviceName)
 
     override fun hasService(serviceName: String): Boolean = serviceClassNames(serviceName).isNotEmpty()
 
@@ -48,6 +52,66 @@ public class ClasspathProcessorComponent(
         }
 
     override fun toString(): String = "ClasspathProcessorComponent($coordinates)"
+}
+
+/**
+ * Processor の JAR の組 1 つ分の、読み込み済みのクラスとサービスの一覧。
+ * [SharedProcessorClassPaths] に置くと、同じエンジンの次の実行で読み直さずに済む（JIT の済んだコードも残る）。
+ */
+internal class ProcessorClassPath(
+    files: List<File>,
+    private val parent: ClassLoader,
+) {
+    val urls: Array<java.net.URL> = files.map { it.toURI().toURL() }.toTypedArray()
+
+    /** 実行をまたいで使い回す ClassLoader。 */
+    val sharedClassLoader: ClassLoader by lazy { ProcessorClassLoader(urls, parent) }
+
+    /** 親を持たない、サービスの登録を読むためだけの ClassLoader。 */
+    private val resourceLoader: java.net.URLClassLoader by lazy { java.net.URLClassLoader(urls, null) }
+
+    private val serviceNames = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+
+    fun serviceClassNames(serviceName: String): List<String> =
+        serviceNames.getOrPut(serviceName) {
+            resourceLoader
+                .getResources("META-INF/services/$serviceName")
+                .toList()
+                .flatMap { url -> url.openStream().bufferedReader().use { it.readLines() } }
+                .map { it.substringBefore('#').trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+        }
+}
+
+/**
+ * [ProcessorClassPath] を JAR の組ごとに覚えておく置き場（ADR-112）。
+ *
+ * Gradle の daemon は、エンジンの ClassLoader を借りて同じものを次の実行単位・次のビルドでも使う（`EngineClassLoaderPool`）。
+ * 置き場はエンジンのクラスに付いているので、その ClassLoader を捨てれば一緒になくなる。KSP2 の `IsolatedClassLoaderCache` と同じ考え方。
+ * 組の鍵は JAR のパス・サイズ・更新時刻。JAR を作り直せば別の組になる。
+ */
+internal object SharedProcessorClassPaths {
+    private const val MAX_ENTRIES = 16
+
+    private data class Key(
+        val parent: ClassLoader,
+        val files: List<Triple<String, Long, Long>>,
+    )
+
+    private val entries =
+        object : LinkedHashMap<Key, ProcessorClassPath>(MAX_ENTRIES, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, ProcessorClassPath>): Boolean = size > MAX_ENTRIES
+        }
+
+    @Synchronized
+    fun obtain(
+        files: List<File>,
+        parent: ClassLoader,
+    ): ProcessorClassPath {
+        val key = Key(parent, files.map { Triple(it.absolutePath, it.length(), it.lastModified()) })
+        return entries.getOrPut(key) { ProcessorClassPath(files, parent) }
+    }
 }
 
 /**
