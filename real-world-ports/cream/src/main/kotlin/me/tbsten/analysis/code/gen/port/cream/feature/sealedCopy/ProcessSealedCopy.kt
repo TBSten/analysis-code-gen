@@ -1,3 +1,14 @@
+/*
+ * Copyright cream.kt contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+ * （上流のファイルにヘッダが無いため、TBSten/cream の LICENSE に基づき追記）
+ */
+// Ported-From: TBSten/cream@2162ec8d5261e3cb047de6825545f589102caab5:cream-ksp/src/main/kotlin/me/tbsten/cream/ksp/feature/sealedCopy/ProcessSealedCopy.kt
+// Modified-By: analysis-code-gen contributors, 2026
+// Modifications: パッケージ名と import を変更（KSP の型は ks/、cream-runtime の注釈・定数は runtime/ の同名のものに）。KDoc のリンクのパッケージ名を追従。 注釈の指定を `X::class` から runtime/ の名前（`X`）に変更。 `getAnnotationsByType` を、必要な値（propertyNames・Deprecated の message と level）だけを読む `ks/` の同名の関数に変更。 enum の引数の値（`KSEnumEntryValue`）の読み取りを追加。
 package me.tbsten.analysis.code.gen.port.cream.feature.sealedCopy
 
 import me.tbsten.analysis.code.gen.port.cream.ks.isAbstract

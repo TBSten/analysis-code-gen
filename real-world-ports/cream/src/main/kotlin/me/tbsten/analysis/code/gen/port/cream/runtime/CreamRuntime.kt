@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:property-naming")
+
 package me.tbsten.analysis.code.gen.port.cream.runtime
 
 // cream-runtime（me.tbsten.cream）の名前と定数。Native 版は cream-runtime に依存せず、注釈を名前で見つける（上流は KClass で見つける）。

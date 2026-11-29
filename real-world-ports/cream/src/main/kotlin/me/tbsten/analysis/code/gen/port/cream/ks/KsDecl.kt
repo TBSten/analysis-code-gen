@@ -4,6 +4,7 @@ package me.tbsten.analysis.code.gen.port.cream.ks
 
 import com.intellij.psi.PsiElement
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
+import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassKind
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaConstructorSymbol
@@ -56,7 +57,7 @@ internal abstract class KsDeclarationBase(
         containingFile?.packageName
             ?: KsName(
                 (declarationSymbol as? org.jetbrains.kotlin.analysis.api.symbols.KaClassLikeSymbol)?.classId?.packageFqName?.asString()
-                    ?: (declarationSymbol as? org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol)?.callableId?.packageName?.asString()
+                    ?: (declarationSymbol as? KaCallableSymbol)?.callableId?.packageName?.asString()
                     ?: parentDeclaration?.packageName?.asString()
                     ?: "",
             )
@@ -75,7 +76,8 @@ internal abstract class KsDeclarationBase(
     override val parent: KSNode? get() = parentDeclaration ?: containingFile
 
     override val parentDeclaration: KSDeclaration? by lazy {
-        env.ka { declarationSymbol.containingDeclaration }
+        env
+            .ka { declarationSymbol.containingDeclaration }
             ?.let { it as? KaDeclarationSymbol }
             ?.let(env::declaration)
     }
@@ -147,16 +149,23 @@ internal class KsClass(
             .ka {
                 symbol.memberScope
                     .callables { true }
-                    .filter { it.isVisibleInClass(symbol) || it.containingDeclaration == symbol || it.psi?.let { p -> p == symbol.psi } == true }
-                    .filterIsInstance<KaPropertySymbol>()
+                    .filter {
+                        it.isVisibleInClass(symbol) ||
+                            it.containingDeclaration == symbol ||
+                            it.psi?.let { p -> p == symbol.psi } == true
+                    }.filterIsInstance<KaPropertySymbol>()
                     .toList()
             }.map { env.property(it) }
             .asSequence()
 
     override fun getAllFunctions(): Sequence<KSFunctionDeclaration> =
         env
-            .ka { symbol.memberScope.callables { true }.filterIsInstance<KaFunctionSymbol>().toList() }
-            .map { env.function(it) }
+            .ka {
+                symbol.memberScope
+                    .callables { true }
+                    .filterIsInstance<KaFunctionSymbol>()
+                    .toList()
+            }.map { env.function(it) }
             .asSequence()
 
     override fun asStarProjectedType(): KSType = env.ka { KsType.starProjectedOf(env, symbol) }
@@ -186,7 +195,16 @@ internal class KsFunction(
     override val isConstructor: Boolean get() = symbol is KaConstructorSymbol
 
     override val qualifiedName: KSName?
-        get() = if (isConstructor) null else (symbol as? KaNamedFunctionSymbol)?.callableId?.asSingleFqName()?.asString()?.let(::KsName)
+        get() =
+            if (isConstructor) {
+                null
+            } else {
+                (symbol as? KaNamedFunctionSymbol)
+                    ?.callableId
+                    ?.asSingleFqName()
+                    ?.asString()
+                    ?.let(::KsName)
+            }
 
     override val simpleName: KSName
         get() = KsName(if (isConstructor) "<init>" else (symbol as? KaNamedFunctionSymbol)?.name?.asString() ?: "")
@@ -289,7 +307,11 @@ internal class KsTypeParameter(
     override val name: KSName get() = simpleName
     override val bounds: Sequence<KSTypeReference> by lazy {
         // KSP2 は上限を書いていない型パラメータの上限を `Any?` として返す（AA は空のリスト）
-        env.ka { symbol.upperBounds.ifEmpty { listOf(builtinTypes.nullableAny) } }.map { KsTypeRef(env, it, this, null) as KSTypeReference }.asSequence()
+        env
+            .ka {
+                symbol.upperBounds.ifEmpty { listOf(builtinTypes.nullableAny) }
+            }.map { KsTypeRef(env, it, this, null) as KSTypeReference }
+            .asSequence()
     }
     override val variance: Variance
         get() =

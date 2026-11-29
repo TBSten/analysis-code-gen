@@ -91,7 +91,9 @@ internal class KsType(
         get() =
             env.ka {
                 when {
-                    kaType is KaFlexibleType && !kaType.lowerBound.isMarkedNullable && kaType.upperBound.isMarkedNullable -> Nullability.PLATFORM
+                    kaType is KaFlexibleType &&
+                        !kaType.lowerBound.isMarkedNullable &&
+                        kaType.upperBound.isMarkedNullable -> Nullability.PLATFORM
                     kaType.isMarkedNullable -> Nullability.NULLABLE
                     else -> Nullability.NOT_NULL
                 }
@@ -99,7 +101,11 @@ internal class KsType(
 
     override val isMarkedNullable: Boolean get() = env.ka { kaType.isMarkedNullable }
 
-    override val isError: Boolean get() = env.ka { kaType is KaErrorType || (kaType.expandedSymbol == null && kaType !is KaTypeParameterType) }
+    override val isError: Boolean get() =
+        env.ka {
+            kaType is KaErrorType ||
+                (kaType.expandedSymbol == null && kaType !is KaTypeParameterType)
+        }
 
     override fun isAssignableFrom(that: KSType): Boolean {
         if (isError || that.isError) return false
@@ -240,7 +246,12 @@ internal class KsAnnotation(
     override val containingFile: KSFile? get() = parent?.containingFile
 
     override val annotationType: KSTypeReference by lazy {
-        val classId = kaAnnotation?.classId ?: org.jetbrains.kotlin.name.ClassId.topLevel(org.jetbrains.kotlin.name.FqName(classFqName))
+        val classId =
+            kaAnnotation?.classId ?: org.jetbrains.kotlin.name.ClassId
+                .topLevel(
+                    org.jetbrains.kotlin.name
+                        .FqName(classFqName),
+                )
         val type =
             env.ka {
                 classId?.let { findClass(it) }?.let { buildClassType(it) }
@@ -273,11 +284,25 @@ internal class KsAnnotation(
         when (value) {
             is KaAnnotationValue.ArrayValue -> value.values.map { valueOf(it) }
             is KaAnnotationValue.NestedAnnotationValue ->
-                KsAnnotation(env, value.annotation, value.annotation.classId?.asFqNameString().orEmpty(), null, this)
+                KsAnnotation(
+                    env,
+                    value.annotation,
+                    value.annotation.classId
+                        ?.asFqNameString()
+                        .orEmpty(),
+                    null,
+                    this,
+                )
             is KaAnnotationValue.EnumEntryValue ->
                 KSEnumEntryValue(
-                    value.callableId?.callableName?.asString().orEmpty(),
-                    value.callableId?.classId?.asFqNameString().orEmpty(),
+                    value.callableId
+                        ?.callableName
+                        ?.asString()
+                        .orEmpty(),
+                    value.callableId
+                        ?.classId
+                        ?.asFqNameString()
+                        .orEmpty(),
                 )
             is KaAnnotationValue.ClassLiteralValue -> KsType(env, value.type)
             is KaAnnotationValue.ConstantValue -> value.value.value

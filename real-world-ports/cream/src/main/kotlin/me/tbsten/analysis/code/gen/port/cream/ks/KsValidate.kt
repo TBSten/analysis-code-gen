@@ -21,6 +21,7 @@ private fun annotationsValid(annotated: KSAnnotated): Boolean = annotated.annota
 
 private fun validateAnnotation(annotation: KSAnnotation): Boolean {
     if (!validateReference(annotation.annotationType)) return false
+
     fun valid(value: Any?): Boolean =
         when (value) {
             is KSType -> validateType(value)

@@ -8,9 +8,11 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolVisibility
 
 // KSP の `utils.kt`（getVisibility・getConstructors など）と同じ名前・同じ意味の拡張関数（ADR-105）。
 
-internal fun KSClassDeclaration.getDeclaredFunctions(): Sequence<KSFunctionDeclaration> = declarations.filterIsInstance<KSFunctionDeclaration>()
+internal fun KSClassDeclaration.getDeclaredFunctions(): Sequence<KSFunctionDeclaration> =
+    declarations.filterIsInstance<KSFunctionDeclaration>()
 
-internal fun KSClassDeclaration.getDeclaredProperties(): Sequence<KSPropertyDeclaration> = declarations.filterIsInstance<KSPropertyDeclaration>()
+internal fun KSClassDeclaration.getDeclaredProperties(): Sequence<KSPropertyDeclaration> =
+    declarations.filterIsInstance<KSPropertyDeclaration>()
 
 internal fun KSClassDeclaration.getConstructors(): Sequence<KSFunctionDeclaration> = getDeclaredFunctions().filter { it.isConstructor }
 
@@ -92,8 +94,12 @@ internal class MapAnnotationView(
 
 internal fun KSAnnotated.getAnnotationsByType(annotation: CreamAnnotation): Sequence<MapAnnotationView> =
     annotations
-        .filter { it.annotationType.resolve().declaration.qualifiedName?.asString() == annotation.qualifiedName }
-        .map { found ->
+        .filter {
+            it.annotationType
+                .resolve()
+                .declaration.qualifiedName
+                ?.asString() == annotation.qualifiedName
+        }.map { found ->
             val names =
                 found.arguments
                     .firstOrNull { it.name?.asString() == "propertyNames" }
@@ -112,8 +118,12 @@ internal class DeprecatedView(
 
 internal fun KSAnnotated.deprecatedView(): DeprecatedView? =
     annotations
-        .firstOrNull { it.annotationType.resolve().declaration.qualifiedName?.asString() == "kotlin.Deprecated" }
-        ?.let { found ->
+        .firstOrNull {
+            it.annotationType
+                .resolve()
+                .declaration.qualifiedName
+                ?.asString() == "kotlin.Deprecated"
+        }?.let { found ->
             val message = found.arguments.firstOrNull { it.name?.asString() == "message" }?.value as? String ?: ""
             val levelName =
                 when (val level = found.arguments.firstOrNull { it.name?.asString() == "level" }?.value) {
@@ -123,7 +133,11 @@ internal fun KSAnnotated.deprecatedView(): DeprecatedView? =
             DeprecatedView(message, levelName?.let { runCatching { DeprecationLevel.valueOf(it) }.getOrNull() } ?: DeprecationLevel.WARNING)
         }
 
-internal fun KSAnnotation.fullName(): String? = annotationType.resolve().declaration.qualifiedName?.asString()
+internal fun KSAnnotation.fullName(): String? =
+    annotationType
+        .resolve()
+        .declaration.qualifiedName
+        ?.asString()
 
 @Suppress("unused")
 private val unusedKinds = listOf(KaClassKind.CLASS, KaSymbolModality.FINAL)

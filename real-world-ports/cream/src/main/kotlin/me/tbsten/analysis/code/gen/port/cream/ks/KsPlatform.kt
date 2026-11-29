@@ -125,7 +125,12 @@ private fun KsEnv.annotatedOf(declaration: KtDeclaration): KSAnnotated? =
             is KtNamedFunction -> function(declaration.symbol)
             is KtProperty -> (declaration.symbol as? org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol)?.let { property(it) }
             is KtTypeAlias -> typeAlias(declaration.symbol)
-            is KtParameter -> (declaration.symbol as? org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol)?.let { parameterOf(it) }
+            is KtParameter ->
+                (declaration.symbol as? org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol)?.let {
+                    parameterOf(
+                        it,
+                    )
+                }
             else -> null
         }
     }
