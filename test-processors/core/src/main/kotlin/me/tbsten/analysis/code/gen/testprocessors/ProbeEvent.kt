@@ -54,17 +54,32 @@ public data class ProbeEvent(
         }
 
     public companion object {
-        /** 1 行を追記する。複数の Processor・プロセスから書かれても行が混ざらないよう、ファイルをロックする。 */
+        /** 1 行を追記する。複数の Processor・プロセス・スレッドから書かれても行が混ざらないよう、ファイルをロックする。 */
         public fun append(
             path: String,
             event: ProbeEvent,
         ) {
             val file = File(path)
             file.parentFile?.mkdirs()
-            java.io.RandomAccessFile(file, "rw").use { raf ->
-                raf.channel.lock().use {
-                    raf.seek(raf.length())
-                    raf.write((event.toJson() + "\n").toByteArray(Charsets.UTF_8))
+            val line = (event.toJson() + "\n").toByteArray(Charsets.UTF_8)
+            // ⭐️ 同じ JVM の別スレッドが同じファイルをロック中だと lock() は OverlappingFileLockException を投げる。空くまで待つ
+            // （Gradle が Compilation 単位のタスクを同じ JVM で並列に動かすと起きる。KMP-12）
+            val deadline =
+                System.nanoTime() +
+                    java.util.concurrent.TimeUnit.SECONDS
+                        .toNanos(30)
+            while (true) {
+                try {
+                    java.io.RandomAccessFile(file, "rw").use { raf ->
+                        raf.channel.lock().use {
+                            raf.seek(raf.length())
+                            raf.write(line)
+                        }
+                    }
+                    return
+                } catch (e: java.nio.channels.OverlappingFileLockException) {
+                    if (System.nanoTime() > deadline) throw e
+                    Thread.sleep(2)
                 }
             }
         }
