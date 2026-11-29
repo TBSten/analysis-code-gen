@@ -68,7 +68,7 @@ API-11,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.api.NativeApiInte
 API-12,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.api.NativeApiIntegrationTest
 API-13,U,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.api.NativeApiUnitTest
 API-14,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.api.NativeApiIntegrationTest
-API-15,U,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.api.ApiCompatibilityUnitTest
+API-15,U,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.api.ApiCompatibilityUnitTest
 ANA-01,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.ana.AnaE2ETest
 ANA-02,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
 ANA-03,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
@@ -219,10 +219,10 @@ RW-ALL-P1,B,M2,pending,NotImplemented,2,me.tbsten.analysis.code.gen.e2e.rw.RealW
 TST-01,E,M1,enabled,,2,me.tbsten.analysis.code.gen.enginetests.tst.TestingNativeE2ETest
 TST-02,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.tst.TestingFrameworkE2ETest
 TST-03,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.tst.TestingFrameworkE2ETest
-TST-04,E,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.tst.TestingFrameworkE2ETest
-TST-05,E,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.tst.TestingFrameworkE2ETest
-TST-06,E,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.tst.TestingFrameworkE2ETest
-TST-07,E,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.tst.TestingFrameworkE2ETest
+TST-04,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.tst.TestingFrameworkE2ETest
+TST-05,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.tst.TestingFrameworkE2ETest
+TST-06,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.tst.TestingFrameworkE2ETest
+TST-07,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.tst.TestingFrameworkE2ETest
 TST-08,E,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.tst.TestingFrameworkE2ETest
 CLI-01,D,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.cli.CliDiffTest
 CLI-02,I,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.cli.CliIntegrationTest
@@ -249,8 +249,8 @@ PERF-09,B,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.perf.Perfo
 PERF-10,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
 DOC-01,U,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.doc.DocumentationUnitTest
 DOC-02,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.doc.DocumentationE2ETest
-DOC-03,E,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.doc.DocumentationE2ETest
-DOC-04,U,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.doc.DocumentationUnitTest
+DOC-03,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.doc.DocumentationE2ETest
+DOC-04,U,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.doc.DocumentationUnitTest
 DOC-05,E,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.doc.DocumentationE2ETest
 LIC-01,U,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.lic.LicenseProvenanceTest
 PBT-01,U,M1,enabled,,1,me.tbsten.analysis.code.gen.pbt.source.GeneratedProjectCompilesTest

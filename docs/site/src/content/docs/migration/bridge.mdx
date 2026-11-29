@@ -91,7 +91,7 @@ assertEquals(ksp2.generatedFiles, bridge.generatedFiles)
 
 KMP では、既定の `Compatible` モードが KSP2 と同じファイルの見え方で動きます。
 
-```kotlin
+```kotlin title="kmp-mode-app/build.gradle.kts"
 analysisCodeGen {
     kspBridge {
         processingMode = KspProcessingMode.SourceSet

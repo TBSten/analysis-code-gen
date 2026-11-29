@@ -1,0 +1,204 @@
+public final class me/tbsten/analysis/code/gen/testing/CodegenChange {
+	public final fun delete (Ljava/lang/String;Ljava/lang/String;)V
+	public static synthetic fun delete$default (Lme/tbsten/analysis/code/gen/testing/CodegenChange;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)V
+	public final fun java (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public static synthetic fun java$default (Lme/tbsten/analysis/code/gen/testing/CodegenChange;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)V
+	public final fun kotlin (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public static synthetic fun kotlin$default (Lme/tbsten/analysis/code/gen/testing/CodegenChange;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)V
+	public final fun option (Ljava/lang/String;Ljava/lang/String;)V
+}
+
+public final class me/tbsten/analysis/code/gen/testing/CodegenDiagnostic {
+	public fun <init> (Lme/tbsten/analysis/code/gen/testing/CodegenDiagnostic$Severity;Ljava/lang/String;)V
+	public final fun component1 ()Lme/tbsten/analysis/code/gen/testing/CodegenDiagnostic$Severity;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Lme/tbsten/analysis/code/gen/testing/CodegenDiagnostic$Severity;Ljava/lang/String;)Lme/tbsten/analysis/code/gen/testing/CodegenDiagnostic;
+	public static synthetic fun copy$default (Lme/tbsten/analysis/code/gen/testing/CodegenDiagnostic;Lme/tbsten/analysis/code/gen/testing/CodegenDiagnostic$Severity;Ljava/lang/String;ILjava/lang/Object;)Lme/tbsten/analysis/code/gen/testing/CodegenDiagnostic;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getSeverity ()Lme/tbsten/analysis/code/gen/testing/CodegenDiagnostic$Severity;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class me/tbsten/analysis/code/gen/testing/CodegenDiagnostic$Severity : java/lang/Enum {
+	public static final field Error Lme/tbsten/analysis/code/gen/testing/CodegenDiagnostic$Severity;
+	public static final field Info Lme/tbsten/analysis/code/gen/testing/CodegenDiagnostic$Severity;
+	public static final field Logging Lme/tbsten/analysis/code/gen/testing/CodegenDiagnostic$Severity;
+	public static final field Warning Lme/tbsten/analysis/code/gen/testing/CodegenDiagnostic$Severity;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lme/tbsten/analysis/code/gen/testing/CodegenDiagnostic$Severity;
+	public static fun values ()[Lme/tbsten/analysis/code/gen/testing/CodegenDiagnostic$Severity;
+}
+
+public final class me/tbsten/analysis/code/gen/testing/CodegenScenarioKt {
+	public static final fun runCodegenScenario (Lme/tbsten/analysis/code/gen/testing/TestEngine;Lkotlin/jvm/functions/Function1;)Ljava/util/List;
+	public static synthetic fun runCodegenScenario$default (Lme/tbsten/analysis/code/gen/testing/TestEngine;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/util/List;
+}
+
+public final class me/tbsten/analysis/code/gen/testing/CodegenScenarioSpec {
+	public final fun initial (Lkotlin/jvm/functions/Function1;)V
+	public final fun step (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class me/tbsten/analysis/code/gen/testing/CodegenStepResult {
+	public fun <init> (Ljava/lang/String;Lme/tbsten/analysis/code/gen/testing/CodegenTestResult;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lme/tbsten/analysis/code/gen/testing/CodegenTestResult;
+	public final fun copy (Ljava/lang/String;Lme/tbsten/analysis/code/gen/testing/CodegenTestResult;)Lme/tbsten/analysis/code/gen/testing/CodegenStepResult;
+	public static synthetic fun copy$default (Lme/tbsten/analysis/code/gen/testing/CodegenStepResult;Ljava/lang/String;Lme/tbsten/analysis/code/gen/testing/CodegenTestResult;ILjava/lang/Object;)Lme/tbsten/analysis/code/gen/testing/CodegenStepResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getResult ()Lme/tbsten/analysis/code/gen/testing/CodegenTestResult;
+	public final fun getStepName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class me/tbsten/analysis/code/gen/testing/CodegenTestKt {
+	public static final fun runCodegenTest (Lme/tbsten/analysis/code/gen/testing/TestEngine;Lkotlin/jvm/functions/Function1;)Lme/tbsten/analysis/code/gen/testing/CodegenTestResult;
+	public static synthetic fun runCodegenTest$default (Lme/tbsten/analysis/code/gen/testing/TestEngine;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lme/tbsten/analysis/code/gen/testing/CodegenTestResult;
+}
+
+public final class me/tbsten/analysis/code/gen/testing/CodegenTestResult {
+	public final fun generatedFile (Ljava/lang/String;)Ljava/lang/String;
+	public final fun getClassLoader ()Ljava/lang/ClassLoader;
+	public final fun getDiagnostics ()Ljava/util/List;
+	public final fun getEngine ()Lme/tbsten/analysis/code/gen/testing/TestEngine;
+	public final fun getErrors ()Ljava/util/List;
+	public final fun getGeneratedFiles ()Ljava/util/Map;
+	public final fun getMessages ()Ljava/lang/String;
+	public final fun getWarnings ()Ljava/util/List;
+	public final fun isSuccess ()Z
+	public final fun loadClass (Ljava/lang/String;)Ljava/lang/Class;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class me/tbsten/analysis/code/gen/testing/CodegenTestSpec {
+	public static final field Companion Lme/tbsten/analysis/code/gen/testing/CodegenTestSpec$Companion;
+	public static final field MAIN Ljava/lang/String;
+	public final fun getClasspath ()Ljava/util/List;
+	public final fun getFailOnUnresolvedDeferred ()Z
+	public final fun getInheritClassPath ()Z
+	public final fun getLanguageVersion ()Ljava/lang/String;
+	public final fun getMaxRounds ()Ljava/lang/Integer;
+	public final fun getOptions ()Ljava/util/Map;
+	public final fun getProcessors ()Ljava/util/List;
+	public final fun getWorkingDir ()Ljava/io/File;
+	public final fun java (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun kotlin (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun ksp (Lcom/google/devtools/ksp/processing/SymbolProcessorProvider;)V
+	public final fun native (Lme/tbsten/analysis/code/gen/processor/AnalysisCodegenProcessorProvider;)V
+	public final fun processorJar (Ljava/io/File;)V
+	public final fun setFailOnUnresolvedDeferred (Z)V
+	public final fun setInheritClassPath (Z)V
+	public final fun setLanguageVersion (Ljava/lang/String;)V
+	public final fun setMaxRounds (Ljava/lang/Integer;)V
+	public final fun setWorkingDir (Ljava/io/File;)V
+	public final fun sourceSet (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class me/tbsten/analysis/code/gen/testing/CodegenTestSpec$Companion {
+}
+
+public final class me/tbsten/analysis/code/gen/testing/TestEngine : java/lang/Enum {
+	public static final field AnalysisCodegen Lme/tbsten/analysis/code/gen/testing/TestEngine;
+	public static final field Ksp2 Lme/tbsten/analysis/code/gen/testing/TestEngine;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lme/tbsten/analysis/code/gen/testing/TestEngine;
+	public static fun values ()[Lme/tbsten/analysis/code/gen/testing/TestEngine;
+}
+
+public abstract interface class me/tbsten/analysis/code/gen/testing/TestProcessor {
+}
+
+public final class me/tbsten/analysis/code/gen/testing/TestProcessor$Jar : me/tbsten/analysis/code/gen/testing/TestProcessor {
+	public fun <init> (Ljava/io/File;)V
+	public final fun component1 ()Ljava/io/File;
+	public final fun copy (Ljava/io/File;)Lme/tbsten/analysis/code/gen/testing/TestProcessor$Jar;
+	public static synthetic fun copy$default (Lme/tbsten/analysis/code/gen/testing/TestProcessor$Jar;Ljava/io/File;ILjava/lang/Object;)Lme/tbsten/analysis/code/gen/testing/TestProcessor$Jar;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFile ()Ljava/io/File;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class me/tbsten/analysis/code/gen/testing/TestProcessor$Ksp : me/tbsten/analysis/code/gen/testing/TestProcessor {
+	public fun <init> (Lcom/google/devtools/ksp/processing/SymbolProcessorProvider;)V
+	public final fun component1 ()Lcom/google/devtools/ksp/processing/SymbolProcessorProvider;
+	public final fun copy (Lcom/google/devtools/ksp/processing/SymbolProcessorProvider;)Lme/tbsten/analysis/code/gen/testing/TestProcessor$Ksp;
+	public static synthetic fun copy$default (Lme/tbsten/analysis/code/gen/testing/TestProcessor$Ksp;Lcom/google/devtools/ksp/processing/SymbolProcessorProvider;ILjava/lang/Object;)Lme/tbsten/analysis/code/gen/testing/TestProcessor$Ksp;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getProvider ()Lcom/google/devtools/ksp/processing/SymbolProcessorProvider;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class me/tbsten/analysis/code/gen/testing/TestProcessor$Native : me/tbsten/analysis/code/gen/testing/TestProcessor {
+	public fun <init> (Lme/tbsten/analysis/code/gen/processor/AnalysisCodegenProcessorProvider;)V
+	public final fun component1 ()Lme/tbsten/analysis/code/gen/processor/AnalysisCodegenProcessorProvider;
+	public final fun copy (Lme/tbsten/analysis/code/gen/processor/AnalysisCodegenProcessorProvider;)Lme/tbsten/analysis/code/gen/testing/TestProcessor$Native;
+	public static synthetic fun copy$default (Lme/tbsten/analysis/code/gen/testing/TestProcessor$Native;Lme/tbsten/analysis/code/gen/processor/AnalysisCodegenProcessorProvider;ILjava/lang/Object;)Lme/tbsten/analysis/code/gen/testing/TestProcessor$Native;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getProvider ()Lme/tbsten/analysis/code/gen/processor/AnalysisCodegenProcessorProvider;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class me/tbsten/analysis/code/gen/testing/TestSourceFile {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lme/tbsten/analysis/code/gen/testing/TestSourceFile;
+	public static synthetic fun copy$default (Lme/tbsten/analysis/code/gen/testing/TestSourceFile;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lme/tbsten/analysis/code/gen/testing/TestSourceFile;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getContent ()Ljava/lang/String;
+	public final fun getPath ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class me/tbsten/analysis/code/gen/testing/TestSourceSet {
+	public final fun getDependsOn ()Ljava/util/List;
+	public final fun getFiles ()Ljava/util/List;
+	public final fun getFriendOf ()Ljava/util/List;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getProcessingScope ()Lme/tbsten/analysis/code/gen/processor/ProcessingScope;
+	public final fun java (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun kotlin (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun setProcessingScope (Lme/tbsten/analysis/code/gen/processor/ProcessingScope;)V
+}
+
+public final class me/tbsten/analysis/code/gen/testing/gradle/GradleFixture {
+	public static final field Companion Lme/tbsten/analysis/code/gen/testing/gradle/GradleFixture$Companion;
+	public final fun build ([Ljava/lang/String;)Lorg/gradle/testkit/runner/BuildResult;
+	public final fun buildAndFail ([Ljava/lang/String;)Lorg/gradle/testkit/runner/BuildResult;
+	public final fun file (Ljava/lang/String;Ljava/lang/String;)Ljava/io/File;
+	public final fun getBuildScript ()Ljava/lang/String;
+	public final fun getExtraPluginRepositories ()Ljava/util/List;
+	public final fun getExtraRepositories ()Ljava/util/List;
+	public final fun getGradleProperties ()Ljava/util/Map;
+	public final fun getGradleVersion ()Ljava/lang/String;
+	public final fun getIncludes ()Ljava/util/List;
+	public final fun getKotlinVersion ()Ljava/lang/String;
+	public final fun getPluginClasspath ()Ljava/util/List;
+	public final fun getProjectDir ()Ljava/io/File;
+	public final fun getRootProjectName ()Ljava/lang/String;
+	public final fun kotlin (Ljava/lang/String;Ljava/lang/String;)Ljava/io/File;
+	public final fun kotlinJvm (Ljava/lang/String;)V
+	public static synthetic fun kotlinJvm$default (Lme/tbsten/analysis/code/gen/testing/gradle/GradleFixture;Ljava/lang/String;ILjava/lang/Object;)V
+	public final fun runner ([Ljava/lang/String;)Lorg/gradle/testkit/runner/GradleRunner;
+	public final fun setBuildScript (Ljava/lang/String;)V
+	public final fun setGradleVersion (Ljava/lang/String;)V
+	public final fun setKotlinVersion (Ljava/lang/String;)V
+	public final fun setRootProjectName (Ljava/lang/String;)V
+}
+
+public final class me/tbsten/analysis/code/gen/testing/gradle/GradleFixture$Companion {
+	public final fun defaultKotlinVersion ()Ljava/lang/String;
+}
+
+public final class me/tbsten/analysis/code/gen/testing/gradle/GradleFixtureKt {
+	public static final fun gradleFixture (Ljava/io/File;Lkotlin/jvm/functions/Function1;)Lme/tbsten/analysis/code/gen/testing/gradle/GradleFixture;
+	public static synthetic fun gradleFixture$default (Ljava/io/File;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lme/tbsten/analysis/code/gen/testing/gradle/GradleFixture;
+}
+

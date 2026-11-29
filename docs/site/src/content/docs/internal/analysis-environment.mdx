@@ -1,6 +1,7 @@
 ---
 title: 解析環境と Module Graph
 description: Analysis API の Standalone 環境の作り方と、KMP の SourceSet を Module Graph として組む方法です。
+fixture: .
 ---
 
 :::note[レビューで判断してほしいこと]
@@ -58,7 +59,7 @@ KGP 2.4.21 の KMP サンプルに、各層でわざとエラーを入れ、AA �
 
 共通の SourceSet で見える API は、その SourceSet の metadata コンパイルと同じです。固有の Compilation から見たものではありません。
 
-```kotlin
+```kotlin title="fixtures/docs/guides/kmp-lib/src/reference/kotlin/CommonMainApiVisibility.kt"
 // commonMain
 val file = java.io.File("a.txt") // commonMain の解析ではエラー（compileKotlinJvm では通る）
 ```

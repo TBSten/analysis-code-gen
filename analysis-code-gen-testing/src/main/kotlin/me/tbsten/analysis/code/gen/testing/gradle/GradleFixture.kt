@@ -18,7 +18,10 @@ import java.nio.file.Files
  * ```
  *
  * - Kotlin の版は [kotlinVersion]。既定は system property `acg.kotlin`（CI の matrix、ADR-011）、無ければこの testing が使っているコンパイラの版
- * - リポジトリは Maven Central と Google。system property `acg.mavenMirror` があれば先に見る（429 を返す環境向け）
+ * - リポジトリは Maven Central と Google と、analysisCodeGen が使う Analysis API・IntelliJ Platform の置き場（Maven Central に無いため）。
+ *   system property `acg.mavenMirror` があれば先に見る（429 を返す環境向け）
+ * - system property `acg.gradleFixture.initScript` に init script のパスがあれば、すべてのビルドに `--init-script` で渡す。
+ *   公開前の成果物を試すビルド（plugin や依存をローカルのリポジトリから読ませる）が使う
  * - TestKit は独自の Gradle user home を使うので、`~/.gradle/init.d` は効かない。ミラーはこのクラスが settings に書く
  */
 public class GradleFixture internal constructor(public val projectDir: File) {
@@ -91,11 +94,22 @@ public class GradleFixture internal constructor(public val projectDir: File) {
         return GradleRunner
             .create()
             .withProjectDir(projectDir)
-            .withArguments(arguments.toList() + "--stacktrace")
+            .withArguments(arguments.toList() + "--stacktrace" + initScriptArguments())
             .forwardOutput()
             .apply { if (pluginClasspath.isNotEmpty()) withPluginClasspath(pluginClasspath) }
             .apply { gradleVersion?.let { withGradleVersion(it) } }
     }
+
+    /** 呼び出し側がすでに Analysis API の置き場を足していれば、二重に足さない（exclusiveContent が衝突する）。 */
+    private fun analysisApiRepositories(): List<String> =
+        if (extraRepositories.any { "packages.jetbrains.team" in it }) emptyList() else ANALYSIS_API_REPOSITORIES
+
+    private fun initScriptArguments(): List<String> =
+        System
+            .getProperty("acg.gradleFixture.initScript")
+            ?.takeIf { it.isNotBlank() }
+            ?.let { listOf("--init-script", it) }
+            .orEmpty()
 
     internal fun writeSettings() {
         val mirror = System.getProperty("acg.mavenMirror")?.takeIf { it.isNotBlank() }
@@ -116,7 +130,7 @@ public class GradleFixture internal constructor(public val projectDir: File) {
             |
             |dependencyResolutionManagement {
             |    repositories {
-            |${repos(extraRepositories, listOf("mavenCentral()", "google()"))}
+            |${repos(extraRepositories, listOf("mavenCentral()", "google()") + analysisApiRepositories())}
             |    }
             |}
             |
@@ -134,6 +148,23 @@ public class GradleFixture internal constructor(public val projectDir: File) {
             System.getProperty("acg.kotlin")?.takeIf { it.isNotBlank() } ?: KotlinCompilerVersion.VERSION
     }
 }
+
+/** Analysis API（`*-for-ide`）と IntelliJ Platform の置き場。Maven Central に無いので、analysisCodeGen を使うビルドには要る。 */
+private val ANALYSIS_API_REPOSITORIES =
+    listOf(
+        """exclusiveContent {
+            forRepository { maven { url = uri("https://packages.jetbrains.team/maven/p/ij/intellij-dependencies") } }
+            filter { includeModuleByRegex("org\\.jetbrains\\.kotlin", ".*-for-ide") }
+        }""",
+        """exclusiveContent {
+            forRepository { maven { url = uri("https://www.jetbrains.com/intellij-repository/releases") } }
+            filter { includeGroup("com.jetbrains.intellij.platform"); includeGroup("com.jetbrains.intellij.java") }
+        }""",
+        """maven {
+            url = uri("https://packages.jetbrains.team/maven/p/ij/intellij-dependencies")
+            content { includeGroupByRegex("org\\.jetbrains\\.intellij\\.deps.*") }
+        }""",
+    )
 
 /** 一時ディレクトリ（または [projectDir]）にフィクスチャを作る。 */
 public fun gradleFixture(

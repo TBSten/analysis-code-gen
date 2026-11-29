@@ -95,7 +95,7 @@ fun DeclarationContainerScope.fixturesGroup() = "Fixtures".group {
             documented = false
             layout { "fixtures/docs/*/expected" / "**" / "*".ktFile() }
         }
-        independentBuildFiles("DocFixture", DOC_FIXTURES)
+        independentBuildFiles("DocFixture", DOC_FIXTURES, withGradleProperties = true)
     }
 
     "FixturesReadme".role {

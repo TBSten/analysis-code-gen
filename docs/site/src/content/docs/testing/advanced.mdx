@@ -72,7 +72,7 @@ val result = fixture.build("compileKotlin")
 
 kotlin-compile-testing（kct）の KSP のテストは、Processor の指定と結果の読み方を置き換えます。
 
-```kotlin
+```kotlin title="hello-processor/src/reference/kotlin/com/example/hello/KctBefore.kt"
 // 移行前（kct）
 val result = KotlinCompilation().apply {
     sources = listOf(SourceFile.kotlin("Greeter.kt", source))

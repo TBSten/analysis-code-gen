@@ -52,7 +52,7 @@ fixture: fixtures/docs/guides
 
 `dependencies` に `Dependencies.all` を渡すと、処理対象のどれかが変わるたびに作り直されます。
 
-```kotlin
+```kotlin title="registry-processor/src/main/kotlin/com/example/registry/EverythingExample.kt"
 context.codeGenerator.generateKotlin(
     packageName = pkg,
     fileName = "Everything",
