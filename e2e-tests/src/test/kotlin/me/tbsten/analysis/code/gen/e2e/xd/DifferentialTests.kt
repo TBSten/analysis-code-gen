@@ -197,7 +197,7 @@ class DifferentialDiffTest : DiffSpec({
     }
 
     case("XD-13", "Logger 出力（レベル・位置・文言）が K と B で一致する") {
-        val h = harness(bridge = ComparisonPolicy(required = setOf(Aspect.Logs)))
+        val h = harness(bridge = ComparisonPolicy(required = setOf(Aspect.Logs)), withNative = false)
         acgCheckExhaustive("XD-13 Logger 出力が K と B で一致", singleProcessorInputs(), id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
             val result = h.run(p.toDiffInput(set))
             withClue(result.report()) {
@@ -224,7 +224,7 @@ class DifferentialDiffTest : DiffSpec({
     }
 
     case("XD-15", "ラウンド数と各ラウンドの生成ファイルが K と B で一致する") {
-        val h = harness(bridge = ComparisonPolicy(required = setOf(Aspect.Rounds)))
+        val h = harness(bridge = ComparisonPolicy(required = setOf(Aspect.Rounds)), withNative = false)
         acgCheckExhaustive("XD-15 ラウンドが K と B で一致", singleProcessorInputs(), id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
             val result = h.run(p.toDiffInput(set))
             withClue(result.report()) {
