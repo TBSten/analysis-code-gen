@@ -232,7 +232,7 @@ VER-02,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ver.ProcessorApiC
 VER-03,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.ver.VersionCompatibilityE2ETest
 VER-04,U,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.ver.VersionListUnitTest
 VER-05,D,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.ver.VersionOutputDiffTest
-VER-06,E,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.ver.VersionCompatibilityE2ETest
+VER-06,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.ver.VersionCompatibilityE2ETest
 MEM-01,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.mem.MemoryIntegrationTest
 MEM-02,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.mem.MemoryBenchTest
 MEM-03,B,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.mem.MemoryBenchTest
@@ -270,9 +270,9 @@ XD-09,P,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.xd.XdIncreme
 XD-10,P,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.enginetests.xd.XdStage1IncrementalPbtTest
 XD-11,U,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.xd.XdCoverageTest
 XD-12,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.xd.DifferentialDiffTest
-XD-13,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.xd.DifferentialDiffTest
+XD-13,D,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.xd.DifferentialDiffTest
 XD-14,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.xd.DifferentialDiffTest
-XD-15,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.xd.DifferentialDiffTest
+XD-15,D,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.xd.DifferentialDiffTest
 XD-16,U,M1,enabled,,1,me.tbsten.analysis.code.gen.differential.NormalizationTest
 XD-17,U,M2,enabled,,1,me.tbsten.analysis.code.gen.differential.KResultCacheTest
 XD-18,D,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.xd.DifferentialDiffTest
@@ -319,7 +319,7 @@ KSPT-ContextParameterIdentity,D,M3,enabled,,1,me.tbsten.analysis.code.gen.kspcom
 KSPT-ContextParameterTypes,D,M3,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-ContextParameterTypeAlias,D,M3,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-ContextParameterNames,D,M3,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
-KSPT-NativeContextParameterNames,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
+KSPT-NativeContextParameterNames,D,M3,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-ContextParameterDangling,D,M3,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-DeclarationInconsistency,D,M1,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-DeclarationPackageName,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
@@ -433,11 +433,11 @@ KSPT-ExitCode,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.
 KSPT-PackageProviderForGenerated,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-TypeAnnotationClassReference,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-TypeParameterBoundTypeAlias,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
-KSPT-NativeTest,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
-KSPT-NativePackageDeclarations,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
-KSPT-NativePackageDeclarationsMultiRound,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
-KSPT-NativeAnnotationDefaultValue,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
-KSPT-NativeAnnotationDefaultValueTypes,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
+KSPT-NativeTest,D,M3,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
+KSPT-NativePackageDeclarations,D,M3,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
+KSPT-NativePackageDeclarationsMultiRound,D,M3,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
+KSPT-NativeAnnotationDefaultValue,D,M3,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
+KSPT-NativeAnnotationDefaultValueTypes,D,M3,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-AnnotationDefaultValueTypes,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-PackageDeclarations,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
-KSPT-PluginProblemReporter,D,M3,pending,NotImplemented,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
+KSPT-PluginProblemReporter,D,M3,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
