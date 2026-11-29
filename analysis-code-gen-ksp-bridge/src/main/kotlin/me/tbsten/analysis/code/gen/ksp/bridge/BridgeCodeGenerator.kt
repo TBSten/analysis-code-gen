@@ -36,6 +36,9 @@ internal class BridgeCodeGenerator : CodeGenerator {
     /** このラウンドで作ったファイル（パス → 出力先）。KSP2 の generatedFile と同じくラウンドの頭で空にする。 */
     private val openedThisRound = linkedMapOf<String, OutputKind>()
 
+    /** まだ閉じていない stream。Processor が `close()` を忘れても、ラウンドの終わりに書いた分を出力へ渡す（[flushUnclosed]）。 */
+    private val unclosed = linkedSetOf<PendingStream>()
+
     val knownFiles: List<PsiFile> get() = filesByPath.values.toList()
 
     /** ラウンド（または finish）の頭で、今の出力口と、その時点のソースを受け取る。 */
@@ -115,24 +118,42 @@ internal class BridgeCodeGenerator : CodeGenerator {
         // KSP2 と同じく、作った時点で重複を検出する（ラウンドをまたいでも同じ。ADR-017・TRM-04）。例外の file は
         // KSP2 と同じく実在する出力の絶対パスにする。Koin などは例外を捕まえてその file に直接書き直す（ADR-069）
         if (!opened.add(path)) {
+            // 先に開いた stream を閉じていないと、例外の file（staging）がまだ無く、直接書き直す側が書き足せない（ADR-099）。
+            // 閉じて staging に書いてから例外にする。親ディレクトリも念のため作る（KSP2 は 1 回目の時点で作っている）
+            unclosed.filter { it.path == path }.forEach { it.close() }
             val existing = output.stagingFile(kind, path)
-            // 同じラウンドの中で作り直すと、staging にはまだファイルも親ディレクトリも無い（stream を閉じるまで書かないため）。
-            // Koin はこの例外の file へ直接書き直すので、親ディレクトリだけは先に作る（KSP2 は 1 回目の時点で作っている）
             existing.parentFile?.mkdirs()
             throw FileAlreadyExistsException(existing)
         }
         openedThisRound[path] = kind
         val engineDependencies = dependencies.toEngine()
-        return object : ByteArrayOutputStream() {
-            private var closed = false
+        return PendingStream(output, kind, path, engineDependencies).also { unclosed += it }
+    }
 
-            override fun close() {
-                if (closed) return
-                closed = true
-                super.close()
-                // 同じパスへの 2 回目は KSP と同じ FileAlreadyExistsException（ADR-017・TRM-04）
-                output.write(kind, path, toByteArray(), engineDependencies, DuplicatePolicy.ThrowKspException)
-            }
+    /**
+     * 閉じ忘れの stream を、書いた分だけ出力へ渡す。KSP2 は stream へ書いた内容がそのままファイルに残るので、
+     * Processor が `close()` を呼ばなくても生成物は消えない（Koin Annotations の `@KoinApplication` が閉じずに終わる。XD-04）。
+     * ラウンドの終わりと finish の終わりに呼ぶ。渡したあとの `close()` は何もしない。
+     */
+    fun flushUnclosed() {
+        unclosed.toList().forEach { it.close() }
+    }
+
+    private inner class PendingStream(
+        private val output: OutputSink,
+        private val kind: OutputKind,
+        val path: String,
+        private val dependencies: EngineDependencies,
+    ) : ByteArrayOutputStream() {
+        private var closed = false
+
+        override fun close() {
+            if (closed) return
+            closed = true
+            unclosed -= this
+            super.close()
+            // 同じパスへの 2 回目は KSP と同じ FileAlreadyExistsException（ADR-017・TRM-04）
+            output.write(kind, path, toByteArray(), dependencies, DuplicatePolicy.ThrowKspException)
         }
     }
 

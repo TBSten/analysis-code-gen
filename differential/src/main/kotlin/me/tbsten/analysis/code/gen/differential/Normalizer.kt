@@ -3,7 +3,7 @@ package me.tbsten.analysis.code.gen.differential
 /**
  * 比べる前に本質的でない差を消す（pbt-differential-design.md 3.3、ADR-023）。
  *
- * 規則は [rules] の順に当てる。既定（[default]）は次の 6 つ:
+ * 規則は [rules] の順に当てる。既定（[default]）は次の 7 つ（3 と 4 の間に [NormalizationRules.unorderedSets]（ADR-099）が入る）:
  * 1. [NormalizationRules.stripRoots]: 実行ごとの絶対パス（作業ディレクトリなど）を `<ROOT>` に、区切りを `/` にする
  * 2. [NormalizationRules.newlines]: 改行を LF に、行末の空白を消し、末尾の空行を 1 つの改行にまとめる
  * 3. [NormalizationRules.embeddedValues]: 生成日時・識別ハッシュ・所要時間などの埋め込み値をプレースホルダにする（生成物と診断の文言。規則を足せる）
@@ -25,6 +25,7 @@ public class Normalizer(public val rules: List<NormalizationRule>) {
                     NormalizationRules.stripRoots,
                     NormalizationRules.newlines,
                     NormalizationRules.embeddedValues(embedded),
+                    NormalizationRules.unorderedSets,
                     NormalizationRules.stackFrames,
                     NormalizationRules.diagnosticLocations,
                     NormalizationRules.sort,
@@ -131,6 +132,34 @@ public object NormalizationRules {
                 diagnostics = out.diagnostics.map { it.copy(message = it.message.embed()) },
             )
         }
+
+    /**
+     * 集合として使われる Processor 自身のメタデータの並びを揃える（ADR-099）。今は Koin Annotations の
+     * `@MetaApplication(…, configurations=["a","b"])` だけ。KSP2 はソースを OS のディレクトリの並びで列挙するので、
+     * Processor が見つけた順に書くこの一覧の並びは実行する環境で変わる。一覧は集合なので、並びは利用者から見て本質ではない。
+     * 要素の中身・数は消さない。
+     */
+    public val unorderedSets: NormalizationRule =
+        rule("unorderedSets") { out ->
+            out.copy(
+                files =
+                    out.files.mapValues { (path, v) ->
+                        if (path.endsWith(".kt")) META_APPLICATION.replace(v) { m -> sortedList(m) } else v
+                    },
+            )
+        }
+
+    private val META_APPLICATION = Regex("""(@MetaApplication\([^\n]*?configurations=\[)([^\]\n]*)(\])""")
+
+    private fun sortedList(m: MatchResult): String {
+        val items =
+            m.groupValues[2]
+                .split(',')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .sorted()
+        return m.groupValues[1] + items.joinToString(",") + m.groupValues[3]
+    }
 
     /**
      * Processor が例外を出したときの Logger の文言には stack trace が付く（KSP2 は「Error preparing X: <stack>」）。Processor 自身（と依存ライブラリ）の

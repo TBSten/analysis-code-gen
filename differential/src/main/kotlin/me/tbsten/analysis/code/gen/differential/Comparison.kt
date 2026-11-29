@@ -105,9 +105,21 @@ public object OutputComparator {
             if (Aspect.BuildResult in aspects && left.success != right.success) {
                 add(Mismatch(Aspect.BuildResult, "success", "${left.success} ≠ ${right.success}"))
             }
-            if (Aspect.GeneratedSources in aspects) addAll(compareFiles(Aspect.GeneratedSources, left.sources, right.sources))
-            if (Aspect.GeneratedResources in aspects) addAll(compareFiles(Aspect.GeneratedResources, left.resources, right.resources))
-            if (Aspect.Diagnostics in aspects) {
+            // ビルドが両方とも失敗したときは、生成物は比べない。KSP2 は失敗するまでに書いたファイルを残すが、analysisCodeGen は
+            // 出力のトランザクション（ADR-014）で何も確定しない。残る・残らないは設計の違いで、利用者に見える結果ではない（ADR-099）。
+            // 成否と診断は比べる
+            val bothFailed = !left.success && !right.success
+            if (Aspect.GeneratedSources in aspects && !bothFailed) {
+                addAll(compareFiles(Aspect.GeneratedSources, left.sources, right.sources))
+            }
+            if (Aspect.GeneratedResources in aspects && !bothFailed) {
+                addAll(compareFiles(Aspect.GeneratedResources, left.resources, right.resources))
+            }
+            // 両方失敗で、どちらかの Processor が失敗（Logger のエラー・例外）しているときは、コンパイラの診断も比べない。
+            // kct は KSP のエラーのあともコンパイルを続けてエラーを足すが、analysisCodeGen は生成に失敗した時点で止まる。
+            // 例外は kct が診断に出さず、Bridge は Error の診断にする。どこまで進めるかは設計の違いで、Processor の失敗は Logs と成否で比べる（ADR-099）
+            val processorFailed = bothFailed && (left.processorFailed() || right.processorFailed())
+            if (Aspect.Diagnostics in aspects && !processorFailed) {
                 compareLines(Aspect.Diagnostics, "diagnostics", left.compilerDiagnostics(), right.compilerDiagnostics())?.let(::add)
             }
             if (Aspect.Logs in aspects) {
@@ -123,6 +135,13 @@ public object OutputComparator {
                 val r = right.rounds.map { "round ${it.index}: ${it.generatedFiles.joinToString(", ")}" }
                 compareLines(Aspect.Rounds, "rounds", l, r)?.let(::add)
             }
+        }
+
+    private val PROCESSOR_CRASH = Regex("""^ラウンド \d+ の \S+ で例外が出た""")
+
+    private fun RunOutput.processorFailed() =
+        diagnostics.any { d ->
+            (d.fromProcessor && d.severity == DiagnosticRecord.Severity.Error) || PROCESSOR_CRASH.containsMatchIn(d.message)
         }
 
     // コンパイラの Info / Logging（KSP2 の「API の機能を有効にしていない」などのお知らせ）は実行系ごとに違って当然なので比べない。

@@ -30,7 +30,7 @@ public interface KResultStore {
 public data class KCacheKey(val hex: String, val kotlinVersion: String) {
     public companion object {
         /** キャッシュ形式の版。[RunOutput] の形や記録の仕方を変えたら上げる（古いキャッシュを全部無効にする）。 */
-        public const val FORMAT_VERSION: Int = 1
+        public const val FORMAT_VERSION: Int = 2
 
         public fun of(
             input: DiffInput,
