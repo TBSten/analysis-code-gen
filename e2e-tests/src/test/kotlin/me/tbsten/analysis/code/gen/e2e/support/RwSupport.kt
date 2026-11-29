@@ -121,9 +121,57 @@ internal class RealWorldSample private constructor(
     }
 }
 
+/**
+ * 別々の一時ディレクトリのサンプルを何十個も同じ Gradle daemon で流すと、daemon のメモリが増え続ける
+ * （RW-ALL-I1 の 20 履歴 × 9 サンプルで 1 つの daemon が 11GB まで膨らみ、OOM で落ちた。ADR-092）。
+ * 履歴を当てるテストが対象ごとに [recycle] を呼び、daemon を新しくして増えた分を捨てる。
+ *
+ * TestKit は `--stop` を受けないので、BenchSupport の `stopDaemons` と同じく JVM の `-XX` オプションに印を付けて別の daemon にし、
+ * 前の印の daemon（と、同じ引数を受け継ぐ Kotlin daemon）を自分で止める。
+ */
+internal object RwDaemons {
+    private const val MARKER = "-XX:ErrorFile=/tmp/acg-rw-daemon-"
+
+    @Volatile private var current: String? = null
+
+    private val killOnExit: Unit by lazy { Runtime.getRuntime().addShutdownHook(Thread { killMarked() }) }
+
+    /** [gradleArgs] に足す、現在の印付きの daemon の引数。[recycle] をまだ呼んでいなければ無い。 */
+    fun jvmArgs(): List<String> = current?.let { listOf("-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8 $MARKER$it.log") }.orEmpty()
+
+    /** 前の daemon を止め、次のビルドからは新しい daemon で動かす（依存のキャッシュは Gradle ユーザーホームに残る）。 */
+    fun recycle() {
+        killMarked()
+        current =
+            java.util.UUID
+                .randomUUID()
+                .toString()
+        killOnExit
+    }
+
+    /** 使い終わった印の daemon を止め、ほかのテストが印付きの引数を受け継がないようにする。 */
+    fun release() {
+        killMarked()
+        current = null
+    }
+
+    private fun killMarked() {
+        ProcessHandle
+            .allProcesses()
+            .filter { p ->
+                p
+                    .info()
+                    .commandLine()
+                    .map { it.contains(MARKER) }
+                    .orElse(false)
+            }.forEach { it.destroyForcibly() }
+    }
+}
+
 /** ビルドに共通で渡す引数。Processor の版は processors.toml から渡す（ADR-019）。 */
 internal fun gradleArgs(engine: SampleEngine): List<String> =
     buildList {
+        addAll(RwDaemons.jvmArgs())
         add("-Pacg.fixture.engine=${engine.property}")
         // サンプルは一時ディレクトリに写して動かすので、build-support がリポジトリのルートを探せない
         add("-Pacg.repoRoot=${repoRoot.absolutePath}")
