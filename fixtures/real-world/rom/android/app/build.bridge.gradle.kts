@@ -34,6 +34,14 @@ analysisCodeGen {
     }
 }
 
+// ⭐️ Debug と Release が同じ schemaLocation を同時に読み書きして壊れるのを避けるため、順に流す。K 側にも同じ順を課す
+private fun String.isBridgeUnit(variant: String) =
+    startsWith("analysisCodeGen") && endsWith("Compilation") && contains(variant) && !contains("Test")
+
+tasks
+    .matching { it.name.isBridgeUnit("Release") }
+    .configureEach { mustRunAfter(tasks.matching { it.name.isBridgeUnit("Debug") }) }
+
 dependencies {
     implementation(rw.room.runtime)
     testImplementation(rw.junit)
