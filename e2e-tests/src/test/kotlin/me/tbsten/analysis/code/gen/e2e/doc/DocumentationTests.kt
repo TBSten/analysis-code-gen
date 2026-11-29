@@ -86,7 +86,7 @@ class DocumentationUnitTest : UnitSpec({
         } shouldBe true
     }
 
-    case("DOC-04", "Dokka の API reference が生成され、リンク切れが無い", pending = PendingCase(Milestone.M2)) {
+    case("DOC-04", "Dokka の API reference が生成され、リンク切れが無い") {
         // 公開モジュールの API reference をまとめて生成する（acg.dokka-aggregate、ADR-031 で docs サイトの /api/ に置く）
         val result =
             GradleRunner
@@ -140,7 +140,7 @@ class DocumentationE2ETest : E2ESpec({
         }
     }
 
-    case("DOC-03", "全ページのコード例が E2E テストとしてビルド・実行される", pending = PendingCase(Milestone.M2)) {
+    case("DOC-03", "全ページのコード例が E2E テストとしてビルド・実行される") {
         // コード（kotlin / kts / java）の例を持つページは、すべて fixture を持ち、例に title（出所のパス）が付いている
         val code = Regex("""^\s*(`{3,}|~{3,})(kotlin|kt|kts|java)\b(.*)$""", RegexOption.MULTILINE)
         val unsourced =

@@ -11,4 +11,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "install"
-include(":jvm-app", ":kmp-lib", ":bridge-app", ":hello-processor")
+include(":jvm-app", ":kmp-lib", ":bridge-app", ":hello-processor", ":mixed-app")

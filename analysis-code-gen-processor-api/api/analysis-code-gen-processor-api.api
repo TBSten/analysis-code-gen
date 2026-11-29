@@ -1,0 +1,164 @@
+public final class me/tbsten/analysis/code/gen/processor/AnalysisCodegenApiVersion {
+	public static final field CURRENT I
+	public static final field INSTANCE Lme/tbsten/analysis/code/gen/processor/AnalysisCodegenApiVersion;
+}
+
+public abstract interface class me/tbsten/analysis/code/gen/processor/AnalysisCodegenProcessor {
+	public fun finish ()V
+	public fun onError ()V
+	public abstract fun process (Lme/tbsten/analysis/code/gen/processor/AnalysisCodegenRoundContext;)V
+}
+
+public final class me/tbsten/analysis/code/gen/processor/AnalysisCodegenProcessor$DefaultImpls {
+	public static fun finish (Lme/tbsten/analysis/code/gen/processor/AnalysisCodegenProcessor;)V
+	public static fun onError (Lme/tbsten/analysis/code/gen/processor/AnalysisCodegenProcessor;)V
+}
+
+public abstract interface class me/tbsten/analysis/code/gen/processor/AnalysisCodegenProcessorEnvironment {
+	public abstract fun getExecutionUnit ()Lme/tbsten/analysis/code/gen/processor/ExecutionUnit;
+	public abstract fun getFrameworkVersion ()Ljava/lang/String;
+	public abstract fun getKotlinVersion ()Ljava/lang/String;
+	public abstract fun getLogger ()Lme/tbsten/analysis/code/gen/processor/CodegenLogger;
+	public abstract fun getOptions ()Ljava/util/Map;
+}
+
+public abstract interface class me/tbsten/analysis/code/gen/processor/AnalysisCodegenProcessorProvider {
+	public abstract fun create (Lme/tbsten/analysis/code/gen/processor/AnalysisCodegenProcessorEnvironment;)Lme/tbsten/analysis/code/gen/processor/AnalysisCodegenProcessor;
+	public fun optionImpact (Ljava/lang/String;)Lme/tbsten/analysis/code/gen/processor/OptionImpact;
+}
+
+public final class me/tbsten/analysis/code/gen/processor/AnalysisCodegenProcessorProvider$DefaultImpls {
+	public static fun optionImpact (Lme/tbsten/analysis/code/gen/processor/AnalysisCodegenProcessorProvider;Ljava/lang/String;)Lme/tbsten/analysis/code/gen/processor/OptionImpact;
+}
+
+public abstract interface class me/tbsten/analysis/code/gen/processor/AnalysisCodegenRoundContext {
+	public abstract fun defer (Lorg/jetbrains/kotlin/analysis/api/symbols/pointers/KaSymbolPointer;Ljava/lang/String;)V
+	public static synthetic fun defer$default (Lme/tbsten/analysis/code/gen/processor/AnalysisCodegenRoundContext;Lorg/jetbrains/kotlin/analysis/api/symbols/pointers/KaSymbolPointer;Ljava/lang/String;ILjava/lang/Object;)V
+	public abstract fun getAllFiles ()Ljava/util/List;
+	public abstract fun getAllJavaFiles ()Ljava/util/List;
+	public abstract fun getChangedFiles ()Ljava/util/List;
+	public abstract fun getCodeGenerator ()Lme/tbsten/analysis/code/gen/processor/CodeGenerator;
+	public abstract fun getCompilation ()Lme/tbsten/analysis/code/gen/processor/CompilationContext;
+	public abstract fun getDeferred ()Ljava/util/List;
+	public abstract fun getExecutionUnit ()Lme/tbsten/analysis/code/gen/processor/ExecutionUnit;
+	public abstract fun getLogger ()Lme/tbsten/analysis/code/gen/processor/CodegenLogger;
+	public abstract fun getNewFiles ()Ljava/util/List;
+	public abstract fun getOptions ()Ljava/util/Map;
+	public abstract fun getRemovedFilePaths ()Ljava/util/Set;
+	public abstract fun getRound ()I
+	public abstract fun getSourceSet ()Lme/tbsten/analysis/code/gen/processor/SourceSetContext;
+}
+
+public final class me/tbsten/analysis/code/gen/processor/AnalysisCodegenRoundContext$DefaultImpls {
+	public static synthetic fun defer$default (Lme/tbsten/analysis/code/gen/processor/AnalysisCodegenRoundContext;Lorg/jetbrains/kotlin/analysis/api/symbols/pointers/KaSymbolPointer;Ljava/lang/String;ILjava/lang/Object;)V
+}
+
+public abstract interface class me/tbsten/analysis/code/gen/processor/CodeGenerator {
+	public abstract fun generateJava (Ljava/lang/String;Ljava/lang/String;Lme/tbsten/analysis/code/gen/processor/Dependencies;Ljava/lang/String;)V
+	public abstract fun generateKotlin (Ljava/lang/String;Ljava/lang/String;Lme/tbsten/analysis/code/gen/processor/Dependencies;Ljava/lang/String;)V
+	public abstract fun generateResource (Ljava/lang/String;Lme/tbsten/analysis/code/gen/processor/Dependencies;[B)V
+}
+
+public abstract interface class me/tbsten/analysis/code/gen/processor/CodegenLogger {
+	public abstract fun error (Ljava/lang/String;Lcom/intellij/psi/PsiElement;)V
+	public static synthetic fun error$default (Lme/tbsten/analysis/code/gen/processor/CodegenLogger;Ljava/lang/String;Lcom/intellij/psi/PsiElement;ILjava/lang/Object;)V
+	public abstract fun exception (Ljava/lang/Throwable;)V
+	public abstract fun info (Ljava/lang/String;Lcom/intellij/psi/PsiElement;)V
+	public static synthetic fun info$default (Lme/tbsten/analysis/code/gen/processor/CodegenLogger;Ljava/lang/String;Lcom/intellij/psi/PsiElement;ILjava/lang/Object;)V
+	public abstract fun logging (Ljava/lang/String;Lcom/intellij/psi/PsiElement;)V
+	public static synthetic fun logging$default (Lme/tbsten/analysis/code/gen/processor/CodegenLogger;Ljava/lang/String;Lcom/intellij/psi/PsiElement;ILjava/lang/Object;)V
+	public abstract fun warn (Ljava/lang/String;Lcom/intellij/psi/PsiElement;)V
+	public static synthetic fun warn$default (Lme/tbsten/analysis/code/gen/processor/CodegenLogger;Ljava/lang/String;Lcom/intellij/psi/PsiElement;ILjava/lang/Object;)V
+}
+
+public final class me/tbsten/analysis/code/gen/processor/CodegenLogger$DefaultImpls {
+	public static synthetic fun error$default (Lme/tbsten/analysis/code/gen/processor/CodegenLogger;Ljava/lang/String;Lcom/intellij/psi/PsiElement;ILjava/lang/Object;)V
+	public static synthetic fun info$default (Lme/tbsten/analysis/code/gen/processor/CodegenLogger;Ljava/lang/String;Lcom/intellij/psi/PsiElement;ILjava/lang/Object;)V
+	public static synthetic fun logging$default (Lme/tbsten/analysis/code/gen/processor/CodegenLogger;Ljava/lang/String;Lcom/intellij/psi/PsiElement;ILjava/lang/Object;)V
+	public static synthetic fun warn$default (Lme/tbsten/analysis/code/gen/processor/CodegenLogger;Ljava/lang/String;Lcom/intellij/psi/PsiElement;ILjava/lang/Object;)V
+}
+
+public abstract interface class me/tbsten/analysis/code/gen/processor/CompilationContext {
+	public abstract fun getCompilationName ()Ljava/lang/String;
+	public abstract fun getDefaultSourceSet ()Lme/tbsten/analysis/code/gen/processor/SourceSetContext;
+	public abstract fun getPlatform ()Lorg/jetbrains/kotlin/platform/TargetPlatform;
+	public abstract fun getSourceSets ()Ljava/util/List;
+	public abstract fun getTargetName ()Ljava/lang/String;
+}
+
+public final class me/tbsten/analysis/code/gen/processor/DeferredSymbol {
+	public fun <init> (Lorg/jetbrains/kotlin/analysis/api/symbols/pointers/KaSymbolPointer;Ljava/lang/String;)V
+	public final fun getPayload ()Ljava/lang/String;
+	public final fun getPointer ()Lorg/jetbrains/kotlin/analysis/api/symbols/pointers/KaSymbolPointer;
+}
+
+public abstract class me/tbsten/analysis/code/gen/processor/Dependencies {
+	public static final field Companion Lme/tbsten/analysis/code/gen/processor/Dependencies$Companion;
+	public abstract fun getExternalInputs ()Ljava/util/List;
+	public final fun withExternalInputs ([Ljava/io/File;)Lme/tbsten/analysis/code/gen/processor/Dependencies;
+}
+
+public final class me/tbsten/analysis/code/gen/processor/Dependencies$Aggregating : me/tbsten/analysis/code/gen/processor/Dependencies {
+	public fun getExternalInputs ()Ljava/util/List;
+	public final fun getFiles ()Ljava/util/List;
+}
+
+public final class me/tbsten/analysis/code/gen/processor/Dependencies$All : me/tbsten/analysis/code/gen/processor/Dependencies {
+	public fun getExternalInputs ()Ljava/util/List;
+}
+
+public final class me/tbsten/analysis/code/gen/processor/Dependencies$Companion {
+	public final fun aggregating (Ljava/lang/Iterable;)Lme/tbsten/analysis/code/gen/processor/Dependencies;
+	public final fun aggregating ([Lcom/intellij/psi/PsiFile;)Lme/tbsten/analysis/code/gen/processor/Dependencies;
+	public final fun getAll ()Lme/tbsten/analysis/code/gen/processor/Dependencies;
+	public final fun isolating (Ljava/lang/Iterable;)Lme/tbsten/analysis/code/gen/processor/Dependencies;
+	public final fun isolating ([Lcom/intellij/psi/PsiFile;)Lme/tbsten/analysis/code/gen/processor/Dependencies;
+}
+
+public final class me/tbsten/analysis/code/gen/processor/Dependencies$Isolating : me/tbsten/analysis/code/gen/processor/Dependencies {
+	public fun getExternalInputs ()Ljava/util/List;
+	public final fun getFiles ()Ljava/util/List;
+}
+
+public abstract interface class me/tbsten/analysis/code/gen/processor/ExecutionUnit {
+	public abstract fun getName ()Ljava/lang/String;
+}
+
+public abstract interface class me/tbsten/analysis/code/gen/processor/ExecutionUnit$CompilationUnit : me/tbsten/analysis/code/gen/processor/ExecutionUnit {
+}
+
+public abstract interface class me/tbsten/analysis/code/gen/processor/ExecutionUnit$SourceSetUnit : me/tbsten/analysis/code/gen/processor/ExecutionUnit {
+}
+
+public abstract interface annotation class me/tbsten/analysis/code/gen/processor/ExperimentalAnalysisCodegenApi : java/lang/annotation/Annotation {
+}
+
+public abstract interface annotation class me/tbsten/analysis/code/gen/processor/InternalAnalysisCodegenApi : java/lang/annotation/Annotation {
+}
+
+public final class me/tbsten/analysis/code/gen/processor/OptionImpact : java/lang/Enum {
+	public static final field Full Lme/tbsten/analysis/code/gen/processor/OptionImpact;
+	public static final field Incremental Lme/tbsten/analysis/code/gen/processor/OptionImpact;
+	public static final field None Lme/tbsten/analysis/code/gen/processor/OptionImpact;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lme/tbsten/analysis/code/gen/processor/OptionImpact;
+	public static fun values ()[Lme/tbsten/analysis/code/gen/processor/OptionImpact;
+}
+
+public final class me/tbsten/analysis/code/gen/processor/ProcessingScope : java/lang/Enum {
+	public static final field IncludeDependsOn Lme/tbsten/analysis/code/gen/processor/ProcessingScope;
+	public static final field Own Lme/tbsten/analysis/code/gen/processor/ProcessingScope;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lme/tbsten/analysis/code/gen/processor/ProcessingScope;
+	public static fun values ()[Lme/tbsten/analysis/code/gen/processor/ProcessingScope;
+}
+
+public abstract interface class me/tbsten/analysis/code/gen/processor/SourceSetContext {
+	public abstract fun getDependencies ()Ljava/util/List;
+	public abstract fun getModule ()Lorg/jetbrains/kotlin/analysis/api/projectStructure/KaSourceModule;
+	public abstract fun getName ()Ljava/lang/String;
+	public abstract fun getOwnFiles ()Ljava/util/List;
+	public abstract fun getPlatform ()Lorg/jetbrains/kotlin/platform/TargetPlatform;
+	public abstract fun getVisibleFiles ()Ljava/util/List;
+}
+

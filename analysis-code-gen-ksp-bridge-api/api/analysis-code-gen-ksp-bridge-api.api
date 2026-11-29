@@ -1,0 +1,19 @@
+public abstract interface class me/tbsten/analysis/code/gen/ksp/hybrid/HybridAnalysisAccess {
+	public abstract fun withAnalysisOf (Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)Ljava/lang/Object;
+}
+
+public final class me/tbsten/analysis/code/gen/ksp/hybrid/HybridKt {
+	public static final fun isAnalysisCodegenBridge (Lcom/google/devtools/ksp/processing/Resolver;)Z
+	public static final fun withAnalysis (Lcom/google/devtools/ksp/symbol/KSDeclaration;Lkotlin/jvm/functions/Function2;)Ljava/lang/Object;
+	public static final fun withAnalysis (Lcom/google/devtools/ksp/symbol/KSFile;Lkotlin/jvm/functions/Function2;)Ljava/lang/Object;
+	public static final fun withAnalysis (Lcom/google/devtools/ksp/symbol/KSType;Lkotlin/jvm/functions/Function2;)Ljava/lang/Object;
+}
+
+public final class me/tbsten/analysis/code/gen/ksp/hybrid/HybridNotSupportedException : java/lang/UnsupportedOperationException {
+	public fun <init> (Ljava/lang/String;)V
+}
+
+public final class me/tbsten/analysis/code/gen/ksp/hybrid/UnsupportedHybridConversionException : java/lang/IllegalArgumentException {
+	public fun <init> (Ljava/lang/String;)V
+}
+

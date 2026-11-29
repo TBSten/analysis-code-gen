@@ -43,9 +43,19 @@ import java.nio.file.Files
  * - KMP の SourceSet（`dependsOn` がある）は、コンパイルも SourceSet を Fragment として渡して JVM で行う。expect / actual を含められる（KMP-10、ADR-074）
  */
 internal object AnalysisCodegenTestRunner {
-    fun run(spec: CodegenTestSpec): CodegenTestResult {
+    /**
+     * [incremental] が true のときは、[CodegenTestSpec.workingDir] に前回の実行の跡（増分のキャッシュ・出力）を残したまま、全件処理を強いずに流す
+     * （[runCodegenScenario] の 2 ステップ目以降。TST-05）。false なら毎回全件処理（`--rerun-tasks` 相当）。
+     */
+    fun run(
+        spec: CodegenTestSpec,
+        incremental: Boolean = false,
+    ): CodegenTestResult {
         val workingDir = spec.workingDir ?: Files.createTempDirectory("acg-engine-test").toFile()
         val root = File(workingDir, "project").apply { mkdirs() }
+        // 前回のソースが残っていると、消したファイルがそのまま入力になる。生成物とキャッシュ（build/）は消さない（増分で引き継ぐ）
+        File(root, "src").deleteRecursively()
+        File(workingDir, "compile").deleteRecursively()
         val sourceSets =
             spec.sourceSets.values.filter {
                 it.files.isNotEmpty() ||
@@ -69,7 +79,7 @@ internal object AnalysisCodegenTestRunner {
 
         val results = linkedMapOf<String, EngineResult>()
         for (ss in topologicalOrder(sourceSets)) {
-            results[ss.name] = engine.run(EngineRequest(model, ss.name, forceFull = true, extraComponents = components))
+            results[ss.name] = engine.run(EngineRequest(model, ss.name, forceFull = !incremental, extraComponents = components))
             if (!results.getValue(ss.name).success) break
         }
 

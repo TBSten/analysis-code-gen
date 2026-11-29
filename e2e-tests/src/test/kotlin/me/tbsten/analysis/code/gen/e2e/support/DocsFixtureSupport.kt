@@ -14,12 +14,8 @@ import java.io.File
 internal fun docsFixtureInitScript(dir: File): File {
     val repo = repoRoot.resolve("build/fixture-repo").invariantSeparatorsPath
     val version = docsAcgVersion()
-    val mirrorRepo =
-        System
-            .getProperty("acg.mavenMirror")
-            ?.takeIf { it.isNotBlank() }
-            ?.let { "maven { url = uri(\"$it\") }" }
-            .orEmpty()
+    val mirror = System.getProperty("acg.mavenMirror")?.takeIf { it.isNotBlank() }
+    val mirrorRepo = mirror?.let { "maven { url = uri(\"$it\") }" }.orEmpty()
     val script =
         """
         def acgRepo = { repos ->
@@ -37,7 +33,12 @@ internal fun docsFixtureInitScript(dir: File): File {
             }
             settings.dependencyResolutionManagement.repositories { r -> acgRepo(r); $mirrorRepo }
         }
+        // ドキュメントのコード例のテストが gradleFixture で作る入れ子のビルドにも、同じ置き場と版の置き換えを渡す（testing の acg.gradleFixture.initScript）
         allprojects {
+            tasks.withType(Test).configureEach {
+                systemProperty("acg.gradleFixture.initScript", "${File(dir, "acg-docs-fixture.init.gradle").invariantSeparatorsPath}")
+                ${if (mirror == null) "" else "systemProperty(\"acg.mavenMirror\", \"$mirror\")"}
+            }
             configurations.configureEach {
                 resolutionStrategy.eachDependency {
                     if (requested.group == "me.tbsten.analysis.code.gen") useVersion("$version")
