@@ -102,6 +102,7 @@ internal class UnitRun(
         val firstRound = prepareIncremental(decision)
         writeKspIncrementalLog()
 
+        val conflicts = DeclarationConflicts(env, diagnostics)
         val roots = RoundFiles.rootsOf(model, OutputKind.entries.map(outputs::stagingRootPath))
         val maxRounds = model.analysis.maxRounds
         var previousGenerated: Set<String>? = null
@@ -152,7 +153,7 @@ internal class UnitRun(
             }
             val commit =
                 outputs.validateAndCommit { entries ->
-                    DeclarationConflicts(env, diagnostics).report(files.visibleKotlin(owner), entries)
+                    conflicts.report(files.visibleKotlin(owner), entries)
                 }
             if (commit == null || diagnostics.hasErrors) return fail()
             pending = defers
