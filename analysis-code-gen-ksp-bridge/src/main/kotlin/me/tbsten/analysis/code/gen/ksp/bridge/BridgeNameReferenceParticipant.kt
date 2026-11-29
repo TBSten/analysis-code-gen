@@ -23,18 +23,41 @@ import java.io.File
  */
 internal class BridgeNameReferenceParticipant : IncrementalParticipant {
     private var previous: Map<String, FileNames>? = null
-    private var inputs: IncrementalInputs? = null
-    private val current: Map<String, FileNames> by lazy {
-        val reader = inputs ?: return@lazy emptyMap()
-        reader.sources.associateWith { path -> FileNames.of(path, reader.read(path).orEmpty()) }
+
+    /**
+     * 今回の全ソースの名前。ラウンドの処理と重ねるため、[load] で別スレッドの計算を始める（ACG-86）。
+     * 結果が要る [expandDirtyFiles]・[save] で待つ。ファイルごとの結果は他に依存しないので、順番や並列の度合いで変わらない。
+     */
+    private var scan: java.util.concurrent.CompletableFuture<Map<String, FileNames>>? = null
+
+    private val current: Map<String, FileNames>
+        get() =
+            try {
+                scan?.join() ?: emptyMap()
+            } catch (e: java.util.concurrent.CompletionException) {
+                throw e.cause ?: e
+            }
+
+    private fun startScan(reader: IncrementalInputs) {
+        scan =
+            java.util.concurrent.CompletableFuture.supplyAsync {
+                val paths = reader.sources.toList()
+                val names = arrayOfNulls<FileNames>(paths.size)
+                java.util.stream.IntStream
+                    .range(0, paths.size)
+                    .parallel()
+                    .forEach { i -> names[i] = FileNames.of(paths[i], reader.read(paths[i]).orEmpty()) }
+                // 元の並び（sources の順）を保つ
+                paths.indices.associateTo(LinkedHashMap()) { i -> paths[i] to names[i]!! }
+            }
     }
 
     override fun load(
         stateDir: File,
         inputs: IncrementalInputs,
     ) {
-        this.inputs = inputs
         previous = readState(File(stateDir, STATE_FILE))
+        startScan(inputs)
     }
 
     override fun expandDirtyFiles(
