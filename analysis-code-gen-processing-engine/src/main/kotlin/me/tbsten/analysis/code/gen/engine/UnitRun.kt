@@ -15,6 +15,7 @@ import me.tbsten.analysis.code.gen.incremental.IncrementalPlan
 import me.tbsten.analysis.code.gen.model.DeferredSeverityModel
 import me.tbsten.analysis.code.gen.model.ExecutionUnitModel
 import me.tbsten.analysis.code.gen.model.KspProcessingModeModel
+import me.tbsten.analysis.code.gen.model.PlatformKind
 import me.tbsten.analysis.code.gen.model.ProjectModel
 import me.tbsten.analysis.code.gen.model.UnitKind
 import me.tbsten.analysis.code.gen.processor.DeferredSymbol
@@ -92,9 +93,25 @@ internal class UnitRun(
         }
     }
 
+    /** [name] の SourceSet に、Common 以外の SourceSet が直接・間接に `dependsOn` しているか（ADR-109）。 */
+    private fun hasPlatformDependents(name: String): Boolean {
+        val dependents = mutableSetOf(name)
+        var changed = true
+        while (changed) {
+            changed = false
+            for (s in model.sourceSets) {
+                if (s.name !in dependents && s.dependsOn.any { it in dependents }) {
+                    dependents += s.name
+                    changed = true
+                }
+            }
+        }
+        return model.sourceSets.any { it.name in dependents && it.name != name && it.platform != PlatformKind.Common }
+    }
+
     private fun runWith(env: AnalysisEnvironment): EngineResult {
         val ownerModule = ModuleId(owner)
-        val access = AnalysisAccessImpl(env, ownerModule)
+        val access = AnalysisAccessImpl(env, ownerModule, hasPlatformDependents(owner))
         createProcessors(access)
         if (diagnostics.hasErrors) return fail()
         val ordered = orderProcessors(processors.toList())

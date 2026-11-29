@@ -6,6 +6,7 @@ import com.google.devtools.ksp.processing.SymbolProcessor
 import com.google.devtools.ksp.processing.SymbolProcessorProvider
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.ints.shouldBeGreaterThan
@@ -90,7 +91,7 @@ class TestingFrameworkE2ETest : E2ESpec({
                 options["tp.processors"] = "Actual"
             }
 
-        result.isSuccess shouldBe true
+        withClue("診断: ${result.messages}") { result.isSuccess shouldBe true }
         // actual は jvmMain の実行単位で 1 回だけ作られ、commonMain には何も作られない
         val actuals = result.generatedFiles.filterValues { "actual fun platformName" in it }
         actuals.size shouldBe 1
