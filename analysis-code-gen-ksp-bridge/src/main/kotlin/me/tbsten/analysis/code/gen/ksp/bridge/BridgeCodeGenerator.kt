@@ -118,9 +118,12 @@ internal class BridgeCodeGenerator : CodeGenerator {
         // KSP2 と同じく、作った時点で重複を検出する（ラウンドをまたいでも同じ。ADR-017・TRM-04）。例外の file は
         // KSP2 と同じく実在する出力の絶対パスにする。Koin などは例外を捕まえてその file に直接書き直す（ADR-069）
         if (!opened.add(path)) {
-            // 先に開いた stream を閉じていないと、例外の file（staging）がまだ無く、直接書き直す側が FileNotFoundException になる
+            // 先に開いた stream を閉じていないと、例外の file（staging）がまだ無く、直接書き直す側が書き足せない（ADR-099）。
+            // 閉じて staging に書いてから例外にする。親ディレクトリも念のため作る（KSP2 は 1 回目の時点で作っている）
             unclosed.filter { it.path == path }.forEach { it.close() }
-            throw FileAlreadyExistsException(output.stagingFile(kind, path))
+            val existing = output.stagingFile(kind, path)
+            existing.parentFile?.mkdirs()
+            throw FileAlreadyExistsException(existing)
         }
         openedThisRound[path] = kind
         val engineDependencies = dependencies.toEngine()

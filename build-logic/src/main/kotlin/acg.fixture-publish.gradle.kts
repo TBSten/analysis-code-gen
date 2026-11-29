@@ -4,13 +4,18 @@ plugins {
     `maven-publish`
 }
 
-val fixtureRepo = rootProject.layout.buildDirectory.dir("fixture-repo")
+// -Pacg.fixture.publishRepo=<dir> で公開先を替えられる。共有の build/fixture-repo を書き換えたくないテスト（VER-06 は一覧を書き換えた plugin を作る）が使う
+val fixtureRepo =
+    providers
+        .gradleProperty("acg.fixture.publishRepo")
+        .map { rootProject.layout.projectDirectory.dir(it) }
+        .orElse(rootProject.layout.buildDirectory.dir("fixture-repo"))
 
 publishing {
     repositories {
         maven {
             name = "fixtureRepo"
-            url = uri(fixtureRepo)
+            url = uri(fixtureRepo.get())
         }
     }
 }
