@@ -6,6 +6,7 @@ import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.maps.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import me.tbsten.analysis.code.gen.e2e.support.E2EEnvironment
 import me.tbsten.analysis.code.gen.e2e.support.SampleEngine
 import me.tbsten.analysis.code.gen.e2e.support.copyFixtureDir
 import me.tbsten.analysis.code.gen.e2e.support.generatedFiles
@@ -128,9 +129,11 @@ class VersionCompatibilityE2ETest : E2ESpec({
                 .create()
                 .withProjectDir(repoRoot)
                 .withArguments(
-                    "publishFixtureDeps",
-                    "-Pacg.kotlinVersionsFile=${list.absolutePath}",
-                    "-Pacg.fixture.publishRepo=${repo.absolutePath}",
+                    listOf(
+                        "publishFixtureDeps",
+                        "-Pacg.kotlinVersionsFile=${list.absolutePath}",
+                        "-Pacg.fixture.publishRepo=${repo.absolutePath}",
+                    ) + E2EEnvironment.repoBuildArgs,
                 ).forwardOutput()
                 .build()
         publish.output shouldContain "BUILD SUCCESSFUL"

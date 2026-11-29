@@ -35,10 +35,21 @@ internal fun realKspProvider(id: ProcessorId): SymbolProcessorProvider {
     return ServiceLoader.load(SymbolProcessorProvider::class.java, loader).single()
 }
 
+/**
+ * Native 移植版の jar（system property `acg.nativePorts`、パス区切り）だけを見る ClassLoader。
+ * 移植版は META-INF/services で Provider を登録するので、テストの classpath に載せるとエンジンが自動で読んでしまう（HYB・MIX が崩れる）。
+ * 親はテストの ClassLoader（processor-api と AA を共有する）。
+ */
+private val nativePortLoader: ClassLoader by lazy {
+    val paths = System.getProperty("acg.nativePorts")?.split(File.pathSeparator)?.filter { it.isNotBlank() }
+    check(!paths.isNullOrEmpty()) { "system property acg.nativePorts が無い（engine-tests のビルドで移植版の jar を渡す。ADR-037）" }
+    URLClassLoader(paths.map { File(it).toURI().toURL() }.toTypedArray(), AnalysisCodegenProcessorProvider::class.java.classLoader)
+}
+
 /** Native 移植版の Provider。 */
 internal fun nativePortProvider(id: ProcessorId): AnalysisCodegenProcessorProvider {
     val name = NATIVE_PORT_PROVIDERS[id] ?: error("${id.catalogName} の Native 移植版は合格ラインの対象外（ADR-037）")
-    return Class.forName(name).getDeclaredConstructor().newInstance() as AnalysisCodegenProcessorProvider
+    return nativePortLoader.loadClass(name).getDeclaredConstructor().newInstance() as AnalysisCodegenProcessorProvider
 }
 
 /** カタログ・PBT のソース（ソースルートからの相対パス → 中身）と、実用 Processor の実行時ライブラリを入れる。 */
