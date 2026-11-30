@@ -171,6 +171,15 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(out["history"]["series"][3]["values"], [None, 1.5])
         self.assertNotIn("sample", {k for k, v in out.items() if v is True})
 
+    def test_previous_deliverables_for_faint_bar(self) -> None:
+        # 品質レベルのバーの下地（前回の値）。前回の c / p をそのまま持つ
+        prev = {**self.PREV, "deliverables": [{"name": "Processor 向け API", "c": 4.7, "p": 0.0, "passed": 1, "total": 2}]}
+        out = pr.build_report(prev, [case("API-01")], [], NOW, None, [])
+        self.assertEqual(out["prevDeliverables"], [{"name": "Processor 向け API", "c": 4.7, "p": 0.0}])
+        # 同じ分にもう一度走らせても、前回の値は自分の値で上書きしない
+        again = pr.build_report(out, [case("API-01")], [], NOW, None, [])
+        self.assertEqual(again["prevDeliverables"], out["prevDeliverables"])
+
     def test_schedule_is_never_changed(self) -> None:
         # マイルストーンの予定（薄い帯）は人の指示なしに変えない（てべすてん、2026-11-26）
         prev = {**self.PREV, "goOffset": 7,
