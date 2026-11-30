@@ -14,6 +14,10 @@ classgraph = "4.8.200"
 dokka = "2.3.0"
 # BRG-11（KotlinPoet の KSP 拡張が Bridge で動く）のテストだけが使う
 kotlinpoet = "2.2.0"
+# Moshi codegen 1.15.2 が使う版（real-world-ports/moshi。上流の生成層を写したので、同じ版の KotlinPoet・Moshi・ASM に揃える。ADR-102）
+moshi-kotlinpoet = "1.13.2"
+moshi = "1.15.2"
+moshi-asm = "9.3"
 # フィクスチャ（fixtures/projects/*）だけが使う Android Gradle Plugin（ADR-027）
 agp = "9.0.0"
 katachi = "0.4.0"
@@ -54,6 +58,9 @@ ksp-common-deps = { module = "com.google.devtools.ksp:symbol-processing-common-d
 kotlin-compiler-embeddable = { module = "org.jetbrains.kotlin:kotlin-compiler-embeddable", version.ref = "kotlin" }
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 classgraph = { module = "io.github.classgraph:classgraph", version.ref = "classgraph" }
+moshi-kotlinpoet = { module = "com.squareup:kotlinpoet", version.ref = "moshi-kotlinpoet" }
+moshi-runtime = { module = "com.squareup.moshi:moshi", version.ref = "moshi" }
+moshi-asm = { module = "org.ow2.asm:asm", version.ref = "moshi-asm" }
 kotlinpoet-ksp = { module = "com.squareup:kotlinpoet-ksp", version.ref = "kotlinpoet" }
 
 kotlin-serialization-plugin = { module = "org.jetbrains.kotlin:kotlin-serialization", version.ref = "kotlin" }

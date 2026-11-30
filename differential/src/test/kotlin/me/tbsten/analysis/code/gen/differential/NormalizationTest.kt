@@ -273,6 +273,35 @@ class NormalizationTest : UnitSpec({
         ) shouldBe false
     }
 
+    "B / N の Gradle 形式のソースルートは、K の sources/ と同じ位置になる（行は消さない）" {
+        val k =
+            normalizer.normalize(
+                output(
+                    emptyMap(),
+                    listOf(DiagnosticRecord(DiagnosticRecord.Severity.Error, "m", "/r/sources/com/a/A.kt:7", true)),
+                    listOf("/r"),
+                ),
+            )
+        val n =
+            normalizer.normalize(
+                output(
+                    emptyMap(),
+                    listOf(DiagnosticRecord(DiagnosticRecord.Severity.Error, "m", "/r/project/src/main/kotlin/com/a/A.kt:7", true)),
+                    listOf("/r"),
+                ),
+            )
+        n shouldBe k
+        val otherLine =
+            normalizer.normalize(
+                output(
+                    emptyMap(),
+                    listOf(DiagnosticRecord(DiagnosticRecord.Severity.Error, "m", "/r/project/src/main/kotlin/com/a/A.kt:8", true)),
+                    listOf("/r"),
+                ),
+            )
+        otherLine shouldNotBe k
+    }
+
     "規則は冪等（2 回当てても変わらない）" {
         val out =
             output(
