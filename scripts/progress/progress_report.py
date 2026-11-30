@@ -340,6 +340,12 @@ def build_report(
 
     out = dict(prev)
     out.pop("sample", None)
+    # 品質レベルのバーに薄く重ねる「前回の値」。前回の deliverables の c / p をそのまま持つ。
+    # 同じ分に 2 回走らせたとき（updated が同じ）は、自分の値で上書きせず前回の持ち越しを残す
+    if prev.get("updated") == fmt_now(now):
+        prev_deliverables = prev.get("prevDeliverables", [])
+    else:
+        prev_deliverables = [{"name": d["name"], "c": d["c"], "p": d["p"]} for d in prev.get("deliverables", [])]
     start = prev.get("projectStart")
     if start:
         d0 = dt.datetime.fromisoformat(start).replace(tzinfo=JST)
@@ -351,6 +357,7 @@ def build_report(
         next=next_run(now),
         milestones=milestones,
         deliverables=deliverables,
+        prevDeliverables=prev_deliverables,
         history=hist,
         threads=threads,
         cases=case_block,
