@@ -23,6 +23,9 @@ const val KOTLINX_SERIALIZATION = "kotlinx.serialization.**"
 /** Kotlin コンパイラと AA（org.jetbrains.kotlin.analysis.api）。AA に依存してよいモジュールだけが import する */
 const val KOTLIN_COMPILER = "org.jetbrains.kotlin.**"
 
+/** ケース ID 付きテストの基底クラス（ADR-030）。種別ごとに 1 つ */
+const val CASE_SPECS = "{UnitSpec,IntegrationSpec,E2ESpec,DiffSpec,PbtSpec,BenchSpec}"
+
 /** AA が前提とする IntelliJ Platform */
 const val INTELLIJ = "com.intellij.**"
 
