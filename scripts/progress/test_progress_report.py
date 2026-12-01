@@ -180,6 +180,16 @@ class ReportTest(unittest.TestCase):
         again = pr.build_report(out, [case("API-01")], [], NOW, None, [])
         self.assertEqual(again["prevDeliverables"], out["prevDeliverables"])
 
+    def test_deliverable_breakdown(self) -> None:
+        # 点数の元になった値（算出式は変えず、材料を並べるだけ）
+        out = pr.build_report(self.PREV, [case("API-01"), case("API-02")], [], NOW, None, [])
+        api = next(d for d in out["deliverables"] if d["name"] == "Processor 向け API")
+        det = api["detail"]
+        self.assertEqual(det["correct"]["m1"]["total"], 2)
+        self.assertIn("M1", det["correct"]["limit"])
+        self.assertEqual(det["perf"]["bench"], 0)
+        self.assertIn("0.0 点", det["perf"]["note"])
+
     def test_previous_milestones_for_diff(self) -> None:
         # マイルストーンの通過数の差分用。前回の passed / total だけを持ち、予定の値は持たない
         prev = {**self.PREV, "milestones": [{"id": "M1", "name": "最小限動く", "guide": 3, "p50": 4.5, "p80": 5.5, "start": 0, "passed": 7, "total": 9}]}
