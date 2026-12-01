@@ -414,7 +414,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--repo", default=str(REPO), help="リポジトリのルート（quality/ を読む）")
     r.add_argument("--data-ref", default="origin/progress-data", help="実行記録を積んだ branch")
     r.add_argument("--runs-dir", help="data-ref の代わりに実行記録 JSON のディレクトリを読む")
-    r.add_argument("--threads", help='[{"ticket":"ACG-30","url":"…","state":"作業中","hours":2.1}]')
+    r.add_argument("--threads", help='[{"name":"スレッド名","hours":2.1}]（hours の合計だけ使う）')
     r.add_argument("--bench", help='{"ratios": {"PERF-01": 0.8}}（KSP2 比）')
     r.add_argument("--now", help="ISO 8601（既定は現在時刻、タイムゾーンなしは JST）")
     r.set_defaults(func=cmd_report)

@@ -18,7 +18,7 @@ python3 scripts/progress/progress_report.py report \
   --threads /tmp/threads.json        # 任意。無ければ前回の値を引き継ぐ
 ```
 
-`--threads` は `[{"ticket":"ACG-30","url":"…","state":"作業中","hours":2.1}]`、`--bench` は `{"ratios":{"PERF-01":0.8}}`（KSP2 比）。
+`--threads` は `[{"name":"スレッド名","hours":2.1}]`（使うのは `hours` の合計だけ。進捗履歴の「稼働時間の累計」に出す。チケットごとの節は 2026-12-01 に廃止、ADR-120）、`--bench` は `{"ratios":{"PERF-01":0.8}}`（KSP2 比）。
 
 ## 数え方（要点）
 
