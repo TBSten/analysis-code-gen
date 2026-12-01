@@ -9,8 +9,22 @@ import me.tbsten.katachi.dsl.FileConstraintFix
 import me.tbsten.katachi.dsl.FileConstraintReason
 import me.tbsten.katachi.dsl.FileConstraintScope
 
+// import の許可リストで守りたいのは「どのモジュールに依存しないか」（AA・エンジン・KSP・Gradle）で、JDK と Kotlin 標準ライブラリは
+// どのモジュールも使う。パッケージを 1 つずつ並べると実装が JDK の別の部分を使うたびに定義を直すことになるので、一括で許す（ADR-119）
+/** JDK（java.io・java.nio・java.util.zip など） */
+const val JDK = "java.**"
+
+/** Kotlin 標準ライブラリ */
+const val KOTLIN_STDLIB = "kotlin.**"
+
+/** project-model の JSON など、モジュールの境界には関わらない直列化ライブラリ */
+const val KOTLINX_SERIALIZATION = "kotlinx.serialization.**"
+
 /** Kotlin コンパイラと AA（org.jetbrains.kotlin.analysis.api）。AA に依存してよいモジュールだけが import する */
 const val KOTLIN_COMPILER = "org.jetbrains.kotlin.**"
+
+/** ケース ID 付きテストの基底クラス（ADR-030）。種別ごとに 1 つ */
+const val CASE_SPECS = "{UnitSpec,IntegrationSpec,E2ESpec,DiffSpec,PbtSpec,BenchSpec}"
 
 /** AA が前提とする IntelliJ Platform */
 const val INTELLIJ = "com.intellij.**"
