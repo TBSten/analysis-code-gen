@@ -132,7 +132,7 @@ class ReportTest(unittest.TestCase):
         "projectStart": "2026-11-24",
         "milestones": [{"id": "M1", "name": "最小限動く", "passed": 0, "total": 1}],
         "history": {"labels": ["11/26 07"], "series": [{"name": "x", "unit": "件", "goal": 1, "values": [2]}]},
-        "threads": [{"ticket": "ACG-30", "hours": 1.5}],
+        "threads": [{"name": "サンプルのスレッド", "hours": 1.5}],
         "phases": [{"id": "P1"}],
         "cases": {"passing": ["API-01", "API-02"], "flaky": [], "failing": ["API-03"]},
         "streak": {"passedFlat": 2},
