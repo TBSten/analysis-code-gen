@@ -182,27 +182,31 @@ private fun DeclarationContainerScope.engineGroup() = "Engine".group {
             allow(anythingElse)
         }
     }
-    "AnalysisEngine".role {
-        summary = "AA Standalone の環境構築・Module Graph・無効化（ADR-011）"
-        layout { mainKotlin("analysis-code-gen-analysis-engine", "analysis") / "*".ktFile() }
-        "ラウンド制御（processing-engine）を知らない".ktFileContent {
-            `package`(matchingDirectory)
-            fileAnnotation("OptIn")
-            // KSP2 から写した環境構築は AA の internal を使う（INVISIBLE_REFERENCE の抑止。ADR-060）
-            fileAnnotation("Suppress")
-            `import`(JDK)
-            `import`(KOTLIN_STDLIB)
-            `import`(KOTLIN_COMPILER)
-            `import`(INTELLIJ)
-            `import`("me.tbsten.analysis.code.gen.processor.**")
-            `import`("me.tbsten.analysis.code.gen.model.**")
-            `import`("me.tbsten.analysis.code.gen.analysis.**")
-            allow(anythingElse)
+    "Analysis".group {
+        summary = "AA Standalone の環境構築と、その環境が前提とするクラスの代替（ADR-011、ADR-060）"
+
+        "AnalysisEngine".role {
+            summary = "AA Standalone の環境構築・Module Graph・無効化（ADR-011）"
+            layout { mainKotlin("analysis-code-gen-analysis-engine", "analysis") / "*".ktFile() }
+            "ラウンド制御（processing-engine）を知らない".ktFileContent {
+                `package`(matchingDirectory)
+                fileAnnotation("OptIn")
+                // KSP2 から写した環境構築は AA の internal を使う（INVISIBLE_REFERENCE の抑止。ADR-060）
+                fileAnnotation("Suppress")
+                `import`(JDK)
+                `import`(KOTLIN_STDLIB)
+                `import`(KOTLIN_COMPILER)
+                `import`(INTELLIJ)
+                `import`("me.tbsten.analysis.code.gen.processor.**")
+                `import`("me.tbsten.analysis.code.gen.model.**")
+                `import`("me.tbsten.analysis.code.gen.analysis.**")
+                allow(anythingElse)
+            }
         }
-    }
-    "AnalysisEngineCoroutinesShim".role {
-        summary = "IntelliJ Platform が JetBrains 版 kotlinx-coroutines にだけある前提で呼ぶクラスの代替（ADR-060）"
-        layout { "analysis-code-gen-analysis-engine/src/main/kotlin/kotlinx/coroutines/internal/intellij" / "IntellijCoroutines".ktFile() }
+        "AnalysisEngineCoroutinesShim".role {
+            summary = "IntelliJ Platform が JetBrains 版 kotlinx-coroutines にだけある前提で呼ぶクラスの代替（ADR-060）"
+            layout { "analysis-code-gen-analysis-engine/src/main/kotlin/kotlinx/coroutines/internal/intellij" / "IntellijCoroutines".ktFile() }
+        }
     }
     "IncrementalEngine".role {
         summary = "依存グラフ・入力スナップショット・dirty 計算（ADR-015）"
@@ -237,54 +241,58 @@ private fun DeclarationContainerScope.engineGroup() = "Engine".group {
             allow(anythingElse)
         }
     }
-    "KspBridge".role {
-        summary = "KSP の Processor をエンジンのラウンドで回す Adapter（Frontend・CodeGenerator・Logger の橋渡し、ADR-017、ADR-062）"
-        layout { mainKotlin("analysis-code-gen-ksp-bridge", "ksp/bridge") / "{Ksp,Bridge}*".ktFile() }
-        "エンジンとは engine-spi だけでやり取りする（ADR-012）".ktFileContent {
-            `package`(matchingDirectory)
-            fileAnnotation("OptIn")
-            `import`(JDK)
-            `import`(KOTLIN_STDLIB)
-            `import`("com.google.devtools.ksp.**")
-            `import`(KOTLIN_COMPILER)
-            `import`(INTELLIJ)
-            `import`("me.tbsten.analysis.code.gen.processor.**")
-            `import`("me.tbsten.analysis.code.gen.engine.spi.**")
-            `import`("me.tbsten.analysis.code.gen.ksp.**")
-            allow(anythingElse)
+    "Bridge".group {
+        summary = "KSP の Processor をエンジンで動かす Bridge（ADR-017、ADR-062）。Adapter・KSP2 から写した実装・ServiceLoader への登録"
+
+        "KspBridge".role {
+            summary = "KSP の Processor をエンジンのラウンドで回す Adapter（Frontend・CodeGenerator・Logger の橋渡し、ADR-017、ADR-062）"
+            layout { mainKotlin("analysis-code-gen-ksp-bridge", "ksp/bridge") / "{Ksp,Bridge}*".ktFile() }
+            "エンジンとは engine-spi だけでやり取りする（ADR-012）".ktFileContent {
+                `package`(matchingDirectory)
+                fileAnnotation("OptIn")
+                `import`(JDK)
+                `import`(KOTLIN_STDLIB)
+                `import`("com.google.devtools.ksp.**")
+                `import`(KOTLIN_COMPILER)
+                `import`(INTELLIJ)
+                `import`("me.tbsten.analysis.code.gen.processor.**")
+                `import`("me.tbsten.analysis.code.gen.engine.spi.**")
+                `import`("me.tbsten.analysis.code.gen.ksp.**")
+                allow(anythingElse)
+            }
         }
-    }
-    "KspBridgePorted".role {
-        summary = "KSP2 から写した KSP API の AA 実装（Resolver・KS*・増分の土台、ADR-018、ADR-062）。上流との差分を小さく保つ"
-        documented = false
-        layout {
-            mainKotlin("analysis-code-gen-ksp-bridge", "ksp/bridge") / "{common,impl}" / "**" / "*".ktFile()
-            mainKotlin("analysis-code-gen-ksp-bridge", "ksp/bridge") / "InternalKSPException".ktFile()
+        "KspBridgePorted".role {
+            summary = "KSP2 から写した KSP API の AA 実装（Resolver・KS*・増分の土台、ADR-018、ADR-062）。上流との差分を小さく保つ"
+            documented = false
+            layout {
+                mainKotlin("analysis-code-gen-ksp-bridge", "ksp/bridge") / "{common,impl}" / "**" / "*".ktFile()
+                mainKotlin("analysis-code-gen-ksp-bridge", "ksp/bridge") / "InternalKSPException".ktFile()
+            }
+            portedFromHeader()
+            "エンジンとは engine-spi だけでやり取りする（ADR-012）。上流の書き方（JDK・kotlinx.serialization）はそのまま".ktFileContent {
+                `package`(matchingDirectory)
+                fileAnnotation("OptIn")
+                fileAnnotation("Suppress")
+                `import`(JDK)
+                `import`(KOTLIN_STDLIB)
+                `import`(KOTLINX_SERIALIZATION)
+                `import`("com.google.devtools.ksp.**")
+                `import`(KOTLIN_COMPILER)
+                `import`(INTELLIJ)
+                `import`("org.jetbrains.org.objectweb.asm.**")
+                `import`("me.tbsten.analysis.code.gen.ksp.bridge.**")
+                // Hybrid API: KS 実装クラスが HybridAnalysisAccess を実装する（ADR-017、ADR-076）
+                `import`("me.tbsten.analysis.code.gen.ksp.hybrid.HybridAnalysisAccess")
+                allow(anythingElse)
+            }
         }
-        portedFromHeader()
-        "エンジンとは engine-spi だけでやり取りする（ADR-012）。上流の書き方（JDK・kotlinx.serialization）はそのまま".ktFileContent {
-            `package`(matchingDirectory)
-            fileAnnotation("OptIn")
-            fileAnnotation("Suppress")
-            `import`(JDK)
-            `import`(KOTLIN_STDLIB)
-            `import`(KOTLINX_SERIALIZATION)
-            `import`("com.google.devtools.ksp.**")
-            `import`(KOTLIN_COMPILER)
-            `import`(INTELLIJ)
-            `import`("org.jetbrains.org.objectweb.asm.**")
-            `import`("me.tbsten.analysis.code.gen.ksp.bridge.**")
-            // Hybrid API: KS 実装クラスが HybridAnalysisAccess を実装する（ADR-017、ADR-076）
-            `import`("me.tbsten.analysis.code.gen.ksp.hybrid.HybridAnalysisAccess")
-            allow(anythingElse)
-        }
-    }
-    "KspBridgeServiceRegistration".role {
-        summary = "KSP の Frontend をエンジンの ServiceLoader に登録するファイル（ADR-017）"
-        documented = false
-        layout {
-            "analysis-code-gen-ksp-bridge/src/main/resources/META-INF/services" /
-                "me.tbsten.analysis.code.gen.engine.spi.ProcessorFrontend".file()
+        "KspBridgeServiceRegistration".role {
+            summary = "KSP の Frontend をエンジンの ServiceLoader に登録するファイル（ADR-017）"
+            documented = false
+            layout {
+                "analysis-code-gen-ksp-bridge/src/main/resources/META-INF/services" /
+                    "me.tbsten.analysis.code.gen.engine.spi.ProcessorFrontend".file()
+            }
         }
     }
     "Cli".role {
