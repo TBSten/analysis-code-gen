@@ -15,6 +15,11 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # e2e が TestKit で何十回も取る依存は、repo.maven.apache.org が共有 IP に 429 を返して止まる（ADR-118）ので、
+  # Google の Maven Central ミラーを先に見る（無いものは次の置き場に進む）。ADR-025 の acg.mavenMirror
+  MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -46,6 +51,7 @@ jobs:
           python3 scripts/ci/test_run_history.py
           python3 scripts/ci/test_schedule_gate.py
           python3 scripts/ci/test_test_durations.py
+          python3 scripts/ci/test_run_with_watchdog.py
       # 有効 → 保留の逆戻り・ケースの消失は :quality:checkCaseIds（ACG-37、build に含む）が見る
       - name: PendingCase 以外の無効化の検出
         if: github.event_name == 'pull_request'
@@ -98,7 +104,8 @@ jobs:
       # ランナーが "received a shutdown signal" で落ちる（メモリ不足の疑い。ACG-86）ので、メモリの推移を 60 秒ごとに記録し、終了時に出す
       - name: メモリの記録を始める（ACG-86）
         run: |
-          nohup bash -c 'while true; do echo "== $(date +%H:%M:%S) $(free -m | awk "/Mem:/ {print \"used=\" \$3 \"MB avail=\" \$7 \"MB\"}")"; ps -eo rss,args --sort=-rss | head -4 | cut -c1-160; sleep 60; done' > "$RUNNER_TEMP/mem.log" 2>&1 &
+          # setsid + nohup: step が終わっても残り、step の終了を待たせない
+          setsid nohup python3 scripts/ci/mem_monitor.py 30 > "$RUNNER_TEMP/mem.log" 2>&1 &
       # ケース ID 整合チェック（:quality:checkCaseIds、ADR-030、build に含む）の比較元を refs/acg/case-base に取る（ADR-045）
       # - PR: 最新の main。main への push: push 前の main（github.event.before）。走行中に main が進んでも比較元は動かない
       # - 先頭の + で浅い fetch でも non-fast-forward で拒否されない（ACG-54: 連続マージで main の CI が落ちた）
@@ -115,8 +122,9 @@ jobs:
       # e2e-tests のテストは 1 つの JVM で 30 分を超え、timeout（40 分）に近づいたので、下の job `e2e` に分けて並列に流す（ACG-86、ADR-106）
       - name: Build and test
         # step の持ち時間を job より短くして、timeout でも下の報告と upload が走るようにする
-        timeout-minutes: 35
-        run: ./gradlew build -x :e2e-tests:test -Pacg.kotlin=${{ matrix.kotlin }} -Pacg.caseCheck.baseRef=refs/acg/case-base --continue --console=plain
+        timeout-minutes: 36
+        # run_with_watchdog.py: 2,100 秒（35 分）か空きメモリが 200 MB 未満の状態が続いたら、止まっているテストとスレッドダンプを出して kill する（ADR-118）
+        run: ACG_MEM_LOG="$RUNNER_TEMP/mem.log" python3 scripts/ci/run_with_watchdog.py 2100 -- ./gradlew build -x :e2e-tests:test -Pacg.kotlin=${{ matrix.kotlin }} -Pacg.caseCheck.baseRef=refs/acg/case-base --continue --console=plain
       - name: テストの所要時間とメモリの推移（ACG-86）
         if: always()
         run: |
@@ -164,10 +172,12 @@ jobs:
       # ランナーが "received a shutdown signal" で落ちる（メモリ不足の疑い。ACG-86）ので、メモリの推移を 60 秒ごとに記録し、終了時に出す
       - name: メモリの記録を始める（ACG-86）
         run: |
-          nohup bash -c 'while true; do echo "== $(date +%H:%M:%S) $(free -m | awk "/Mem:/ {print \"used=\" \$3 \"MB avail=\" \$7 \"MB\"}")"; ps -eo rss,args --sort=-rss | head -4 | cut -c1-160; sleep 60; done' > "$RUNNER_TEMP/mem.log" 2>&1 &
+          # setsid + nohup: step が終わっても残り、step の終了を待たせない
+          setsid nohup python3 scripts/ci/mem_monitor.py 30 > "$RUNNER_TEMP/mem.log" 2>&1 &
       - name: e2e-tests（分割 ${{ matrix.shard }}/4）
-        timeout-minutes: 35
-        run: ./gradlew :e2e-tests:test -Pacg.kotlin=${{ matrix.kotlin }} -Pacg.testShard=${{ matrix.shard }}/4 --continue --console=plain
+        timeout-minutes: 36
+        # run_with_watchdog.py: 2,100 秒（35 分）か空きメモリが 200 MB 未満の状態が続いたら、止まっているテストとスレッドダンプを出して kill する（ADR-118）
+        run: ACG_MEM_LOG="$RUNNER_TEMP/mem.log" python3 scripts/ci/run_with_watchdog.py 2100 -- ./gradlew :e2e-tests:test -Pacg.kotlin=${{ matrix.kotlin }} -Pacg.testShard=${{ matrix.shard }}/4 -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }} --continue --console=plain
       - name: テストの所要時間とメモリの推移（ACG-86）
         if: always()
         run: |
@@ -199,7 +209,7 @@ jobs:
             21
       - uses: gradle/actions/setup-gradle@v4
       - name: slow ケースを流す
-        run: ./gradlew :e2e-tests:test -Pacg.slow=true --continue --console=plain
+        run: ./gradlew :e2e-tests:test -Pacg.slow=true -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }} --continue --console=plain
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4

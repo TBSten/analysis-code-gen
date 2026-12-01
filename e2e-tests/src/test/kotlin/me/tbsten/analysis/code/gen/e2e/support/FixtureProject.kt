@@ -98,6 +98,8 @@ class FixtureProject internal constructor(
             add("-Pacg.repoRoot=${E2EEnvironment.repoRoot.absolutePath}")
             add("-Pacg.fixture.engine=$engine")
             E2EEnvironment.kotlinVersion?.let { add("-Pacg.kotlin=$it") }
+            // Maven Central のミラー（429 を返す環境向け、ADR-025）。フィクスチャの settings が最初の置き場にする
+            System.getProperty("acg.mavenMirror")?.takeIf { it.isNotBlank() }?.let { add("-Pacg.mavenMirror=$it") }
             addAll(extraArguments)
         }
 }

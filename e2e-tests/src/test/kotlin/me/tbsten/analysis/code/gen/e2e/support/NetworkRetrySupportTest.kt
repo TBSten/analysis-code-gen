@@ -29,6 +29,40 @@ class NetworkRetrySupportTest : FreeSpec({
         RuntimeException("Could not resolve", RuntimeException("wrapper", rateLimited)).isTransientNetworkFailure() shouldBe true
     }
 
+    "GitHub の release asset の署名つき URL の期限切れ（618 jwt:expired）もやり直す" {
+        val expired =
+            IllegalStateException(
+                "Could not HEAD 'https://release-assets.githubusercontent.com/x'. Received status code 618 from server: jwt:expired",
+            )
+        expired.isTransientNetworkFailure() shouldBe true
+    }
+
+    "流し直しを諦めたビルドが 2 回続いたら、以降は待たずに 1 回で失敗にする（通れば数え直す）" {
+        RetryCircuit.reset()
+        try {
+            repeat(RetryCircuit.OPEN_AFTER) {
+                shouldThrow<IllegalStateException> {
+                    retryOnTransientNetworkFailure(attempts = 3, backoffMillis = 1, sleep = { }) { throw rateLimited }
+                }
+            }
+            RetryCircuit.open shouldBe true
+            var calls = 0
+            shouldThrow<IllegalStateException> {
+                retryOnTransientNetworkFailure(attempts = 3, sleep = { error("待たない") }) {
+                    calls++
+                    throw rateLimited
+                }
+            }
+            calls shouldBe 1
+            // 通ったら戻る
+            RetryCircuit.reset()
+            retryOnTransientNetworkFailure(sleep = { }) { "ok" } shouldBe "ok"
+            RetryCircuit.open shouldBe false
+        } finally {
+            RetryCircuit.reset()
+        }
+    }
+
     "通信以外の失敗（コンパイル・テストの失敗・404）はやり直さない" {
         listOf(
             IllegalStateException("e: Unresolved reference: Foo"),
@@ -57,5 +91,7 @@ class NetworkRetrySupportTest : FreeSpec({
             }
         thrown shouldBe rateLimited
         calls shouldBe 3
+        // 諦めた回数は JVM で共有されるので、ほかのテストに残さない
+        RetryCircuit.reset()
     }
 })
