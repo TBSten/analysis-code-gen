@@ -47,14 +47,44 @@ internal fun <T> retryOnTransientNetworkFailure(
     require(attempts >= 1) { "attempts は 1 以上（$attempts）" }
     var attempt = 1
     while (true) {
+        // 続けて 2 つのビルドが、やり直しても通信の失敗のままだったら、その実行（JVM）の間は通信が戻らないとみて、待たずに 1 回で諦める
+        val limit = if (RetryCircuit.open) 1 else attempts
         try {
-            return block()
+            return block().also { RetryCircuit.recordSuccess() }
         } catch (e: Throwable) {
-            if (attempt >= attempts || !e.isTransientNetworkFailure()) throw e
+            if (!e.isTransientNetworkFailure()) throw e
+            if (attempt >= limit) {
+                if (attempt > 1) RetryCircuit.recordExhausted()
+                throw e
+            }
             val wait = backoffMillis * attempt
             System.err.println("[e2e] 依存の取得が一時的に失敗した（$attempt/$attempts 回目）。${wait / 1000} 秒待ってやり直す")
             sleep(wait)
             attempt++
         }
     }
+}
+
+/**
+ * 通信の失敗が続くランナー（Maven Central が共有 IP に 429 を返し続ける）では、全部のビルドが 3 分以上のやり直しを待つので、
+ * 1 つの分割が job の上限（40 分）を超えて取り消され、どのケースが落ちたかも残らなかった（ADR-118）。
+ * 流し直しを諦めたビルドが [OPEN_AFTER] 回続いたら以降は待たずに失敗にする（途中で 1 回でも通れば数え直す）。
+ * 失敗は隠さない（流し直しを減らすだけで、期待値・比較は変えない）。
+ */
+internal object RetryCircuit {
+    internal const val OPEN_AFTER = 2
+    private val exhausted = java.util.concurrent.atomic.AtomicInteger()
+
+    val open: Boolean get() = exhausted.get() >= OPEN_AFTER
+
+    fun recordExhausted() {
+        exhausted.incrementAndGet()
+    }
+
+    fun recordSuccess() {
+        exhausted.set(0)
+    }
+
+    /** テスト用。 */
+    internal fun reset() = exhausted.set(0)
 }

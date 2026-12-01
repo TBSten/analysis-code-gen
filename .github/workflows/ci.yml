@@ -15,6 +15,11 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # e2e が TestKit で何十回も取る依存は、repo.maven.apache.org が共有 IP に 429 を返して止まる（ADR-118）ので、
+  # Google の Maven Central ミラーを先に見る（無いものは次の置き場に進む）。ADR-025 の acg.mavenMirror
+  MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -172,7 +177,7 @@ jobs:
       - name: e2e-tests（分割 ${{ matrix.shard }}/4）
         timeout-minutes: 36
         # run_with_watchdog.py: 2,100 秒（35 分）か空きメモリが 200 MB 未満の状態が続いたら、止まっているテストとスレッドダンプを出して kill する（ADR-118）
-        run: ACG_MEM_LOG="$RUNNER_TEMP/mem.log" python3 scripts/ci/run_with_watchdog.py 2100 -- ./gradlew :e2e-tests:test -Pacg.kotlin=${{ matrix.kotlin }} -Pacg.testShard=${{ matrix.shard }}/4 "-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8" --continue --console=plain
+        run: ACG_MEM_LOG="$RUNNER_TEMP/mem.log" python3 scripts/ci/run_with_watchdog.py 2100 -- ./gradlew :e2e-tests:test -Pacg.kotlin=${{ matrix.kotlin }} -Pacg.testShard=${{ matrix.shard }}/4 -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }} --continue --console=plain
       - name: テストの所要時間とメモリの推移（ACG-86）
         if: always()
         run: |
@@ -204,7 +209,7 @@ jobs:
             21
       - uses: gradle/actions/setup-gradle@v4
       - name: slow ケースを流す
-        run: ./gradlew :e2e-tests:test -Pacg.slow=true --continue --console=plain
+        run: ./gradlew :e2e-tests:test -Pacg.slow=true -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }} --continue --console=plain
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
