@@ -9,7 +9,7 @@ Kotlin Analysis API（AA）を直接使うコード生成基盤（KSP2 の代替
 Agent はいつ止まってもよい前提で動く。続きは次の 4 段で拾う（[resume-and-handoff](.claude/rules/resume-and-handoff.md)、skill `resume-work`）。
 
 1. **テストケースの通過状況**で現在地を知る（`quality/` のケース一覧と CI の結果）
-2. **作業チケット**（Notion、ID は `ACG-n`）の `## 次の一手` と Next 列を読む
+2. **自分の作業の PR 本文**（`## 次の一手`）とスレッドの直近のやり取りを読む（Notion のチケットは使わない。ADR-120）
 3. **関係する ADR** を読む（共有フォルダ `pm/28-adr.md` の索引 → `pm/adr/ADR-*.md`）
 4. 続きから着手する。1 つの作業は数時間で区切れる大きさに分け、小さく commit して早めに push する
 

@@ -132,7 +132,7 @@ class ReportTest(unittest.TestCase):
         "projectStart": "2026-11-24",
         "milestones": [{"id": "M1", "name": "最小限動く", "passed": 0, "total": 1}],
         "history": {"labels": ["11/26 07"], "series": [{"name": "x", "unit": "件", "goal": 1, "values": [2]}]},
-        "threads": [{"ticket": "ACG-30", "hours": 1.5}],
+        "threads": [{"name": "サンプルのスレッド", "hours": 1.5}],
         "phases": [{"id": "P1"}],
         "cases": {"passing": ["API-01", "API-02"], "flaky": [], "failing": ["API-03"]},
         "streak": {"passedFlat": 2},
@@ -179,6 +179,16 @@ class ReportTest(unittest.TestCase):
         # 同じ分にもう一度走らせても、前回の値は自分の値で上書きしない
         again = pr.build_report(out, [case("API-01")], [], NOW, None, [])
         self.assertEqual(again["prevDeliverables"], out["prevDeliverables"])
+
+    def test_deliverable_breakdown(self) -> None:
+        # 点数の元になった値（算出式は変えず、材料を並べるだけ）
+        out = pr.build_report(self.PREV, [case("API-01"), case("API-02")], [], NOW, None, [])
+        api = next(d for d in out["deliverables"] if d["name"] == "Processor 向け API")
+        det = api["detail"]
+        self.assertEqual(det["correct"]["m1"]["total"], 2)
+        self.assertIn("M1", det["correct"]["limit"])
+        self.assertEqual(det["perf"]["bench"], 0)
+        self.assertIn("0.0 点", det["perf"]["note"])
 
     def test_previous_milestones_for_diff(self) -> None:
         # マイルストーンの通過数の差分用。前回の passed / total だけを持ち、予定の値は持たない

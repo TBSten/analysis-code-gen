@@ -34,7 +34,7 @@ jobs:
           python3 scripts/kotlin-versions.py check
           echo "kotlin=$(python3 scripts/kotlin-versions.py matrix pr)" >> "$GITHUB_OUTPUT"
 
-  # 軽い検査（Gradle を使わない script）。チケットごとの検査はこの job に step を足す
+  # 軽い検査（Gradle を使わない script）。作業ごとの検査はこの job に step を足す
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
