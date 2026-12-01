@@ -29,6 +29,11 @@ class NetworkRetrySupportTest : FreeSpec({
         RuntimeException("Could not resolve", RuntimeException("wrapper", rateLimited)).isTransientNetworkFailure() shouldBe true
     }
 
+    "GitHub の release asset の署名つき URL の期限切れ（618 jwt:expired）もやり直す" {
+        IllegalStateException("Could not HEAD 'https://release-assets.githubusercontent.com/x'. Received status code 618 from server: jwt:expired")
+            .isTransientNetworkFailure() shouldBe true
+    }
+
     "通信以外の失敗（コンパイル・テストの失敗・404）はやり直さない" {
         listOf(
             IllegalStateException("e: Unresolved reference: Foo"),

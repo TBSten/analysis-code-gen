@@ -10,6 +10,8 @@ private val transientNetworkFailure =
     Regex(
         listOf(
             """Received status code (429|502|503|504)""",
+            // GitHub の release asset（Kotlin/JS の yarn・Node など）の署名つき URL の期限切れ。取り直せば通る（2026-12-01、KMP-01）
+            """Received status code 618 from server: jwt:expired""",
             """Read timed out""",
             """Connect timed out""",
             """Connection reset""",
