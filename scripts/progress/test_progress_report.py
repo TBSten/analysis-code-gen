@@ -180,6 +180,14 @@ class ReportTest(unittest.TestCase):
         again = pr.build_report(out, [case("API-01")], [], NOW, None, [])
         self.assertEqual(again["prevDeliverables"], out["prevDeliverables"])
 
+    def test_previous_milestones_for_diff(self) -> None:
+        # マイルストーンの通過数の差分用。前回の passed / total だけを持ち、予定の値は持たない
+        prev = {**self.PREV, "milestones": [{"id": "M1", "name": "最小限動く", "guide": 3, "p50": 4.5, "p80": 5.5, "start": 0, "passed": 7, "total": 9}]}
+        out = pr.build_report(prev, [case("API-01")], [], NOW, None, [])
+        self.assertEqual(out["prevMilestones"], [{"id": "M1", "passed": 7, "total": 9}])
+        again = pr.build_report(out, [case("API-01")], [], NOW, None, [])
+        self.assertEqual(again["prevMilestones"], out["prevMilestones"])
+
     def test_schedule_is_never_changed(self) -> None:
         # マイルストーンの予定（薄い帯）は人の指示なしに変えない（てべすてん、2026-11-26）
         prev = {**self.PREV, "goOffset": 7,

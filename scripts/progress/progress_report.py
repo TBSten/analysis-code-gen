@@ -344,8 +344,11 @@ def build_report(
     # 同じ分に 2 回走らせたとき（updated が同じ）は、自分の値で上書きせず前回の持ち越しを残す
     if prev.get("updated") == fmt_now(now):
         prev_deliverables = prev.get("prevDeliverables", [])
+        prev_milestones = prev.get("prevMilestones", [])
     else:
         prev_deliverables = [{"name": d["name"], "c": d["c"], "p": d["p"]} for d in prev.get("deliverables", [])]
+        # マイルストーンの通過数の差分用。前回の passed / total をそのまま持つ（予定の値は持たない）
+        prev_milestones = [{"id": m["id"], "passed": m["passed"], "total": m["total"]} for m in prev.get("milestones", [])]
     start = prev.get("projectStart")
     if start:
         d0 = dt.datetime.fromisoformat(start).replace(tzinfo=JST)
@@ -358,6 +361,7 @@ def build_report(
         milestones=milestones,
         deliverables=deliverables,
         prevDeliverables=prev_deliverables,
+        prevMilestones=prev_milestones,
         history=hist,
         threads=threads,
         cases=case_block,
