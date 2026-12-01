@@ -3,7 +3,10 @@
 package me.tbsten.analysis.code.gen.test.architecture.product
 
 import me.tbsten.analysis.code.gen.test.architecture.INTELLIJ
+import me.tbsten.analysis.code.gen.test.architecture.JDK
+import me.tbsten.analysis.code.gen.test.architecture.KOTLINX_SERIALIZATION
 import me.tbsten.analysis.code.gen.test.architecture.KOTLIN_COMPILER
+import me.tbsten.analysis.code.gen.test.architecture.KOTLIN_STDLIB
 import me.tbsten.analysis.code.gen.test.architecture.mainKotlin
 import me.tbsten.analysis.code.gen.test.architecture.portedFromHeader
 import me.tbsten.katachi.ExperimentalKatachiApi
@@ -48,7 +51,8 @@ private fun DeclarationContainerScope.publicApiGroup() = "PublicApi".group {
         "AA と自分のパッケージだけを使う".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
-            `import`("java.io.**")
+            `import`(JDK)
+            `import`(KOTLIN_STDLIB)
             `import`(KOTLIN_COMPILER)
             `import`(INTELLIJ)
             `import`("me.tbsten.analysis.code.gen.processor.**")
@@ -63,11 +67,10 @@ private fun DeclarationContainerScope.publicApiGroup() = "PublicApi".group {
             fileAnnotation("OptIn")
             `import`("org.gradle.**")
             `import`("javax.inject.**")
-            // JDK と、project-model の JSON（ProjectModel を Worker へ渡す。ADR-063）。AA・エンジンは引き続き不可
-            `import`("java.io.**")
-            `import`("java.util.**")
-            `import`("java.lang.reflect.**")
-            `import`("kotlinx.serialization.**")
+            // project-model の JSON（ProjectModel を Worker へ渡す。ADR-063）。AA・エンジンは引き続き不可
+            `import`(JDK)
+            `import`(KOTLIN_STDLIB)
+            `import`(KOTLINX_SERIALIZATION)
             `import`("org.jetbrains.kotlin.gradle.**")
             `import`("me.tbsten.analysis.code.gen.gradle.**")
             `import`("me.tbsten.analysis.code.gen.model.**")
@@ -80,8 +83,8 @@ private fun DeclarationContainerScope.publicApiGroup() = "PublicApi".group {
         "AA・エンジンを import せず、JDK だけを使う（GRD-21）".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
-            `import`("java.io.**")
-            `import`("java.net.**")
+            `import`(JDK)
+            `import`(KOTLIN_STDLIB)
             allow(anythingElse)
         }
     }
@@ -110,8 +113,8 @@ private fun DeclarationContainerScope.publicApiGroup() = "PublicApi".group {
         "エンジン・TestKit・kct を包み、利用者に公開する".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
-            `import`("java.io.**")
-            `import`("java.nio.**")
+            `import`(JDK)
+            `import`(KOTLIN_STDLIB)
             `import`("org.gradle.testkit.**")
             `import`("com.google.devtools.ksp.**")
             `import`(KOTLIN_COMPILER)
@@ -125,8 +128,8 @@ private fun DeclarationContainerScope.publicApiGroup() = "PublicApi".group {
         "エンジン・kct を呼ぶ".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
-            `import`("java.io.**")
-            `import`("java.nio.**")
+            `import`(JDK)
+            `import`(KOTLIN_STDLIB)
             `import`("com.google.devtools.ksp.**")
             `import`(KOTLIN_COMPILER)
             `import`("me.tbsten.analysis.code.gen.**")
@@ -139,10 +142,8 @@ private fun DeclarationContainerScope.publicApiGroup() = "PublicApi".group {
         layout { mainKotlin("analysis-code-gen-testing", "testing") / "internal" / "Isolated*".ktFile() }
         "JDK の ClassLoader だけで組む".ktFileContent {
             `package`(matchingDirectory)
-            `import`("java.io.**")
-            `import`("java.net.**")
-            `import`("java.nio.**")
-            `import`("java.util.**")
+            `import`(JDK)
+            `import`(KOTLIN_STDLIB)
             allow(internal, anythingElse)
             allow(private, anythingElse)
         }
@@ -158,8 +159,9 @@ private fun DeclarationContainerScope.engineGroup() = "Engine".group {
         "Gradle にも AA にも依存しない".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
-            `import`("kotlinx.serialization.**")
-            `import`("java.io.**")
+            `import`(KOTLINX_SERIALIZATION)
+            `import`(JDK)
+            `import`(KOTLIN_STDLIB)
             `import`("me.tbsten.analysis.code.gen.model.**")
             allow(anythingElse)
         }
@@ -170,7 +172,8 @@ private fun DeclarationContainerScope.engineGroup() = "Engine".group {
         "processor-api と project-model の上に載る".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
-            `import`("java.io.**")
+            `import`(JDK)
+            `import`(KOTLIN_STDLIB)
             `import`(KOTLIN_COMPILER)
             `import`(INTELLIJ)
             `import`("me.tbsten.analysis.code.gen.processor.**")
@@ -187,8 +190,8 @@ private fun DeclarationContainerScope.engineGroup() = "Engine".group {
             fileAnnotation("OptIn")
             // KSP2 から写した環境構築は AA の internal を使う（INVISIBLE_REFERENCE の抑止。ADR-060）
             fileAnnotation("Suppress")
-            `import`("java.io.**")
-            `import`("java.nio.**")
+            `import`(JDK)
+            `import`(KOTLIN_STDLIB)
             `import`(KOTLIN_COMPILER)
             `import`(INTELLIJ)
             `import`("me.tbsten.analysis.code.gen.processor.**")
@@ -207,13 +210,9 @@ private fun DeclarationContainerScope.engineGroup() = "Engine".group {
         "AA に依存しない（Reference Engine や単体テストで AA なしに回すため）".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
-            `import`("java.io.**")
-            // 内容のハッシュ・クラスパスの JAR の読み取り・永続キャッシュの書き込み・JSON（ADR-075）。いずれも JDK と kotlinx.serialization だけ
-            `import`("java.security.**")
-            `import`("java.util.concurrent.**")
-            `import`("java.util.zip.**")
-            `import`("java.nio.file.**")
-            `import`("kotlinx.serialization.**")
+            `import`(JDK)
+            `import`(KOTLIN_STDLIB)
+            `import`(KOTLINX_SERIALIZATION)
             `import`("me.tbsten.analysis.code.gen.processor.**")
             `import`("me.tbsten.analysis.code.gen.model.**")
             `import`("me.tbsten.analysis.code.gen.incremental.**")
@@ -227,10 +226,10 @@ private fun DeclarationContainerScope.engineGroup() = "Engine".group {
         "エンジンの各部を組み立てる".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
-            `import`("java.io.**")
+            `import`(JDK)
+            `import`(KOTLIN_STDLIB)
             // Gradle の Worker からの入口 EngineEntryPoint（JDK の型と ProjectModel の JSON だけで受ける。ADR-063）
-            `import`("java.util.function.**")
-            `import`("kotlinx.serialization.**")
+            `import`(KOTLINX_SERIALIZATION)
             `import`(KOTLIN_COMPILER)
             `import`(INTELLIJ)
             `import`("me.tbsten.analysis.code.gen.**")
@@ -244,7 +243,8 @@ private fun DeclarationContainerScope.engineGroup() = "Engine".group {
         "エンジンとは engine-spi だけでやり取りする（ADR-012）".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
-            `import`("java.io.**")
+            `import`(JDK)
+            `import`(KOTLIN_STDLIB)
             `import`("com.google.devtools.ksp.**")
             `import`(KOTLIN_COMPILER)
             `import`(INTELLIJ)
@@ -266,9 +266,9 @@ private fun DeclarationContainerScope.engineGroup() = "Engine".group {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
             fileAnnotation("Suppress")
-            `import`("java.**")
-            `import`("kotlin.**")
-            `import`("kotlinx.serialization.**")
+            `import`(JDK)
+            `import`(KOTLIN_STDLIB)
+            `import`(KOTLINX_SERIALIZATION)
             `import`("com.google.devtools.ksp.**")
             `import`(KOTLIN_COMPILER)
             `import`(INTELLIJ)
@@ -293,8 +293,9 @@ private fun DeclarationContainerScope.engineGroup() = "Engine".group {
         "Gradle に依存しない".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
-            `import`("java.io.**")
-            `import`("kotlinx.serialization.**")
+            `import`(JDK)
+            `import`(KOTLIN_STDLIB)
+            `import`(KOTLINX_SERIALIZATION)
             `import`("me.tbsten.analysis.code.gen.**")
             not.`import`("me.tbsten.analysis.code.gen.gradle.**")
             allow(anythingElse)

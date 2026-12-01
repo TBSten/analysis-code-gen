@@ -3,7 +3,9 @@
 package me.tbsten.analysis.code.gen.test.architecture.testing
 
 import me.tbsten.analysis.code.gen.test.architecture.CASE_ASPECTS
+import me.tbsten.analysis.code.gen.test.architecture.JDK
 import me.tbsten.analysis.code.gen.test.architecture.KOTLIN_COMPILER
+import me.tbsten.analysis.code.gen.test.architecture.KOTLIN_STDLIB
 import me.tbsten.analysis.code.gen.test.architecture.mainKotlin
 import me.tbsten.analysis.code.gen.test.architecture.portedFromHeader
 import me.tbsten.analysis.code.gen.test.architecture.testKotlin
@@ -129,8 +131,8 @@ private fun DeclarationContainerScope.testProcessorGroup() = "TestProcessor".gro
         layout { mainKotlin("test-processors/core", "testprocessors") / "{Tp*,Probe*}".ktFile() }
         "KSP にも AA にも依存しない（ksp と native の両方から使うため）".ktFileContent {
             `package`(matchingDirectory)
-            `import`("java.**")
-            `import`("kotlin.**")
+            `import`(JDK)
+            `import`(KOTLIN_STDLIB)
             `import`("me.tbsten.analysis.code.gen.testprocessors.**")
             allow(anythingElse)
         }
@@ -179,8 +181,8 @@ private fun DeclarationContainerScope.realWorldPortGroup() = "RealWorldPort".gro
         portedFromHeader()
         "KSP・AA に触れない（KotlinPoet・Moshi・ASM と JDK だけ）。上流の書き方のまま".ktFileContent {
             `package`(matchingDirectory)
-            `import`("java.**")
-            `import`("kotlin.**")
+            `import`(JDK)
+            `import`(KOTLIN_STDLIB)
             `import`("com.squareup.**")
             `import`("org.objectweb.asm.**")
             `import`("me.tbsten.analysis.code.gen.port.moshi.api.**")
@@ -201,8 +203,8 @@ private fun DeclarationContainerScope.realWorldPortGroup() = "RealWorldPort".gro
         portedFromHeader()
         "KSP・AA に触れない（ks/・runtime/ と JDK・Kotlin だけ）。上流の書き方のまま".ktFileContent {
             `package`(matchingDirectory)
-            `import`("java.**")
-            `import`("kotlin.**")
+            `import`(JDK)
+            `import`(KOTLIN_STDLIB)
             `import`("me.tbsten.analysis.code.gen.port.cream.**")
             allow(anythingElse)
         }
