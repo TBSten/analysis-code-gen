@@ -224,6 +224,45 @@ def correctness(cs: list[Case], state: dict[str, str], pbt_green: bool) -> float
     return 10.0 if pbt_green else 9.0  # 全ケース通過でも定期 PBT が 24 時間緑でなければ 9.0 で止める
 
 
+def breakdown(cs: list[Case], state: dict[str, str], pbt_green: bool, c: float, ratios: list[float]) -> dict:
+    """成果物の点数の元になった値。算出式（correctness / performance）は変えず、同じ材料を表示用に並べるだけ。"""
+    cs = [x for x in cs if x.kind != "B" and x.milestone != "任意"]
+
+    def rate(ms: str) -> dict:
+        xs = [x for x in cs if x.milestone == ms]
+        return {"passed": sum(state[x.id] == "passing" for x in xs), "total": len(xs)}
+
+    r = {ms: rate(ms) for ms in ("M1", "M2", "M3")}
+    rr = {ms: (v["passed"] / v["total"] if v["total"] else 1.0) for ms, v in r.items()}
+    counts = {k: sum(state[x.id] == k for x in cs) for k in ("passing", "unconfirmed", "flaky", "failing", "pending")}
+    if not any(state[x.id] in ENABLED for x in cs):
+        limit = "有効なテストが 0 件（未着手）"
+    elif rr["M1"] < 1:
+        limit = f"M1 の通過が {rr['M1']:.0%}（100% で 3.0 点）"
+    elif rr["M2"] < 1:
+        limit = f"M2 の通過が {rr['M2']:.0%}（100% で 5.0 点）"
+    elif rr["M3"] < 0.9:
+        limit = f"M3 の通過が {rr['M3']:.0%}（90% で 8.0 点）"
+    elif rr["M3"] < 1:
+        limit = f"M3 の通過が {rr['M3']:.0%}（100% で 9.0 点）"
+    elif not pbt_green:
+        limit = "全ケース通過。定期 PBT が 24 時間緑でないため 9.0 点で止まる（緑なら 10.0）"
+    else:
+        limit = "全ケース通過、定期 PBT も 24 時間緑"
+    faster = sum(x < 1 for x in ratios) / len(ratios) if ratios else None
+    if c < 3:
+        perf_note = "正しさが 3.0 点未満のため 0.0 点（性能は正しさ 3.0 点から付く）"
+    elif not ratios:
+        perf_note = "ベンチマークの KSP2 比がまだ無いため 0.0 点"
+    else:
+        perf_note = f"KSP2 比の中央値 {statistics.median(ratios):.2f}、1.0 未満が {faster:.0%}"
+    return {
+        "correct": {**{ms.lower(): v for ms, v in r.items()}, "states": counts, "limit": limit},
+        "perf": {"bench": len(ratios), "median": round(statistics.median(ratios), 2) if ratios else None,
+                 "fasterRate": None if faster is None else round(faster, 2), "note": perf_note},
+    }
+
+
 def performance(c: float, ratios: list[float]) -> float:
     """品質レベルの「性能」（0〜10）。補い方は仮（ベンチマーク基盤の ADR で決め直す）。"""
     if c < 3 or not ratios:
@@ -289,6 +328,7 @@ def build_report(
             "p": round(performance(cv, ratios), 1),
             "passed": sum(c.id in passed for c in mine),
             "total": len(mine),
+            "detail": breakdown(cs, state, pbt["green24h"], cv, ratios),
         })
 
     def ids(s: str) -> list[str]:
