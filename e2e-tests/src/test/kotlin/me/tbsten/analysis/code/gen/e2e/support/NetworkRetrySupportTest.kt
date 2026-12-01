@@ -30,19 +30,29 @@ class NetworkRetrySupportTest : FreeSpec({
     }
 
     "GitHub の release asset の署名つき URL の期限切れ（618 jwt:expired）もやり直す" {
-        IllegalStateException("Could not HEAD 'https://release-assets.githubusercontent.com/x'. Received status code 618 from server: jwt:expired")
-            .isTransientNetworkFailure() shouldBe true
+        val expired =
+            IllegalStateException(
+                "Could not HEAD 'https://release-assets.githubusercontent.com/x'. Received status code 618 from server: jwt:expired",
+            )
+        expired.isTransientNetworkFailure() shouldBe true
     }
 
     "流し直しを諦めたビルドが 2 回続いたら、以降は待たずに 1 回で失敗にする（通れば数え直す）" {
         RetryCircuit.reset()
         try {
             repeat(RetryCircuit.OPEN_AFTER) {
-                shouldThrow<IllegalStateException> { retryOnTransientNetworkFailure(attempts = 3, backoffMillis = 1, sleep = { }) { throw rateLimited } }
+                shouldThrow<IllegalStateException> {
+                    retryOnTransientNetworkFailure(attempts = 3, backoffMillis = 1, sleep = { }) { throw rateLimited }
+                }
             }
             RetryCircuit.open shouldBe true
             var calls = 0
-            shouldThrow<IllegalStateException> { retryOnTransientNetworkFailure(attempts = 3, sleep = { error("待たない") }) { calls++; throw rateLimited } }
+            shouldThrow<IllegalStateException> {
+                retryOnTransientNetworkFailure(attempts = 3, sleep = { error("待たない") }) {
+                    calls++
+                    throw rateLimited
+                }
+            }
             calls shouldBe 1
             // 通ったら戻る
             RetryCircuit.reset()

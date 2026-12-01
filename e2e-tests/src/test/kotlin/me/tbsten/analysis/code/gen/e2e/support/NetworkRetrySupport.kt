@@ -1,6 +1,7 @@
 package me.tbsten.analysis.code.gen.e2e.support
 
 import org.gradle.testkit.runner.UnexpectedBuildFailure
+import java.util.concurrent.atomic.AtomicInteger
 
 // 依存の取得（Maven Central など）が一時的に失敗したときだけ、ビルドをやり直す補助（ADR-113）。
 // 期待値・比較は変えない。ビルドが「通らなかった」理由が通信の一時的な失敗のときに限り、同じビルドをもう一度流す。
@@ -73,7 +74,7 @@ internal fun <T> retryOnTransientNetworkFailure(
  */
 internal object RetryCircuit {
     internal const val OPEN_AFTER = 2
-    private val exhausted = java.util.concurrent.atomic.AtomicInteger()
+    private val exhausted = AtomicInteger()
 
     val open: Boolean get() = exhausted.get() >= OPEN_AFTER
 
