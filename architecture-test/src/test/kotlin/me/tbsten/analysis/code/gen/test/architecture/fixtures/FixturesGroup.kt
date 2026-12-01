@@ -11,8 +11,8 @@ private const val COMMON_FIXTURES = "fixtures/projects/{android,java,jvm,jvm-mul
 /** 実用 Processor のサンプル（fixtures/real-world/<Processor>/<サンプル>、ADR-037） */
 private const val REAL_WORLD_SAMPLES = "fixtures/real-world/*/*"
 
-/** docs のコード例の出所になるビルド。docs の区分に合わせる（ADR-031） */
-private const val DOC_FIXTURES = "fixtures/docs/{guides,install,migrate-kct,migration,quick-start,testing}"
+/** docs のコード例の出所になるビルド。docs の区分（fixtures/docs/<区分>）ごとに 1 つ。区分を足してもここは直さない（ADR-031、ADR-119） */
+private const val DOC_FIXTURES = "fixtures/docs/*"
 
 fun DeclarationContainerScope.fixturesGroup() = "Fixtures".group {
     summary = "テストと docs が使う独立したビルドとデータ（ADR-027、ADR-031）"
