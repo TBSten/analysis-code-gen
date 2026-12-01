@@ -46,6 +46,7 @@ jobs:
           python3 scripts/ci/test_run_history.py
           python3 scripts/ci/test_schedule_gate.py
           python3 scripts/ci/test_test_durations.py
+          python3 scripts/ci/test_run_with_watchdog.py
       # 有効 → 保留の逆戻り・ケースの消失は :quality:checkCaseIds（ACG-37、build に含む）が見る
       - name: PendingCase 以外の無効化の検出
         if: github.event_name == 'pull_request'
@@ -116,7 +117,8 @@ jobs:
       - name: Build and test
         # step の持ち時間を job より短くして、timeout でも下の報告と upload が走るようにする
         timeout-minutes: 35
-        run: ./gradlew build -x :e2e-tests:test -Pacg.kotlin=${{ matrix.kotlin }} -Pacg.caseCheck.baseRef=refs/acg/case-base --continue --console=plain
+        # run_with_watchdog.py: 2,040 秒（34 分）を超えたら、止まっているテストとスレッドダンプを出して kill する（ADR-118）
+        run: python3 scripts/ci/run_with_watchdog.py 2040 -- ./gradlew build -x :e2e-tests:test -Pacg.kotlin=${{ matrix.kotlin }} -Pacg.caseCheck.baseRef=refs/acg/case-base --continue --console=plain
       - name: テストの所要時間とメモリの推移（ACG-86）
         if: always()
         run: |
@@ -167,7 +169,8 @@ jobs:
           nohup bash -c 'while true; do echo "== $(date +%H:%M:%S) $(free -m | awk "/Mem:/ {print \"used=\" \$3 \"MB avail=\" \$7 \"MB\"}")"; ps -eo rss,args --sort=-rss | head -4 | cut -c1-160; sleep 60; done' > "$RUNNER_TEMP/mem.log" 2>&1 &
       - name: e2e-tests（分割 ${{ matrix.shard }}/4）
         timeout-minutes: 35
-        run: ./gradlew :e2e-tests:test -Pacg.kotlin=${{ matrix.kotlin }} -Pacg.testShard=${{ matrix.shard }}/4 --continue --console=plain
+        # run_with_watchdog.py: 2,040 秒（34 分）を超えたら、止まっているテストとスレッドダンプを出して kill する（ADR-118）
+        run: python3 scripts/ci/run_with_watchdog.py 2040 -- ./gradlew :e2e-tests:test -Pacg.kotlin=${{ matrix.kotlin }} -Pacg.testShard=${{ matrix.shard }}/4 --continue --console=plain
       - name: テストの所要時間とメモリの推移（ACG-86）
         if: always()
         run: |

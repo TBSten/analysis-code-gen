@@ -56,6 +56,8 @@ val runSlow = providers.gradleProperty("acg.slow").orElse("false")
 tasks.withType<Test>().configureEach {
     inputs.property("acg.bench", runBench)
     inputs.property("acg.slow", runSlow)
+    // ⭐️ CI では始まり・終わりをログに出す（止まったテストを run_with_watchdog.py が特定する。ADR-118）
+    if (System.getenv("CI") == "true") testLogging.events("started", "passed", "failed")
     systemProperty(
         "kotest.tags",
         when {
