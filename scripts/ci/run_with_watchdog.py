@@ -10,6 +10,8 @@ e2e の job が 45 分で取り消され、ログも残らず、どのケース�
      Gradle のテストログ（`... > テスト名 STARTED / PASSED / FAILED / SKIPPED`）から、始まったのに終わっていないテストを覚える
   2. 持ち時間を超えたら、止まっているテスト・プロセスの一覧・全 Java プロセスのスレッドダンプを出す
   3. プロセスグループと残った Java プロセスを kill して 124 で終わる（後ろの always() の step が動けるようにする）
+  空きメモリ（MemAvailable）が 200 MB を切った状態が 15 秒続いたときも、同じ報告をして kill する（メモリ不足で VM ごと固まるより、原因が残る失敗のほうがよい）。
+  環境変数 ACG_MEM_LOG にメモリの記録（scripts/ci/mem_monitor.py の出力）のパスがあれば、その末尾も出す
 
 使い方:
   python3 scripts/ci/run_with_watchdog.py <持ち時間（秒）> -- <コマンド> [引数...]
@@ -25,6 +27,8 @@ import threading
 import time
 
 TIMEOUT_EXIT_CODE = 124
+LOW_MEMORY_MB = 200
+LOW_MEMORY_POLLS = 3  # 5 秒ごとに見て、続けて 3 回（15 秒）
 # Gradle の `Class > テスト名 STARTED`。コンテナ（FreeSpec の入れ子）も 1 行ずつ出る
 _EVENT = re.compile(r"^(?P<name>.+?) (?P<event>STARTED|PASSED|FAILED|SKIPPED)\s*$")
 
@@ -78,8 +82,33 @@ def dump_processes() -> None:
         print("::endgroup::", flush=True)
 
 
-def report_hang(tests: RunningTests, limit: float) -> None:
-    print(f"::error::持ち時間 {limit:.0f} 秒を超えた。止まったテストを出して終わらせる", flush=True)
+def mem_available_mb() -> int | None:
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) // 1024
+    except OSError:
+        pass
+    return None
+
+
+def print_mem_log_tail() -> None:
+    path = os.environ.get("ACG_MEM_LOG")
+    if not path:
+        return
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()[-80:]
+    except OSError:
+        return
+    print("::group::メモリの記録（末尾）", flush=True)
+    print("\n".join(lines), flush=True)
+    print("::endgroup::", flush=True)
+
+
+def report_hang(tests: RunningTests, reason: str) -> None:
+    print(f"::error::{reason}。止まったテストを出して終わらせる", flush=True)
     running = tests.snapshot()
     print("== STARTED のまま終わっていないテスト（始まった順。経過秒）", flush=True)
     for name, secs in sorted(running, key=lambda x: -x[1]):
@@ -89,10 +118,11 @@ def report_hang(tests: RunningTests, limit: float) -> None:
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as f:
-            f.write(f"## 持ち時間（{limit:.0f} 秒）で止めた\n\n止まっていたテスト（STARTED のまま）:\n\n")
+            f.write(f"## {reason}ので止めた\n\n止まっていたテスト（STARTED のまま）:\n\n")
             for name, secs in sorted(running, key=lambda x: -x[1])[:20]:
                 f.write(f"- `{name}`（{secs:.0f} 秒）\n")
             f.write("\n")
+    print_mem_log_tail()
     dump_processes()
 
 
@@ -124,12 +154,24 @@ def main(argv: list[str]) -> int:
 
     reader = threading.Thread(target=pump, daemon=True)
     reader.start()
-    try:
-        code = proc.wait(timeout=limit)
-    except subprocess.TimeoutExpired:
-        report_hang(tests, limit)
-        kill_all(proc)
-        return TIMEOUT_EXIT_CODE
+    deadline = time.monotonic() + limit
+    low_memory_polls = 0
+    while True:
+        try:
+            code = proc.wait(timeout=5)
+            break
+        except subprocess.TimeoutExpired:
+            pass
+        avail = mem_available_mb()
+        low_memory_polls = low_memory_polls + 1 if avail is not None and avail < LOW_MEMORY_MB else 0
+        if low_memory_polls >= LOW_MEMORY_POLLS:
+            report_hang(tests, f"空きメモリが {avail} MB（{LOW_MEMORY_MB} MB 未満）の状態が続いた")
+            kill_all(proc)
+            return TIMEOUT_EXIT_CODE
+        if time.monotonic() >= deadline:
+            report_hang(tests, f"持ち時間 {limit:.0f} 秒を超えた")
+            kill_all(proc)
+            return TIMEOUT_EXIT_CODE
     # 子が終わっても、デーモンが出力を握ったままだと reader は終わらない。残りを少しだけ待つ
     reader.join(timeout=10)
     return code

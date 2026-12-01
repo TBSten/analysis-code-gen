@@ -39,6 +39,18 @@ class MainTest(unittest.TestCase):
         self.assertEqual(r.returncode, w.TIMEOUT_EXIT_CODE)
         self.assertIn("Foo > [Z-9] hang", r.stdout)
         self.assertIn("STARTED のまま終わっていないテスト", r.stdout)
+        self.assertIn("持ち時間 2 秒を超えた", r.stdout)
+
+
+class MemMonitorTest(unittest.TestCase):
+    def test_roles_and_sample(self):
+        import mem_monitor as m
+
+        self.assertEqual(m.role("java -XX org.gradle.launcher.daemon.bootstrap.GradleDaemon 9"), "gradle-daemon")
+        self.assertEqual(m.role("java org.jetbrains.kotlin.daemon.KotlinCompileDaemon --x"), "kotlin-daemon")
+        self.assertEqual(m.role("java worker.org.gradle.process.internal.worker.GradleWorkerMain 'Gradle Test Executor 1'"), "test-worker")
+        self.assertEqual(m.role("java -jar something.jar"), "java-other")
+        self.assertIn("avail=", m.sample())
 
 
 if __name__ == "__main__":
