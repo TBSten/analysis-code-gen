@@ -46,7 +46,23 @@ class Ksp2ImplArgument(
     override fun asArguments(): Iterable<String> = listOf("-Dacg.testing.ksp2ImplClasspath=${classpath.asPath}")
 }
 
+// ADR-121: Maven Central のミラーがあるとき、TestKit の Gradle user home の init.d に init script を置き、
+// フィクスチャが includeBuild する build-support・上流の buildscript・docs の依存まで、すべてのビルドでミラーを先に見る。
+// -P の acg.mavenMirror は included build に届かないので、取得元を足す側（フィクスチャの settings）だけでは 429 を防げなかった
+val acgMavenMirror: String? = providers.gradleProperty("acg.mavenMirror").orNull?.takeIf { it.isNotBlank() }
+val testKitHome: Provider<Directory> = layout.buildDirectory.dir("testkit-home")
+val prepareTestKitHome =
+    tasks.register<Copy>("prepareTestKitHome") {
+        from(rootProject.layout.projectDirectory.file("gradle/init/acg-maven-mirror.init.gradle"))
+        into(testKitHome.map { it.dir("init.d") })
+    }
+
 tasks.withType<Test>().configureEach {
+    if (acgMavenMirror != null) {
+        dependsOn(prepareTestKitHome)
+        systemProperty("org.gradle.testkit.dir", testKitHome.get().asFile.absolutePath)
+        environment("ACG_MAVEN_MIRROR", acgMavenMirror)
+    }
     // TestKit のビルドは plugin・エンジン・テスト用 Processor を build/fixture-repo から読む（ADR-027・060）
     dependsOn(":publishFixtureDeps")
     // F-* フィクスチャを複製して動かす補助（e2e.support、ADR-032）がリポジトリのルートを知るため

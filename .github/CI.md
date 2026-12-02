@@ -29,6 +29,7 @@ issue は同じラベルで 1 つだけ開き、続けて落ちたらコメン�
 | `acg.kotlin` | 一覧の最新 stable | テスト対象の Kotlin 版。CI の matrix がこれを切り替える |
 | `acg.bench` | `false` | `true` でベンチ（種別 B）だけを流す。既定ではベンチは流さない（共有ランナーで揺れるため。`bench.yml` が使う。ADR-084） |
 | `acg.slow` | `false` | `true` で `case(slow = true)` のケース（今は RW-ALL-I1）だけを流す。既定では流さない（`build` の timeout を超えるため。`ci.yml` の `rw-incremental` job が使う。ADR-092） |
+| `acg.mavenMirror` | なし | Maven Central のミラー。あれば `e2e-tests` が TestKit の Gradle home に `gradle/init/acg-maven-mirror.init.gradle` を置き、included build まで含む全ビルドでミラーを先に見る（429 対策。ADR-118・121）。CI の `e2e`・`rw-incremental` が渡す |
 | `acg.testShard` | なし | `i/n` でテストクラスを n 分割し i 番目だけ流す（e2e-tests の並列化。重みはケース数、ADR-106）。job の要約に遅いクラスが出るので、偏ったら見直す |
 | `acg.runPending` | `false` | `true` で保留中のケースも実行し、通ったら `build/acg/unexpected-pass/*.txt` に `ID<TAB>テスト名` を書く（ACG-37） |
 

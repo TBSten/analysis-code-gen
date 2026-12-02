@@ -41,6 +41,10 @@ fun DeclarationContainerScope.buildGroup() {
             summary = "対応 AGP の一覧（最小と最新。ADR-085）。fixtures と CI が版を差し替えるときに読む"
             layout { "gradle" / "agp-versions.txt".file() }
         }
+        "MavenMirrorInitScript".role {
+            summary = "Maven Central のミラーを、included build を含む全ビルドで先に見させる init script（ADR-121）。CI と TestKit の init.d に置く"
+            layout { "gradle/init" / "*.init.gradle".file() }
+        }
     }
 
     "Porting".group {
