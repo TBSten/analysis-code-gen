@@ -25,6 +25,7 @@ import me.tbsten.analysis.code.gen.e2e.support.harness
 import me.tbsten.analysis.code.gen.e2e.support.requiresNative
 import me.tbsten.analysis.code.gen.e2e.support.toDiffInput
 import me.tbsten.analysis.code.gen.pbt.catalog.CatalogPattern
+import me.tbsten.analysis.code.gen.pbt.catalog.UserProject
 import me.tbsten.analysis.code.gen.pbt.catalog.fits
 import me.tbsten.analysis.code.gen.pbt.catalog.userProject
 import me.tbsten.analysis.code.gen.pbt.catalog.userProjectEdgecases
@@ -38,14 +39,14 @@ import me.tbsten.analysis.code.gen.pbt.run.acgCheckAll
 import me.tbsten.analysis.code.gen.pbt.run.acgCheckExhaustive
 import me.tbsten.analysis.code.gen.testfoundation.DiffSpec
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
-import me.tbsten.analysis.code.gen.testfoundation.PendingReason
 
 // 5.29 三者差分テスト（XD）。ハーネスは :differential（ADR-023）、入力はカタログ（ADR-020）と :pbt の Arb（ADR-022）
 // XD-01 は ACG-40、XD-03・16・17 は ACG-42 が書いた。XD-05・10 は Native の Provider の型に触れるので :engine-tests、
 // XD-09 は XdIncrementalPbtTest、XD-11 は XdCoverageTest
 // 比べる強さは ComparisonPolicy.forBridge / forNative（必須の観点を独自に減らさない）
+
+/** XD-06 で、専用のパターンが無いペアに使う背景コードの数。 */
+private const val BACKGROUND_ONLY_PROJECTS = 3
 
 /** 単体の Processor と、それに合うパターン（背景コード以外）の組すべて。 */
 private fun singleProcessorInputs(): List<Pair<ProcessorSet, CatalogPattern>> =
@@ -116,13 +117,20 @@ class DifferentialDiffTest : DiffSpec({
     case(
         "XD-06",
         "Processor 2 個の全ペア（順番の入れ替えを含む）で、K / B / N の出力が XD-04・XD-05 と同じ基準で一致する",
-        pending = PendingCase(Milestone.M2, PendingReason.Adr(99)),
     ) {
         val h = harness(ComparisonPolicy.forBridge(DiffMilestone.M2), ComparisonPolicy.forNative(DiffMilestone.M2))
-        // 30 通りの順序付きペア × そのペアに合うパターン 1 つずつ（userProjectEdgecases）
+        // 30 通りの順序付きペア × そのペアに合うパターン 1 つずつ（userProjectEdgecases）。
+        // カタログに専用のパターンが無いペア（kotlin-inject・dagger・room どうし。専用パターンは未収録）は、
+        // どの Processor の組にも合う背景コードだけで比べる。ペアを黙って落とさず、30 通りすべてを比べる
         val inputs =
             ProcessorSet.singlesAndOrderedPairs().filter { it.order.size == 2 }.flatMap { set ->
-                userProjectEdgecases(set, catalog.usable).map { set to it }
+                userProjectEdgecases(set, catalog.usable)
+                    .ifEmpty {
+                        catalog.usable
+                            .filter { it.background }
+                            .take(BACKGROUND_ONLY_PROJECTS)
+                            .map { UserProject.of(it) }
+                    }.map { set to it }
             }
         inputs.map { it.first }.distinct().size shouldBe 30
         acgCheckExhaustive("XD-06 全ペアで K / B / N が一致", inputs, id = { (set, p) ->
@@ -138,7 +146,6 @@ class DifferentialDiffTest : DiffSpec({
     case(
         "XD-07",
         "Processor ごとの全オプション値と、オプション値の全ペアで、K / B / N の出力が一致する",
-        pending = PendingCase(Milestone.M2, PendingReason.Adr(99)),
     ) {
         val h = harness()
         val inputs =
@@ -161,7 +168,6 @@ class DifferentialDiffTest : DiffSpec({
     case(
         "XD-08",
         "ビルドの成否とコンパイラ診断（誤った入力を含む）が K / B / N で一致する",
-        pending = PendingCase(Milestone.M2, PendingReason.Adr(99)),
     ) {
         val strict = ComparisonPolicy(required = setOf(Aspect.BuildResult, Aspect.Diagnostics))
         val h = harness(strict, strict)
@@ -182,7 +188,6 @@ class DifferentialDiffTest : DiffSpec({
     case(
         "XD-12",
         "K と N の生成コードが正規化後に一致する（段階 2）。差は ADR の許容リストに載ったものだけ",
-        pending = PendingCase(Milestone.M3),
     ) {
         // 段階 2 の強さ（forNative(M3)）。許容リストは Normalizer の規則として持つ（ADR-023）ので、ここでは足さない
         val h = harness(native = ComparisonPolicy.forNative(DiffMilestone.M3))
@@ -210,7 +215,6 @@ class DifferentialDiffTest : DiffSpec({
     case(
         "XD-14",
         "Logger 出力のレベルと位置が K と N で一致する（文言は努力目標として計測・表示）",
-        pending = PendingCase(Milestone.M3),
     ) {
         val h = harness(native = ComparisonPolicy(required = setOf(Aspect.LogLevelsAndLocations), measured = setOf(Aspect.Logs)))
         val inputs = singleProcessorInputs().filter { (set, _) -> set.requiresNative() }
