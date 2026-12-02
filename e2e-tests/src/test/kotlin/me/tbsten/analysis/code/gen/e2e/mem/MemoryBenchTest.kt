@@ -9,8 +9,6 @@ import me.tbsten.analysis.code.gen.e2e.support.generateLarge
 import me.tbsten.analysis.code.gen.e2e.support.heap
 import me.tbsten.analysis.code.gen.e2e.support.stopDaemons
 import me.tbsten.analysis.code.gen.testfoundation.BenchSpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 
 // 5.24 メモリ（MEM）のうち種別 B のもの。ヒープは初期化スクリプトの acgHeap が daemon の中で測る（ADR-037）
 // Worker の既定（ClassLoader 分離）では Processor と AA は daemon の中で動くので、daemon のヒープで見られる
@@ -31,7 +29,7 @@ class MemoryBenchTest : BenchSpec({
         }
     }
 
-    case("MEM-03", "ピークヒープが KSP2 以下（同じ Processor・同じ入力）", pending = PendingCase(Milestone.M2)) {
+    case("MEM-03", "ピークヒープが KSP2 以下（同じ Processor・同じ入力）") {
         // 同じ TP（KSP 版）を K と B で動かす。毎回新しい daemon で、ピークを戻してから生成だけを流す
         val dir = generateLarge(files = 1000)
 
