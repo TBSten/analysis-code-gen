@@ -6,9 +6,11 @@
 //
 // やること:
 // - settings の pluginManagement と dependencyResolutionManagement の先頭にミラーを足す
-// - 各 project の buildscript と repositories が書いた Maven Central は、URL をミラーに書き換える（足すと settings の exclusiveContent と両立しない）
+// - settings・buildscript・project のリポジトリに書かれた Maven Central は、URL をミラーに書き換える。
+//   Central を残すと、ミラーにも Central にも無いもの（Plugin Portal だけの ktlint-gradle など）を Central に聞いて 429 になる。
+//   buildscript と project にはリポジトリを足せない（settings が exclusiveContent を使うと「足せない」で落ちる）ので、書き換えだけにする
 // - pluginManagement を書いていない build はミラーだけが残り Plugin Portal を失うので、戻す
-// - Maven Central 自身と、ミラーには、Central に無いもの（Analysis API の *-for-ide・IntelliJ Platform・このリポジトリの成果物）を問い合わせさせない。
+// - Maven Central 自身と、ミラーには、Central に無いもの（Analysis API の *-for-ide・IntelliJ Platform・org.jetbrains.intellij.deps・このリポジトリの成果物）を問い合わせさせない。
 //   Central は無いものでも 429 を返すので、問い合わせた時点でビルドが落ちる
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 
@@ -21,6 +23,7 @@ if (mirrorUrl) {
         content.excludeModuleByRegex('org\\.jetbrains\\.kotlin', '.*-for-ide')
         content.excludeGroup('com.jetbrains.intellij.platform')
         content.excludeGroup('com.jetbrains.intellij.java')
+        content.excludeGroupAndSubgroups('org.jetbrains.intellij.deps')
         content.excludeGroupAndSubgroups('me.tbsten.analysis.code.gen')
     }
 
@@ -34,8 +37,7 @@ if (mirrorUrl) {
         }
     }
 
-    // Central を指すリポジトリは、Central に無いものを問い合わせさせない。[rewrite] なら URL もミラーにする。
-    // buildscript と project のリポジトリはリポジトリを足せない（settings が exclusiveContent を使うと「足せない」で落ちる）ので、書き換える
+    // Central を指すリポジトリは、Central に無いものを問い合わせさせない。[rewrite] なら URL もミラーにする（Central に出ない）
     def trimCentral = { repos, boolean rewrite ->
         repos.withType(MavenArtifactRepository).configureEach { r ->
             if (r.name != mirrorName && r.url != null && r.url.host in centralHosts) {
@@ -48,7 +50,7 @@ if (mirrorUrl) {
     beforeSettings { settings ->
         [settings.pluginManagement.repositories, settings.dependencyResolutionManagement.repositories].each { repos ->
             addMirror(repos)
-            trimCentral(repos, false)
+            trimCentral(repos, true)
         }
     }
 
