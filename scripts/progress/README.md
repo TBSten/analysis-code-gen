@@ -4,7 +4,7 @@
 
 ## 流れ
 
-1. main の CI・夜間・毎時 PBT が終わると、`.github/workflows/progress-data.yml` が JUnit XML を `collect` でケースごとの結果にまとめ、`progress-data` branch の `runs/<ci|nightly|pbt>/` に積む
+1. main の CI・夜間・定期ベンチ・毎時 PBT が終わると、`.github/workflows/progress-data.yml` が JUnit XML を `collect` でケースごとの結果にまとめ、`progress-data` branch の `runs/<ci|nightly|bench|pbt>/` に積む
 2. 2 時間ごとの定期実行が、main を checkout した場所で `report` を呼んで `auto.json` を書く
 3. サポート Agent が `notes.json` を書き、進捗 Artifact は 2 つの JSON だけを読んで描く
 
@@ -24,7 +24,7 @@ python3 scripts/progress/progress_report.py report \
 
 | 状態 | 条件 |
 |---|---|
-| passing | `case-status.csv` で enabled、かつ main の直近 3 回の CI すべてで pass |
+| passing | `case-status.csv` で enabled、かつ main の直近 3 回の CI すべてで pass。CI が skip し続けるケース（種別 B・OS 別）だけは、そのケースを走らせた Bench・Nightly の直近 3 回すべてで pass、かつ最新が 3 日以内（ADR-123） |
 | unconfirmed | fail は無いが 3 回の pass がそろっていない（有効にした直後・まだ走っていない）。通過に数えない |
 | flaky | pass と fail が混ざる。通過に数えない |
 | failing | 直近 3 回に fail があり pass が無い |
