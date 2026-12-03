@@ -1,11 +1,12 @@
 # 進捗レポートの材料（ACG-30、ADR-032）。main の CI・定期実行が終わるたびに、
 # テスト結果（JUnit XML）をケースごとの結果 JSON にして progress-data branch の runs/<種類>/ に積む。
+# Bench・Nightly は、CI では走らせないケース（種別 B・OS 別）の結果をレポートが数えるために積む（ADR-123）。
 # 2 時間ごとの進捗レポート更新は `git fetch origin progress-data` してから scripts/progress/progress_report.py report を呼ぶ
 name: Progress data
 
 on:
   workflow_run:
-    workflows: [CI, Nightly, PBT hourly]
+    workflows: [CI, Nightly, PBT hourly, Bench]
     types: [completed]
     branches: [main]
 
@@ -46,6 +47,7 @@ jobs:
             ci.yml) echo "kind=ci" >> "$GITHUB_OUTPUT" ;;
             pbt-hourly.yml) echo "kind=pbt" >> "$GITHUB_OUTPUT" ;;
             nightly.yml) echo "kind=nightly" >> "$GITHUB_OUTPUT" ;;
+            bench.yml) echo "kind=bench" >> "$GITHUB_OUTPUT" ;;
             *) echo "kind=other" >> "$GITHUB_OUTPUT" ;;
           esac
       - name: テスト結果を取ってくる

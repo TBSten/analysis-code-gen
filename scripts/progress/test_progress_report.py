@@ -75,6 +75,45 @@ class StateTest(unittest.TestCase):
         self.assertEqual(pr.case_states([case("A-01")], []), {"A-01": "unconfirmed"})
 
 
+class AuxStateTest(unittest.TestCase):
+    """CI が skip し続けるケース（種別 B・OS 別）は Bench・Nightly の直近 3 回で数える（ADR-123）。"""
+
+    CASES = [case("B-01", kind="B"), case("B-02", kind="B"), case("B-03", kind="B"), case("B-04", kind="B"), case("A-01")]
+    CI = [run(str(i), {"B-01": "skip", "B-02": "skip", "B-03": "skip", "B-04": "skip", "A-01": "pass"}, hours_ago=10 - i) for i in range(3)]
+
+    def aux(self, rid: str, cases: dict[str, str], hours_ago: float, workflow: str = "bench") -> dict:
+        return run(rid, cases, hours_ago=hours_ago, workflow=workflow, event="schedule")
+
+    def test_three_passes_in_bench_count(self) -> None:
+        aux = [self.aux(str(i), {"B-01": "pass", "B-02": "pass", "B-03": "fail"}, hours_ago=6 - i) for i in range(3)]
+        aux.append(self.aux("9", {"B-02": "fail"}, hours_ago=1))  # B-02 は最新で落ちた
+        got = pr.case_states(self.CASES, self.CI, aux, NOW)
+        self.assertEqual(got["B-01"], "passing")
+        self.assertEqual(got["B-02"], "flaky")
+        self.assertEqual(got["B-03"], "failing")
+        self.assertEqual(got["B-04"], "unconfirmed")  # 一度も走っていない
+        self.assertEqual(got["A-01"], "passing")  # CI で走るケースは今までどおり
+
+    def test_fewer_than_three_runs_is_unconfirmed(self) -> None:
+        aux = [self.aux(str(i), {"B-01": "pass"}, hours_ago=3 - i) for i in range(2)]
+        self.assertEqual(pr.case_states(self.CASES, self.CI, aux, NOW)["B-01"], "unconfirmed")
+
+    def test_runs_that_skipped_the_case_are_not_counted(self) -> None:
+        # tags で絞った Bench（別のケースだけ走った）や、mac が途中で止まった Nightly は、そのケースの数に入れない
+        aux = [self.aux(str(i), {"B-01": "pass"}, hours_ago=9 - i) for i in range(3)]
+        aux += [self.aux("x", {"B-01": "skip", "B-02": "pass"}, hours_ago=1, workflow="nightly")]
+        self.assertEqual(pr.case_states(self.CASES, self.CI, aux, NOW)["B-01"], "passing")
+
+    def test_stale_latest_run_is_unconfirmed(self) -> None:
+        aux = [self.aux(str(i), {"B-01": "pass"}, hours_ago=24 * 5 - i) for i in range(3)]
+        self.assertEqual(pr.case_states(self.CASES, self.CI, aux, NOW)["B-01"], "unconfirmed")
+
+    def test_ci_result_wins_when_ci_ran_the_case(self) -> None:
+        ci = [run(str(i), {"A-01": "fail"}, hours_ago=3 - i) for i in range(3)]
+        aux = [self.aux(str(i), {"A-01": "pass"}, hours_ago=3 - i) for i in range(3)]
+        self.assertEqual(pr.case_states([case("A-01")], ci, aux, NOW)["A-01"], "failing")
+
+
 class CorrectnessTest(unittest.TestCase):
     def score(self, m1: tuple[int, int], m2: tuple[int, int] = (0, 0), m3: tuple[int, int] = (0, 0), pbt: bool = False, bench: int = 0) -> float:
         cases, state = [], {}
