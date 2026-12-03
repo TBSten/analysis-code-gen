@@ -13,6 +13,9 @@ private val transientNetworkFailure =
             """Received status code (429|502|503|504)""",
             // GitHub の release asset（Kotlin/JS の yarn・Node など）の署名つき URL の期限切れ。取り直せば通る（2026-12-01、KMP-01）
             """Received status code 618 from server: jwt:expired""",
+            // Robolectric がテスト JVM の中で android-all などを取りに行って落ちた。Gradle の出力には HTTP の状態が出ない
+            // （`AssertionError at MavenArtifactFetcher.java` と `IOException at HttpURLConnection.java` だけ）ので、取得クラス名で見る（2026-12-03、RW-CMB-03）
+            """MavenArtifactFetcher\.java""",
             """Read timed out""",
             """Connect timed out""",
             """Connection reset""",

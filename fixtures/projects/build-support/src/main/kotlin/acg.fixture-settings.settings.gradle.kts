@@ -118,6 +118,19 @@ fun RepositoryHandler.fixtureRepositories() {
     }
 }
 
+// Robolectric はテスト JVM の中で android-all などを Maven Central から自分で取る（Gradle の依存解決を通らない）。
+// 共有 IP の 429 で RW-CMB-03・RW-ROM-B1・RW-DAG-B2 が落ちたので（2026-12-03）、ミラーがあればテスト JVM にも渡す（ADR-133）
+// （スクリプト本体の値を握ると configuration cache に載せられないので、ローカルの val に写して渡す）
+run {
+    val mirror = mavenMirror ?: return@run
+    gradle.lifecycle.beforeProject {
+        tasks.withType<Test>().configureEach {
+            systemProperty("robolectric.dependency.repo.id", "acg-mirror")
+            systemProperty("robolectric.dependency.repo.url", mirror)
+        }
+    }
+}
+
 pluginManagement {
     repositories {
         fixtureRepositories()
