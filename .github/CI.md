@@ -11,7 +11,7 @@
 | `bench.yml` | 毎日 06:30 JST | 性能・メモリのベンチ（種別 B。PERF・MEM-03・RW-ALL-P1）。KSP2 以下の判定と、前回比 10% の退行検出（ADR-084） | issue `bench-regression` |
 | `kotlin-upstream.yml` | 毎日 08:00 JST | Maven Central の Kotlin と `gradle/kotlin-versions.txt` の差 | issue `kotlin-upstream` |
 | `docs.yml` | docs などの PR・main への push | サイトのビルド、Dokka、内部リンク検査、Pages へのデプロイ | PR のチェック |
-| `pbt-hourly.yml` | 毎時 | PBT × E2E（ACG-40 が追加。詳細は ADR-022） | ACG-40 の取り決め |
+| `pbt-hourly.yml` | 毎時 | PBT × E2E（ACG-40 が追加。詳細は ADR-022）。job `pbt`（`:pbt:test`）と job `xd`（三者差分 XD の網羅層・ランダム層と、一巡後の XD-11。ADR-126）は並列で、どちらも 1 回 30 分前後・上限 40 分・24 分割 | ACG-40 の取り決め |
 | `lic-01.yml` ほか | PR・push | 出所記録・版一覧・Processor 一覧・PoC の検査（ci-ok の外。必要なら必須に足す） | PR のチェック |
 
 定期実行（毎時 PBT・Nightly・kspt・fixtures・Kotlin upstream）が終わるたびに、`run-history.yml` が `progress-data` branch の `history/runs.jsonl` に 1 行追記する（cancelled も含む。ADR-058）。数値は `python3 scripts/ci/run_history.py summary --history runs.jsonl --hours 24` で期待回数と比べて見る。
@@ -29,6 +29,7 @@ issue は同じラベルで 1 つだけ開き、続けて落ちたらコメン�
 | `acg.kotlin` | 一覧の最新 stable | テスト対象の Kotlin 版。CI の matrix がこれを切り替える |
 | `acg.bench` | `false` | `true` でベンチ（種別 B）だけを流す。既定ではベンチは流さない（共有ランナーで揺れるため。`bench.yml` が使う。ADR-084） |
 | `acg.slow` | `false` | `true` で `case(slow = true)` のケース（今は RW-ALL-I1）だけを流す。既定では流さない（`build` の timeout を超えるため。`ci.yml` の `rw-incremental` job が使う。ADR-092） |
+| `acg.hourly` | `false` | `true` で `case(hourly = true)` のケース（今は XD-11）だけを流す。既定では流さない（毎時の job が持ち回る `.pbt-state/coverage` が前提のため。`pbt-hourly.yml` の job `xd` が使う。ADR-126） |
 | `acg.mavenMirror` | なし | Maven Central のミラー。あれば `e2e-tests` が TestKit の Gradle home に `gradle/init/acg-maven-mirror.init.gradle` を置き、included build まで含む全ビルドでミラーを先に見る（429 対策。ADR-118・121）。CI の `e2e`・`rw-incremental` が渡す |
 | `acg.testShard` | なし | `i/n` でテストクラスを n 分割し i 番目だけ流す（e2e-tests の並列化。重みはケース数、ADR-106）。job の要約に遅いクラスが出るので、偏ったら見直す |
 | `acg.runPending` | `false` | `true` で保留中のケースも実行し、通ったら `build/acg/unexpected-pass/*.txt` に `ID<TAB>テスト名` を書く（ACG-37） |

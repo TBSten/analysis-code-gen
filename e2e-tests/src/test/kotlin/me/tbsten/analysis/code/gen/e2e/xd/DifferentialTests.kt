@@ -143,6 +143,15 @@ class DifferentialDiffTest : DiffSpec({
         }
     }
 
+    // XD-06 の回帰（毎時の PBT の区画 7 が見つけた）。Koin は「このラウンドで何か作られたか」で KoinMeta を出すかを決める。
+    // KSP2 の CodeGenerator は全 Processor で 1 つなので、先に走った cream が作ったファイルでも KoinMeta が出る（Bridge は Processor ごとだった。ADR-125）
+    "XD-06 の回帰: cream のあとに koin を動かすと、K と B で KoinMeta の有無が一致する" {
+        val h = harness(ComparisonPolicy.forBridge(DiffMilestone.M2), ComparisonPolicy.forNative(DiffMilestone.M2))
+        val set = ProcessorSet(listOf(ProcessorId.CRM, ProcessorId.KOI))
+        val pattern = catalog.usable.first { it.id == "CRM-R-0030" }
+        h.run(pattern.toDiffInput(set)).shouldMatch(set)
+    }
+
     case(
         "XD-07",
         "Processor ごとの全オプション値と、オプション値の全ペアで、K / B / N の出力が一致する",

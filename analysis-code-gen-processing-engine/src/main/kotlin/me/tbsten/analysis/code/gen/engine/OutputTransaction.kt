@@ -53,6 +53,9 @@ internal class OutputTransaction(
 
     fun stagingDir(kind: OutputKind): File = File(stagingRoot, kind.dirName)
 
+    /** このラウンドで、どの Processor からでも書かれた出力の staging 上のファイル（Round Commit で空になる）。 */
+    fun stagedFiles(): List<File> = synchronized(this) { staged.map { stagingFile(it.kind, it.relativePath) } }
+
     /** Round Commit で [relativePath] が置かれる staging 上のファイル（絶対パス）。 */
     fun stagingFile(
         kind: OutputKind,

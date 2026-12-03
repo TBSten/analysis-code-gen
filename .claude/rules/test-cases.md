@@ -32,6 +32,10 @@ class IncrementalAddFileTest : E2ESpec({
 
 - 1 ケースで `build` を数分以上延ばすもの（RW-ALL-I1 の 20 履歴など）は `case("ID", "…", slow = true) { }`。kotest Tag `slow` が付き、PR の `build`・夜間には含まれず、`ci.yml` の `rw-incremental` job が `-Pacg.slow=true` で毎 PR 流す。本数や期待を減らして時間を稼がない（R-01）
 
+## 毎時の job だけが流すケース（ADR-126）
+
+- 毎時の job が持ち回る状態（`.pbt-state/coverage`）を読むケース（XD-11）は `case("ID", "…", hourly = true) { }`。kotest Tag `hourly` が付き、PR の `build`・夜間には含まれず、`pbt-hourly.yml` の job `xd` が `-Pacg.hourly=true` で流す。PR の CI には 24 時間ぶんの記録が無いので、通常の job に混ぜない
+
 ## OS 別のケース（ADR-089）
 
 - mac・Windows の実機でしか確かめられないケースは `case("GRD-30", "…", os = CaseOs.Windows) { }`（`CaseOs.Mac` も）で書く。動いている OS が違うと skip される。Tag は `os-mac` / `os-windows`
