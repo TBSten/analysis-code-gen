@@ -138,6 +138,15 @@ class ReportTest(unittest.TestCase):
         "streak": {"passedFlat": 2},
     }
 
+    def test_day_since_go(self) -> None:
+        # GO からの日数は前回の値を持ち越さず、todayOffset - goOffset で出し直す
+        prev = {**self.PREV, "goOffset": 1.0, "day": 0.1}
+        out = pr.build_report(prev, [case("API-01")], [], NOW, None, [])
+        self.assertEqual(out["day"], 1.38)
+        # GO 前（day が null）のままなら変えない
+        out = pr.build_report({**self.PREV, "goOffset": 1.0, "day": None}, [case("API-01")], [], NOW, None, [])
+        self.assertIsNone(out["day"])
+
     def test_report(self) -> None:
         cases = [case("API-01"), case("API-02"), case("API-03", status="pending"), case("API-04"), case("API-05", "任意")]
         runs = [run(str(i), {"API-01": "pass", "API-02": "fail", "API-04": "pass"}, hours_ago=i) for i in (1, 2, 3)]

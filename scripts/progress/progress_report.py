@@ -393,6 +393,9 @@ def build_report(
     if start:
         d0 = dt.datetime.fromisoformat(start).replace(tzinfo=JST)
         out["todayOffset"] = round((now - d0).total_seconds() / 86400, 2)
+        # GO からの日数（ヘッダーの「GO から N 日」）。前回の値を持ち越さず、毎回 todayOffset から出す
+        if prev.get("goOffset") is not None and prev.get("day") is not None:
+            out["day"] = round(out["todayOffset"] - prev["goOffset"], 2)
     out.update(
         sample=False,
         previous=prev.get("updated"),
