@@ -1,6 +1,6 @@
 # 夜間の定期実行（ADR-026）。毎日 04:00 JST に回し、09:00 の振り返りまでに結果をそろえる
 #   - 対応する全 Kotlin（gradle/kotlin-versions.txt の全行）で build + test
-#   - macOS ランナーで最新 stable（KMP の Apple ターゲットなど）。OS 別のケース（os-mac、RW-KIN-B4）もここで流れる
+#   - macOS ランナーで最新 stable。OS 別のケース（os-mac、RW-KIN-B4）と KMP の E2E（Apple ターゲット）だけ流す（ADR-124）
 #   - Windows ランナーで OS 別のケース（os-windows、GRD-30）だけ。期待値は linux-golden が残した F-JVM の生成物（ADR-089）
 #   - 保留中のケースも実行し、予想外に通ったものを知らせる（-Pacg.runPending=true）
 # 失敗・検知は issue（ラベル nightly-failure / unexpected-pass）で知らせ、回復したら自動で閉じる
@@ -84,7 +84,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-  # OS 別のケース（CaseOs、ADR-089）は、その OS のランナーで動いているときだけ流れる。mac の job は build に含まれるテストで RW-KIN-B4 を流す。
+  # OS 別のケース（CaseOs、ADR-089）は、その OS のランナーで動いているときだけ流れる。
+  # mac の job は全テスト（build）を流すと 90 分で毎回打ち切られ、RW-KIN-B4 の結果が残らなかった（2026-11-30〜12-02、ADR-124）。
+  # 必要なのは mac でだけ意味のあるもの＝OS 別のケース（os-mac）と、Apple ターゲットを含む KMP の E2E（KmpE2ETest）だけなので、そこに絞る。
   # この job が消える・外れると :quality:checkCaseIds が落ちる（job が無い OS のケースは有効と数えない）
   macos:
     needs: plan
@@ -100,18 +102,23 @@ jobs:
           java-version: |
             17
             21
-      # DOC-01 がテストの中で docs サイトをビルドする（npm ci・astro build、ACG-67）
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build and test
-        run: ./gradlew build -Pacg.kotlin=${{ needs.plan.outputs.latest }} --continue --console=plain
+      - name: OS 別のケース（os-mac）を流す
+        run: ./gradlew :e2e-tests:test --continue --console=plain -Pacg.kotest.tags=os-mac -Pacg.kotlin=${{ needs.plan.outputs.latest }}
+      # 同じタスクをもう一度流すと前の結果の XML が消えるので、先に退避する
+      - name: 結果を退避
+        if: always()
+        run: mkdir -p mac-results/os && cp -R e2e-tests/build/test-results/. mac-results/os/ || true
+      - name: KMP の E2E（Apple ターゲットを含む）を流す
+        if: always()
+        run: ./gradlew :e2e-tests:test --continue --console=plain --tests '*KmpE2ETest' -Pacg.kotlin=${{ needs.plan.outputs.latest }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: test-results-nightly-macos
-          path: "**/build/test-results/**/*.xml"
+          path: |
+            **/build/test-results/**/*.xml
+            mac-results/**/*.xml
           if-no-files-found: ignore
           retention-days: 30
 
