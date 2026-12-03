@@ -39,6 +39,10 @@ CASE_NAME = re.compile(r"\[([A-Z]+(?:-[A-Z]+)*-[A-Z0-9]+[a-z]?|KSPT-[A-Za-z0-9_]
 
 # 「直近 3 回の CI がすべて成功したものだけを通過とする」（pm/progress-report-format.md）
 PASS_WINDOW = 3
+# CI の build・e2e では走らせないケース（種別 B・OS 別）は、走らせる定期実行（Bench・Nightly）の直近 PASS_WINDOW 回で数える（ADR-123）。
+# 最新の実行がこの時間より古いと、今も通るかは分からないので数えない
+AUX_WORKFLOWS = ("bench", "nightly")
+AUX_MAX_AGE = dt.timedelta(days=3)
 # 定期 PBT が「24 時間続けて成功」とみなす最低回数（1 時間ごと。取りこぼしを 4 回まで許す）
 PBT_MIN_RUNS_24H = 20
 ENABLED = ("passing", "unconfirmed", "flaky", "failing")
@@ -165,21 +169,32 @@ def parse_time(s: str) -> dt.datetime:
 # ---------------------------------------------------------------- report: 集計
 
 
-def case_states(cases: list[Case], ci_runs: list[dict]) -> dict[str, str]:
+def case_states(cases: list[Case], ci_runs: list[dict], aux_runs: list[dict] | None = None, now: dt.datetime | None = None) -> dict[str, str]:
     """ケース → passing / unconfirmed / flaky / failing / pending / missing。
 
     passing は「有効」かつ直近 PASS_WINDOW 回の main の CI すべてで pass。
     pass と fail が混ざれば flaky、fail だけなら failing。fail が無いのに 3 回そろわない（有効にした
     直後で、まだ CI で走っていない・前の実行にそのケースが無い）なら unconfirmed。passing 以外は通過に数えない。
+
+    CI がそのケースを skip し続けている（種別 B・OS 別。CI では走らせない作り）ときだけ、
+    走らせる定期実行 aux_runs（Bench・Nightly）の直近 PASS_WINDOW 回（そのケースを走らせた実行だけ）で同じ規則を当てる。
+    最新の実行が AUX_MAX_AGE より古いときは unconfirmed（ADR-123）。
     """
     recent = sorted(ci_runs, key=lambda r: r["finishedAt"])[-PASS_WINDOW:]
+    aux = sorted(aux_runs or [], key=lambda r: r["finishedAt"])
     out = {}
     for c in cases:
         if c.status != "enabled":
             out[c.id] = c.status
             continue
         res = [r["cases"].get(c.id) for r in recent]
-        if res and all(x == "pass" for x in res):
+        skipped_by_ci = "skip" in res and not any(x in ("pass", "fail") for x in res)
+        if skipped_by_ci:
+            ran = [r for r in aux if r["cases"].get(c.id) in ("pass", "fail")][-PASS_WINDOW:]
+            res = [r["cases"][c.id] for r in ran]
+            if ran and now is not None and now - parse_time(ran[-1]["finishedAt"]) > AUX_MAX_AGE:
+                res = []
+        if len(res) >= (PASS_WINDOW if skipped_by_ci else 1) and all(x == "pass" for x in res):
             out[c.id] = "passing"
         elif any(x == "fail" for x in res):
             out[c.id] = "flaky" if any(x == "pass" for x in res) else "failing"
@@ -305,7 +320,8 @@ def build_report(
 ) -> dict:
     ci_runs = [r for r in runs if r.get("workflow") == "ci" and r.get("event") in ("push", "workflow_dispatch")]
     pbt_runs = [r for r in runs if r.get("workflow") == "pbt"]
-    state = case_states(cases, ci_runs)
+    aux_runs = [r for r in runs if r.get("workflow") in AUX_WORKFLOWS]
+    state = case_states(cases, ci_runs, aux_runs, now)
     pbt = pbt_summary(pbt_runs, now)
     counted = [c for c in cases if c.milestone != "任意"]  # 任意のケースは合格ラインの外
     passed = {c.id for c in counted if state[c.id] == "passing"}
@@ -347,6 +363,7 @@ def build_report(
         "pending": len(ids("pending")),
         "missing": len(ids("missing")),
         "ciRuns": [r["runId"] for r in sorted(ci_runs, key=lambda r: r["finishedAt"])[-PASS_WINDOW:]],
+        "auxRuns": [r["runId"] for r in sorted(aux_runs, key=lambda r: r["finishedAt"])[-PASS_WINDOW:]],
         # 前回からの変化（「前回からの差分」の材料。節としては出さない）
         "newlyPassing": sorted(passed - prev_passing),
         "noLongerPassing": sorted(prev_passing - passed),
