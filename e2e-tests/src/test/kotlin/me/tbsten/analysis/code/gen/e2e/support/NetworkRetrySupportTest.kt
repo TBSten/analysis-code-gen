@@ -37,6 +37,19 @@ class NetworkRetrySupportTest : FreeSpec({
         expired.isTransientNetworkFailure() shouldBe true
     }
 
+    "Robolectric の依存取得の失敗（テスト JVM の中。HTTP の状態が出力に出ない）もやり直す" {
+        val robolectric =
+            IllegalStateException(
+                """
+                ComboRuntimeTest > classMethod FAILED
+                    java.lang.AssertionError at MavenArtifactFetcher.java:129
+                        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:292
+                            Caused by: java.io.IOException at HttpURLConnection.java:2034
+                """.trimIndent(),
+            )
+        robolectric.isTransientNetworkFailure() shouldBe true
+    }
+
     "流し直しを諦めたビルドが 2 回続いたら、以降は待たずに 1 回で失敗にする（通れば数え直す）" {
         RetryCircuit.reset()
         try {
