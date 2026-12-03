@@ -50,6 +50,7 @@ jobs:
           python3 scripts/ci/test_test_guard.py
           python3 scripts/ci/test_run_history.py
           python3 scripts/ci/test_schedule_gate.py
+          python3 scripts/ci/test_coverage_cycle.py
           python3 scripts/ci/test_test_durations.py
           python3 scripts/ci/test_run_with_watchdog.py
       # 有効 → 保留の逆戻り・ケースの消失は :quality:checkCaseIds（ACG-37、build に含む）が見る

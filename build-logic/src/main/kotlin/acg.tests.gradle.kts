@@ -53,9 +53,14 @@ val runBench = providers.gradleProperty("acg.bench").orElse("false")
 // 時間のかかるケース（case(slow = true)、RW-ALL-I1 など。ADR-092）も PR の build・夜間には含めず、-Pacg.slow=true のときだけ（slow だけを）流す。ci.yml の rw-incremental job が使う
 val runSlow = providers.gradleProperty("acg.slow").orElse("false")
 
+// 毎時の job だけが流すケース（case(hourly = true)、XD-11。ADR-126）も PR の build・夜間には含めず、-Pacg.hourly=true のときだけ（hourly だけを）流す。
+// 毎時の job が持ち回る網羅の記録（.pbt-state/coverage）を読むので、PR の CI では前提が無く通らない。pbt-hourly.yml の job xd が使う
+val runHourly = providers.gradleProperty("acg.hourly").orElse("false")
+
 tasks.withType<Test>().configureEach {
     inputs.property("acg.bench", runBench)
     inputs.property("acg.slow", runSlow)
+    inputs.property("acg.hourly", runHourly)
     // ⭐️ CI では始まり・終わりをログに出す（止まったテストを run_with_watchdog.py が特定する。ADR-118）
     if (System.getenv("CI") == "true") testLogging.events("started", "passed", "failed")
     systemProperty(
@@ -63,7 +68,8 @@ tasks.withType<Test>().configureEach {
         when {
             runBench.get().toBoolean() -> "kind-B"
             runSlow.get().toBoolean() -> "slow"
-            else -> "!kind-B & !slow"
+            runHourly.get().toBoolean() -> "hourly"
+            else -> "!kind-B & !slow & !hourly"
         },
     )
     inputs.property("acg.runPending", runPending)

@@ -88,6 +88,8 @@ class XdCoverageTest : UnitSpec({
         "XD-11",
         "Kotlin の版ごとに、その版の一巡（版の数 × 24 時間）の定期実行で、カタログのパターン・オプション値・オプション値の組・Processor のペアの網羅率がすべて 100%",
         pending = PendingCase(Milestone.M2, PendingReason.Adr(99)),
+        // ⭐️ 毎時の xd job（-Pacg.hourly=true）だけが流す。PR の CI には 24 時間ぶんの記録が無い（ADR-126）
+        hourly = true,
     ) {
         // 毎時のワークフロー（pbt-hourly.yml）は acgCheckAll / acgCheckExhaustive が書いた網羅の記録（build/pbt/coverage/*.tsv）を
         // .pbt-state/coverage/<Kotlin の版>/<UTC の yyyyMMddHH>/ に写して持ち回る。網羅率は版ごとに独立に数える（ADR-055）。

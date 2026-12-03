@@ -209,6 +209,8 @@ internal class ProcessorOutputSink(
         kind: OutputKind,
         relativePath: String,
     ): File = outputs.stagingFile(kind, OutputTransaction.checkRelativePath(relativePath))
+
+    override fun stagedFiles(): List<File> = outputs.stagedFiles()
 }
 
 internal class EngineRoundContextImpl(

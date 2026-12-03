@@ -161,6 +161,13 @@ public interface OutputSink {
         kind: OutputKind,
         relativePath: String,
     ): File
+
+    /**
+     * このラウンドで、どの Processor からでも [write] された出力の staging 上のファイル（絶対パス）。Round Commit で空になる。
+     * KSP2 の CodeGenerator は全 Processor で 1 つなので、`generatedFile` には先に走った Processor が作ったファイルも入る。
+     * Koin は「このラウンドで何か作られたか」でメタ情報の出力を決めるので、Processor ごとの記録だと KSP2 と結果が変わる（ADR-125）。
+     */
+    public fun stagedFiles(): List<File>
 }
 
 @InternalAnalysisCodegenApi

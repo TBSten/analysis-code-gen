@@ -62,11 +62,14 @@ internal class BridgeCodeGenerator : CodeGenerator {
     /**
      * KSP2 の CodeGeneratorImpl と同じく、このラウンドで作ったファイルの絶対パス（ラウンドをまたいで溜めない）。
      * Koin などは「このラウンドで何か作ったか」の判定に使う（ADR-069）。
+     * KSP2 の CodeGenerator は全 Processor で 1 つなので、先に走った Processor が作ったファイルも含める（ADR-125）。
+     * 自分がまだ閉じていない stream のファイル（[openedThisRound]）と、エンジンに渡し済みのファイル（全 Processor 分）の和
      */
     override val generatedFile: Collection<File>
         get() {
             val output = sink ?: return emptyList()
-            return openedThisRound.map { (path, kind) -> output.stagingFile(kind, path) }
+            val own = openedThisRound.map { (path, kind) -> output.stagingFile(kind, path) }
+            return (own + output.stagedFiles()).distinct()
         }
 
     override fun createNewFile(

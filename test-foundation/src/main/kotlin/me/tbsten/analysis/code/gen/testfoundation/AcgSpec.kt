@@ -41,6 +41,8 @@ abstract class AcgSpec(
      * [pending] を渡すと skip される（`-Pacg.runPending=true` のときだけ中身を実行し、結果を記録する）。
      * [os] を渡すと、その OS で動いているときだけ流れる（[CaseOs]、ADR-089）。
      * [slow] を渡すと kotest Tag `slow` が付き、PR の build からは外れて `-Pacg.slow=true` の専用 job だけが流す（ADR-092）。
+     * [hourly] を渡すと kotest Tag `hourly` が付き、PR の build からは外れて `-Pacg.hourly=true` の毎時の job だけが流す。
+     * 毎時の job が持ち回る状態（`.pbt-state`）を読むケース用（XD-11、ADR-126）。
      */
     fun case(
         id: String,
@@ -48,6 +50,7 @@ abstract class AcgSpec(
         pending: PendingCase? = null,
         os: CaseOs? = null,
         slow: Boolean = false,
+        hourly: Boolean = false,
         test: suspend TestScope.() -> Unit,
     ) {
         require(CaseDeclaration.ID_PATTERN.matches(id)) { "ケース ID の書式が違う: '$id'（例: INC-14, RW-ALL-I1, INC-14a, KSPT-Hello）" }
@@ -65,6 +68,7 @@ abstract class AcgSpec(
                 }
                 if (os != null) add(NamedTag(os.tag))
                 if (slow) add(NamedTag("slow"))
+                if (hourly) add(NamedTag("hourly"))
             }
         val runPending = CaseRuntime.runPending
         val shard = if (runPending) CaseRuntime.pendingShard else null

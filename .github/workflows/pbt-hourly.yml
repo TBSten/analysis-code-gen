@@ -3,6 +3,8 @@
 # - 決定的な網羅層は UTC の時（0〜23）の区画を回す。Kotlin の版は (時 + 日) % 版の数 で選び、1 日ずつずらす（ADR-055）。
 #   同じ区画が毎日同じ版に当たらず、版の数 × 24 時間で「全版 × 全区画」が一巡する。網羅は .pbt-state/coverage/<版>/<時>/ に版ごとに残す
 # - 反例が出たら build/pbt/failures を artifact にし、issue（ラベル pbt-counterexample）を作る。open は 1 つだけ、続けて出たらコメント
+# - job `xd`（ADR-126）: 三者差分（XD）の網羅層とランダム層を、同じ区画・同じ Kotlin の版で別の runner が並列に回す。
+#   XD-11 が数える網羅の記録（.pbt-state/coverage/<版>/<時>/）はこの job が持ち回る。一巡するまで XD-11 は流さない
 name: PBT hourly
 
 on:
@@ -170,3 +172,126 @@ jobs:
           else
             gh issue create --title "毎時 PBT の反例" --label pbt-counterexample --body-file "$body"
           fi
+
+  # 三者差分（XD）の毎時の実行（ADR-126）。:pbt:test には差分ケースが無い（e2e-tests にある）ので別の job にし、pbt job と並列に流して 1 回の時間（30 分前後・上限 40 分）を延ばさない。
+  # 流すのは XD の網羅層（XD-04・06・07・08・12・13・14・15・18）とランダム層（XD-02・09）。区画（時）と Kotlin の版の割り当ては pbt job と同じ式
+  xd:
+    needs: gate
+    if: needs.gate.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+      XD_TAGS: "XD-02 | XD-04 | XD-06 | XD-07 | XD-08 | XD-09 | XD-12 | XD-13 | XD-14 | XD-15 | XD-18"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          # e2e と同じ。17 は KSPT の期待値（JDK 17 前提）に使う（ADR-024・064）
+          java-version: |
+            17
+            21
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore timing and coverage
+        uses: actions/cache/restore@v4
+        with:
+          path: .pbt-state
+          key: pbt-state-xd-${{ github.run_id }}
+          restore-keys: pbt-state-xd-
+      - name: Pick Kotlin version and shard
+        id: plan
+        run: |
+          epoch_hours=$(( $(date -u +%s) / 3600 ))
+          hour=$(( epoch_hours % 24 ))
+          day=$(( epoch_hours / 24 ))
+          mapfile -t versions < <(python3 scripts/kotlin-versions.py matrix full | python3 -c 'import json,sys; print("\n".join(json.load(sys.stdin)))')
+          echo "kotlin=${versions[$(( (hour + day) % ${#versions[@]} ))]}" >> "$GITHUB_OUTPUT"
+          echo "shard=$hour" >> "$GITHUB_OUTPUT"
+          echo "stamp=$(date -u +%Y%m%d%H)" >> "$GITHUB_OUTPUT"
+          echo "start=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+      - name: Run XD
+        timeout-minutes: 45
+        run: |
+          ./gradlew :e2e-tests:test --continue --console=plain \
+            -Pacg.kotest.tags="$XD_TAGS" \
+            -Pacg.pbt.mode=scheduled \
+            -Pacg.pbt.budgetMinutes=${{ inputs.budget || '30' }} \
+            -Pacg.pbt.runStartEpochMs=${{ steps.plan.outputs.start }} \
+            -Pacg.pbt.shard=${{ steps.plan.outputs.shard }} \
+            -Pacg.kotlin=${{ steps.plan.outputs.kotlin }} \
+            -Pacg.mavenMirror="$MAVEN_MIRROR"
+      - name: Keep coverage per Kotlin version
+        # 失敗した回の記録は残さない（途中までの記録を「網羅した」と数えない）
+        if: success()
+        env:
+          KOTLIN: ${{ steps.plan.outputs.kotlin }}
+          STAMP: ${{ steps.plan.outputs.stamp }}
+        run: |
+          dest=".pbt-state/coverage/$KOTLIN/$STAMP"
+          mkdir -p "$dest"
+          find . -path '*/build/pbt/coverage/*.tsv' -not -path './.pbt-state/*' -exec cp {} "$dest/" \;
+          keep_days=$(( $(python3 scripts/kotlin-versions.py matrix full | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))') + 1 ))
+          find .pbt-state/coverage -mindepth 2 -maxdepth 2 -type d -mtime +"$keep_days" -exec rm -rf {} + || true
+      - name: Is the coverage cycle complete
+        id: cycle
+        if: success()
+        run: |
+          # 一巡 = どの版にも 24 区画（時）ぶんの記録がそろった（ADR-055: 版の数 × 24 時間）。それまで XD-11 は「足りない」のが当たり前なので流さない
+          python3 scripts/ci/coverage_cycle.py .pbt-state/coverage --hours 24 | tee "$RUNNER_TEMP/cycle.txt"
+          echo "complete=$(grep -q '^complete$' "$RUNNER_TEMP/cycle.txt" && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - name: XD-11 coverage check
+        if: success() && steps.cycle.outputs.complete == 'true'
+        run: |
+          ./gradlew :e2e-tests:test --tests '*XdCoverageTest*' --continue --console=plain \
+            -Pacg.hourly=true -Pacg.kotlin=${{ steps.plan.outputs.kotlin }}
+      - name: Save timing and coverage
+        # 失敗しても所要時間の記録は残す。網羅の記録は上の step が成功したときだけ書き足している
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .pbt-state
+          key: pbt-state-xd-${{ github.run_id }}
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xd-${{ github.run_id }}
+          path: |
+            **/build/pbt/**
+            **/build/test-results/**/*.xml
+          if-no-files-found: ignore
+      - name: Report failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          KOTLIN: ${{ steps.plan.outputs.kotlin }}
+          SHARD: ${{ steps.plan.outputs.shard }}
+        run: |
+          body=$(mktemp)
+          failed=$(find . -path '*/build/test-results/*' -name '*.xml' -print0 | xargs -0 -r python3 -c '
+          import sys, xml.etree.ElementTree as ET
+          for f in sys.argv[1:]:
+              for c in ET.parse(f).getroot().iter("testcase"):
+                  for e in list(c.findall("failure")) + list(c.findall("error")):
+                      msg = (e.get("message") or "").splitlines()
+                      print("- " + c.get("classname", "") + " > " + c.get("name", "") + ": " + (msg[0][:300] if msg else ""))
+          ')
+          {
+            echo "毎時の三者差分（XD）が落ちた（Kotlin $KOTLIN、区画 $SHARD）。実行: $RUN_URL"
+            echo
+            echo "落ちたテスト:"
+            echo "${failed:-（テスト結果なし。ビルドの失敗の可能性）}"
+            echo
+            echo "再現: 失敗メッセージの区画（時）と Kotlin の版で、\`./gradlew :e2e-tests:test -Pacg.kotest.tags=<ケース ID> -Pacg.pbt.mode=scheduled -Pacg.pbt.shard=$SHARD -Pacg.kotlin=$KOTLIN\`"
+          } > "$body"
+          bash scripts/ci/report_issue.sh open xd-hourly-failure "毎時の三者差分（XD）の失敗" "$body"
+      - name: Close issue on recovery
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/report_issue.sh close xd-hourly-failure "毎時の三者差分が回復した（${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}）"
