@@ -34,7 +34,7 @@ KMP-02,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
 KMP-03,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
 KMP-04,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
 KMP-05,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
-KMP-06,E,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
+KMP-06,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
 KMP-07,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
 KMP-08,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
 KMP-09,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.kmp.KmpIntegrationTest
@@ -46,7 +46,7 @@ KMP-14,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
 KMP-15,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.kmp.KmpIntegrationTest
 KMP-16,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.kmp.KmpIntegrationTest
 KMP-17,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
-KMP-18,E,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
+KMP-18,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
 KMP-19,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
 KMP-20,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
 KMP-21,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.kmp.KmpE2ETest
