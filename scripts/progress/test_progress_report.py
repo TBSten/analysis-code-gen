@@ -148,6 +148,60 @@ class CorrectnessTest(unittest.TestCase):
         self.assertAlmostEqual(pr.performance(5, [0.5] * 9 + [1.2]), 8.0)
 
 
+class BenchRatioTest(unittest.TestCase):
+    TSV = (
+        "case\tsubject\tbaseline\tsubjectMedianMs\tbaselineMedianMs\tratio\n"
+        "PERF-02\tF-JVM warm/Bridge\tF-JVM warm/Ksp2\t1\t1\t0.9000\n"
+        "PERF-05\tmodify/Bridge\tmodify/Ksp2\t1\t1\t0.8000\n"
+        "PERF-05\tadd/Bridge\tadd/Ksp2\t1\t1\t1.1000\n"
+        "PERF-09\tF-LARGE-1000/Native\tF-LARGE-1000/Bridge\t1\t1\t0.6000\n"
+        "RW-ALL-P1\tCRM/jvm/B\tCRM/jvm/K\t1\t1\t0.6000\n"
+    )
+
+    def test_collect_keeps_only_ksp2_ratios(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "bench-1" / "build" / "acg" / "bench" / "results.tsv"
+            f.parent.mkdir(parents=True)
+            f.write_text(self.TSV, encoding="utf-8")
+            got = pr.collect_bench([Path(tmp)])
+        self.assertEqual(got, {"PERF-02": [0.9], "PERF-05": [0.8, 1.1], "RW-ALL-P1": [0.6]})
+
+    def test_collect_command_writes_bench(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            res = Path(tmp) / "results" / "b"
+            res.mkdir(parents=True)
+            (res / "results.tsv").write_text(self.TSV, encoding="utf-8")
+            out = Path(tmp) / "r.json"
+            pr.main(["collect", "--results", str(res.parent), "--workflow", "bench", "--run-id", "1", "--sha", "x",
+                     "--event", "schedule", "--conclusion", "failure", "--finished-at", "2026-11-26T00:00:00Z", "--out", str(out)])
+            self.assertEqual(json.loads(out.read_text(encoding="utf-8"))["bench"]["PERF-05"], [0.8, 1.1])
+
+    def bench(self, rid: str, hours_ago: float, rows: dict[str, list[float]]) -> dict:
+        return {**run(rid, {}, hours_ago, workflow="bench"), "bench": rows}
+
+    def test_worst_row_then_median_of_last_three(self) -> None:
+        runs = [
+            self.bench("1", 30, {"PERF-02": [1.2]}),
+            self.bench("2", 20, {"PERF-02": [0.8], "PERF-05": [0.8, 1.1]}),
+            self.bench("3", 10, {"PERF-02": [0.9]}),
+            self.bench("4", 1, {"PERF-02": [0.95]}),
+        ]
+        got = pr.bench_ratios(runs, NOW)
+        self.assertEqual(got["PERF-02"], 0.9)  # 直近 3 回（0.8・0.9・0.95）の中央値
+        self.assertEqual(got["PERF-05"], 1.1)  # 複数の行は最も遅いもの
+
+    def test_unmeasured_or_stale_is_not_faster(self) -> None:
+        got = pr.bench_ratios([self.bench("1", 24 * 4, {"PERF-02": [0.5]})], NOW)
+        self.assertEqual(set(got), set(pr.BENCH_KSP2_CASES))
+        self.assertTrue(all(v == 1.0 for v in got.values()))
+
+    def test_report_reads_ratios_from_runs(self) -> None:
+        rows = {c: [0.5] for c in pr.BENCH_KSP2_CASES}
+        prev = {"milestones": [], "deliverables": []}
+        out = pr.build_report(prev, [case("GRD-01")], [self.bench("1", 1, rows)], NOW, None, list(pr.bench_ratios([self.bench("1", 1, rows)], NOW).values()))
+        self.assertEqual(out["history"]["series"][2]["values"][-1], 0.5)
+
+
 class DeliverableTest(unittest.TestCase):
     def test_every_inventory_case_has_one_deliverable(self) -> None:
         cases = pr.read_cases(pr.REPO / "quality/test-cases.csv", pr.REPO / "quality/case-status.csv")

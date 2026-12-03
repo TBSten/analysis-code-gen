@@ -18,7 +18,7 @@ python3 scripts/progress/progress_report.py report \
   --threads /tmp/threads.json        # 任意。無ければ前回の値を引き継ぐ
 ```
 
-`--threads` は `[{"name":"スレッド名","hours":2.1}]`（使うのは `hours` の合計だけ。進捗履歴の「稼働時間の累計」に出す。チケットごとの節は 2026-12-01 に廃止、ADR-120）、`--bench` は `{"ratios":{"PERF-01":0.8}}`（KSP2 比）。
+`--threads` は `[{"name":"スレッド名","hours":2.1}]`（使うのは `hours` の合計だけ。進捗履歴の「稼働時間の累計」に出す。チケットごとの節は 2026-12-01 に廃止、ADR-120）、`--bench` は `{"ratios":{"PERF-01":0.8}}`（KSP2 比。無ければ Bench の実行記録から自動で出す。下の「性能の点」）。
 
 ## 数え方（要点）
 
@@ -38,6 +38,12 @@ python3 scripts/progress/progress_report.py report \
 - 成果物ごとに `detail`（点数の元の値）も持たせる。`correct` は M1/M2/M3 の通過数・状態別の件数・上限の理由、`perf` はベンチマークの件数・KSP2 比・0 点の理由。進捗 Artifact が各行を開いたときに出す。算出式（`correctness()` / `performance()`）は変えない
 - 数字がおかしいときは `auto.json` を手で直さず、このコマンドを直す
 - **マイルストーンの予定（グラフの薄い帯）は人の指示なしに変えない**（てべすてん、2026-11-26）。`milestones` の `start` / `guide` / `p50` / `p80`、`phases` の `start` / `end`、`goOffset`、`projectStart` が対象。コマンドは前回の値を引き継ぐだけで、Agent も `--prev` に渡す前に書き換えない。変えたいときは notes.json の `scheduleProposals` に相談を書く（`{"target":"P1","field":"start","from":4,"to":2.05,"reason":"…","since":"11/26 03:30","ifNot":"…"}`、数値で書けないときは field/from/to の代わりに `change`。詳細は `pm/progress-report-format.md`）。マイルストーンの下に相談として出るので、てべすてん が認めたら `--prev` の値を直す
+
+## 性能の点（ADR-128）
+
+- `collect` が Bench の `results.tsv` から KSP2 比（baseline が `Ksp2` / `K` の行。PERF-09 は外す）を実行記録の `bench` に残し、`report` が `--bench` 無しでそこから `ratios` を作る
+- 数えるのは `BENCH_KSP2_CASES`（PERF-01〜08・RW-ALL-P1）。ケースごとの比 = 直近 3 回の実行の中央値（1 回の実行で行が複数あるときは最も遅い行）。3 日より古い・まだ測れていないケースは 1.0（速くない）
+- 毎日の Bench は保留の B ケースも流す（PERF-01・07 の比を残すため）
 
 ## 自己テスト
 
