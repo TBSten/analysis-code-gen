@@ -17,7 +17,7 @@ permissions:
 
 env:
   # e2e が TestKit で何十回も取る依存は、repo.maven.apache.org が共有 IP に 429 を返して止まる（ADR-118）ので、
-  # Google の Maven Central ミラーを先に見る（無いものは次の置き場に進む）。ADR-025 の acg.mavenMirror
+  # Google の Maven Central ミラーを先に見る（無いものは次の置き場に進む）。ADR-025 の acg.mavenMirror。included build まで効かせる init script は ADR-121
   MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
 
 jobs:
@@ -174,7 +174,14 @@ jobs:
         run: |
           # setsid + nohup: step が終わっても残り、step の終了を待たせない
           setsid nohup python3 scripts/ci/mem_monitor.py 30 > "$RUNNER_TEMP/mem.log" 2>&1 &
+      # 外側の Gradle にもミラーを先に見させる。TestKit の中のビルドには e2e-tests/build.gradle.kts が同じ init script を渡す（ADR-121）
+      - name: Maven のミラーの init script（ADR-121）
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp gradle/init/acg-maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - name: e2e-tests（分割 ${{ matrix.shard }}/4）
+        env:
+          ACG_MAVEN_MIRROR: ${{ env.MAVEN_MIRROR }}
         timeout-minutes: 36
         # run_with_watchdog.py: 2,100 秒（35 分）か空きメモリが 200 MB 未満の状態が続いたら、止まっているテストとスレッドダンプを出して kill する（ADR-118）
         run: ACG_MEM_LOG="$RUNNER_TEMP/mem.log" python3 scripts/ci/run_with_watchdog.py 2100 -- ./gradlew :e2e-tests:test -Pacg.kotlin=${{ matrix.kotlin }} -Pacg.testShard=${{ matrix.shard }}/4 -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }} --continue --console=plain
@@ -208,7 +215,13 @@ jobs:
             17
             21
       - uses: gradle/actions/setup-gradle@v4
+      - name: Maven のミラーの init script（ADR-121）
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp gradle/init/acg-maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - name: slow ケースを流す
+        env:
+          ACG_MAVEN_MIRROR: ${{ env.MAVEN_MIRROR }}
         run: ./gradlew :e2e-tests:test -Pacg.slow=true -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }} --continue --console=plain
       - name: Upload test reports
         if: always()
