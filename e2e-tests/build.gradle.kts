@@ -77,6 +77,9 @@ tasks.withType<Test>().configureEach {
     }
     // ACG-46: CLI の実行時 classpath（ADR-040）
     jvmArgumentProviders += CliClasspathArgument(acgCliRuntime)
+    // 毎時の XD（pbt-hourly.yml の job xd、ADR-131）は K（KSP2）のコンパイルを同じ JVM で何十回も流す。Test の既定の 512m では OOM になるので、
+    // -Pacg.testMaxHeap=3g で広げる（verifyCatalog と同じ値）。PR の CI など指定しないときは既定のまま
+    providers.gradleProperty("acg.testMaxHeap").orNull?.let { maxHeapSize = it }
     // GCC-04: ProjectBuilder が JDK 17 以降で Gradle の生成クラスを注入するのに要る
     jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
     jvmArgumentProviders += Ksp2ImplArgument(ksp2Impl)

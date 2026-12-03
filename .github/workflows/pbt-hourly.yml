@@ -28,6 +28,8 @@ permissions:
 env:
   # PBT を持つモジュールのテストタスク。acgCheckAll を使うテストを足したモジュールはここに足す
   PBT_TASKS: ":pbt:test"
+  # Google の Maven Central ミラー（ci.yml と同じ。ADR-121・131）。共有 IP の 429 を避ける
+  MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
 
 jobs:
   # schedule が遅れて起きたとき、代わりの起動（Claude の定期タスクの workflow_dispatch）と 2 度流さない（ADR-059）。40 分以内に起きていれば飛ばす
@@ -60,6 +62,11 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      # 外側の Gradle にもミラーを先に見させる。repo.maven.apache.org が 429 を返す回があり、classgraph の取得で落ちた（ADR-131、ADR-121 と同じ init script）
+      - name: Maven のミラーの init script（ADR-131）
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp gradle/init/acg-maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - name: Restore timing
         uses: actions/cache/restore@v4
         with:
@@ -81,8 +88,11 @@ jobs:
           echo "stamp=$(date -u +%Y%m%d%H)" >> "$GITHUB_OUTPUT"
           echo "start=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
       - name: Run PBT
+        env:
+          ACG_MAVEN_MIRROR: ${{ env.MAVEN_MIRROR }}
         run: |
           ./gradlew $PBT_TASKS --continue --console=plain \
+            -Pacg.mavenMirror="$MAVEN_MIRROR" \
             -Pacg.pbt.mode=scheduled \
             -Pacg.pbt.budgetMinutes=${{ inputs.budget || '30' }} \
             -Pacg.pbt.runStartEpochMs=${{ steps.plan.outputs.start }} \
@@ -181,7 +191,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 55
     env:
-      MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
       XD_TAGS: "XD-02 | XD-04 | XD-06 | XD-07 | XD-08 | XD-09 | XD-12 | XD-13 | XD-14 | XD-15 | XD-18"
     steps:
       - uses: actions/checkout@v4
@@ -196,6 +205,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Maven のミラーの init script（ADR-131）
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp gradle/init/acg-maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - name: Restore timing and coverage
         uses: actions/cache/restore@v4
         with:
@@ -215,6 +228,8 @@ jobs:
           echo "start=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
       - name: Run XD
         timeout-minutes: 45
+        env:
+          ACG_MAVEN_MIRROR: ${{ env.MAVEN_MIRROR }}
         run: |
           ./gradlew :e2e-tests:test --continue --console=plain \
             -Pacg.kotest.tags="$XD_TAGS" \
@@ -223,7 +238,8 @@ jobs:
             -Pacg.pbt.runStartEpochMs=${{ steps.plan.outputs.start }} \
             -Pacg.pbt.shard=${{ steps.plan.outputs.shard }} \
             -Pacg.kotlin=${{ steps.plan.outputs.kotlin }} \
-            -Pacg.mavenMirror="$MAVEN_MIRROR"
+            -Pacg.mavenMirror="$MAVEN_MIRROR" \
+            -Pacg.testMaxHeap=3g
       - name: Keep coverage per Kotlin version
         # 失敗した回の記録は残さない（途中までの記録を「網羅した」と数えない）
         if: success()
@@ -247,7 +263,9 @@ jobs:
         if: success() && steps.cycle.outputs.complete == 'true'
         run: |
           ./gradlew :e2e-tests:test --tests '*XdCoverageTest*' --continue --console=plain \
-            -Pacg.hourly=true -Pacg.kotlin=${{ steps.plan.outputs.kotlin }}
+            -Pacg.hourly=true -Pacg.kotlin=${{ steps.plan.outputs.kotlin }} -Pacg.mavenMirror="$MAVEN_MIRROR"
+        env:
+          ACG_MAVEN_MIRROR: ${{ env.MAVEN_MIRROR }}
       - name: Save timing and coverage
         # 失敗しても所要時間の記録は残す。網羅の記録は上の step が成功したときだけ書き足している
         if: always()
