@@ -91,13 +91,77 @@ internal fun measure(
 }
 
 /**
+ * 交互計測（ADR-129）の片側。[run] が計測する 1 回分（壁時計を測る範囲）。[prepare] は計測の前に 1 回、[finish] は計測のあとに 1 回流す。
+ * K と B は別のディレクトリ（コピー）で動かす。同じディレクトリで交互に流すと、エンジンの違いで構成キャッシュのキーが変わり、毎回作り直しになる。
+ */
+internal class BenchSide(
+    val label: String,
+    val prepare: () -> Unit = {},
+    val finish: () -> Unit = {},
+    val run: () -> Unit,
+)
+
+/**
+ * [subject] と [baseline] を、同じ実行の中で交互に計測する（ADR-129）。
+ *
+ * 別々のブロックで流すと、共有ランナーの負荷が時間帯でずれたとき、その差が比にそのまま乗る（実測: 同じコードで 0.77〜1.02）。
+ * 交互に流せば、ずれは両側に同じだけ乗る。回ごとに先に流す側も入れ替えて、先に流す側が有利・不利になる偏りを消す。
+ * 判定は今までと同じ（ウォームアップ [warmup] 回のあと [runs] 回の中央値の比が 1.0 以下）。
+ */
+internal fun measurePaired(
+    subject: BenchSide,
+    baseline: BenchSide,
+    warmup: Int = WARMUP_RUNS,
+    runs: Int = MEASURED_RUNS,
+): Pair<Timing, Timing> {
+    fun timed(side: BenchSide): Long {
+        val start = System.nanoTime()
+        side.run()
+        return (System.nanoTime() - start) / 1_000_000
+    }
+    subject.prepare()
+    baseline.prepare()
+    try {
+        repeat(warmup) {
+            baseline.run()
+            subject.run()
+        }
+        val subjectSamples = mutableListOf<Long>()
+        val baselineSamples = mutableListOf<Long>()
+        repeat(runs) { i ->
+            if (i % 2 == 0) {
+                baselineSamples += timed(baseline)
+                subjectSamples += timed(subject)
+            } else {
+                subjectSamples += timed(subject)
+                baselineSamples += timed(baseline)
+            }
+        }
+        return Timing(subject.label, subjectSamples) to Timing(baseline.label, baselineSamples)
+    } finally {
+        subject.finish()
+        baseline.finish()
+    }
+}
+
+/**
  * Cold start・ヒープの計測用に、新しい daemon で始めるための印。[stopDaemons] が付け替える。
  *
  * `-D` のシステムプロパティは daemon の互換判定に使われず、同じ daemon が再利用される。値の違う `-XX` オプションなら別の daemon になる
  */
 private const val DAEMON_MARKER = "-XX:ErrorFile=/tmp/acg-bench-daemon-"
 
-@Volatile private var daemonMarker: String? = null
+// ⭐️ 印はプロジェクトのディレクトリごとに持つ。交互計測（ADR-129）は K と B を別々の daemon で動かす
+// （同じ daemon で別のプロジェクトを交互に流すと、daemon が保持するファイルの記録が毎回捨てられ、AA の jar を毎回ハッシュし直して遅くなる）
+private val daemonMarkers = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+/** [projectDir] 専用の daemon で動かす印を付ける。交互計測で、K と B のディレクトリそれぞれに呼ぶ。 */
+internal fun dedicatedDaemon(projectDir: File) {
+    daemonMarkers[projectDir.absolutePath] =
+        java.util.UUID
+            .randomUUID()
+            .toString()
+}
 
 /** プロジェクトを [engine] で動かす TestKit。初期化スクリプトで acgCodegen・acgHeap を足す。 */
 internal fun benchRunner(
@@ -112,7 +176,11 @@ internal fun benchRunner(
             tasks.toList() +
                 listOf("--init-script", benchInitScript.absolutePath, "--no-build-cache") +
                 // 印を付けると、daemon の JVM の引数が変わって別の daemon になる（依存のキャッシュは Gradle ユーザーホームに残る）
-                listOfNotNull(daemonMarker?.let { "-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 $DAEMON_MARKER$it.log" }) +
+                listOfNotNull(
+                    daemonMarkers[projectDir.absolutePath]?.let {
+                        "-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 $DAEMON_MARKER$it.log"
+                    },
+                ) +
                 gradleArgs(engine),
         )
 
@@ -121,15 +189,13 @@ internal fun benchRunner(
  *
  * TestKit は `--stop` を受けないので、印（[DAEMON_MARKER]）を付けた daemon を自分で止め、別の印で次の daemon を起こす。
  */
-internal fun stopDaemons(
-    @Suppress("UNUSED_PARAMETER") projectDir: File,
-) {
+internal fun stopDaemons(projectDir: File) {
     killMarkedDaemons()
-    daemonMarker =
-        java.util.UUID
-            .randomUUID()
-            .toString()
+    dedicatedDaemon(projectDir)
 }
+
+/** 印を付けた daemon をすべて止める（交互計測のあと、次のケースにメモリを残さない）。 */
+internal fun stopAllMarkedDaemons() = killMarkedDaemons()
 
 private val killOnExit: Unit by lazy { Runtime.getRuntime().addShutdownHook(Thread { killMarkedDaemons() }) }
 
@@ -145,6 +211,13 @@ private fun killMarkedDaemons() {
         }.forEach { it.destroyForcibly() }
     killOnExit
 }
+
+/** 全件処理（`clean acgCodegen`）を 1 回流す片側。 */
+internal fun fullCodegenSide(
+    projectDir: File,
+    engine: SampleEngine,
+    label: String,
+): BenchSide = BenchSide(label) { benchRunner(projectDir, engine, "clean", "acgCodegen").build() }
 
 /** 全件処理の時間: `clean acgCodegen` を計測する。 */
 internal fun measureFullCodegen(
