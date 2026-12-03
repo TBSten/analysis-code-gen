@@ -151,7 +151,17 @@ internal fun measurePaired(
  */
 private const val DAEMON_MARKER = "-XX:ErrorFile=/tmp/acg-bench-daemon-"
 
-@Volatile private var daemonMarker: String? = null
+// ⭐️ 印はプロジェクトのディレクトリごとに持つ。交互計測（ADR-129）は K と B を別々の daemon で動かす
+// （同じ daemon で別のプロジェクトを交互に流すと、daemon が保持するファイルの記録が毎回捨てられ、AA の jar を毎回ハッシュし直して遅くなる）
+private val daemonMarkers = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+/** [projectDir] 専用の daemon で動かす印を付ける。交互計測で、K と B のディレクトリそれぞれに呼ぶ。 */
+internal fun dedicatedDaemon(projectDir: File) {
+    daemonMarkers[projectDir.absolutePath] =
+        java.util.UUID
+            .randomUUID()
+            .toString()
+}
 
 /** プロジェクトを [engine] で動かす TestKit。初期化スクリプトで acgCodegen・acgHeap を足す。 */
 internal fun benchRunner(
@@ -166,7 +176,11 @@ internal fun benchRunner(
             tasks.toList() +
                 listOf("--init-script", benchInitScript.absolutePath, "--no-build-cache") +
                 // 印を付けると、daemon の JVM の引数が変わって別の daemon になる（依存のキャッシュは Gradle ユーザーホームに残る）
-                listOfNotNull(daemonMarker?.let { "-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 $DAEMON_MARKER$it.log" }) +
+                listOfNotNull(
+                    daemonMarkers[projectDir.absolutePath]?.let {
+                        "-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 $DAEMON_MARKER$it.log"
+                    },
+                ) +
                 gradleArgs(engine),
         )
 
@@ -175,15 +189,13 @@ internal fun benchRunner(
  *
  * TestKit は `--stop` を受けないので、印（[DAEMON_MARKER]）を付けた daemon を自分で止め、別の印で次の daemon を起こす。
  */
-internal fun stopDaemons(
-    @Suppress("UNUSED_PARAMETER") projectDir: File,
-) {
+internal fun stopDaemons(projectDir: File) {
     killMarkedDaemons()
-    daemonMarker =
-        java.util.UUID
-            .randomUUID()
-            .toString()
+    dedicatedDaemon(projectDir)
 }
+
+/** 印を付けた daemon をすべて止める（交互計測のあと、次のケースにメモリを残さない）。 */
+internal fun stopAllMarkedDaemons() = killMarkedDaemons()
 
 private val killOnExit: Unit by lazy { Runtime.getRuntime().addShutdownHook(Thread { killMarkedDaemons() }) }
 

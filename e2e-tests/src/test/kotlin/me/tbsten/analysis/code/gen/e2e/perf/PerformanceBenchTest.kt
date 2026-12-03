@@ -8,6 +8,7 @@ import me.tbsten.analysis.code.gen.e2e.support.BenchSide
 import me.tbsten.analysis.code.gen.e2e.support.SampleEngine
 import me.tbsten.analysis.code.gen.e2e.support.benchRunner
 import me.tbsten.analysis.code.gen.e2e.support.copyFixtureDir
+import me.tbsten.analysis.code.gen.e2e.support.dedicatedDaemon
 import me.tbsten.analysis.code.gen.e2e.support.fullCodegenSide
 import me.tbsten.analysis.code.gen.e2e.support.generateLarge
 import me.tbsten.analysis.code.gen.e2e.support.measureFullCodegen
@@ -15,6 +16,7 @@ import me.tbsten.analysis.code.gen.e2e.support.measurePaired
 import me.tbsten.analysis.code.gen.e2e.support.recordBench
 import me.tbsten.analysis.code.gen.e2e.support.repoRoot
 import me.tbsten.analysis.code.gen.e2e.support.shouldNotBeSlowerThan
+import me.tbsten.analysis.code.gen.e2e.support.stopAllMarkedDaemons
 import me.tbsten.analysis.code.gen.e2e.support.stopDaemons
 import me.tbsten.analysis.code.gen.testfoundation.BenchSpec
 import me.tbsten.analysis.code.gen.testfoundation.Milestone
@@ -35,8 +37,12 @@ private fun bridgeShouldNotBeSlowerThanKsp2(
     caseId: String,
     side: (SampleEngine) -> BenchSide,
 ) {
-    val (b, k) = measurePaired(side(SampleEngine.Bridge), side(SampleEngine.Ksp2))
-    shouldNotBeSlowerThan(caseId, b, k)
+    try {
+        val (b, k) = measurePaired(side(SampleEngine.Bridge), side(SampleEngine.Ksp2))
+        shouldNotBeSlowerThan(caseId, b, k)
+    } finally {
+        stopAllMarkedDaemons()
+    }
 }
 
 /**
@@ -75,10 +81,11 @@ private fun File.someSource(): File =
     )
 
 /** エンジンごとのディレクトリ（K と B は別のコピーで動かす。[BenchSide] の説明を参照）。 */
-private class PerEngine<T>(private val make: () -> T) {
-    private val values = mutableMapOf<SampleEngine, T>()
+private class PerEngine(private val make: () -> File) {
+    private val values = mutableMapOf<SampleEngine, File>()
 
-    operator fun get(engine: SampleEngine): T = values.getOrPut(engine, make)
+    /** 初めて取り出すときに作り、そのディレクトリ専用の daemon を割り当てる（K と B は別の daemon で動かす）。 */
+    operator fun get(engine: SampleEngine): File = values.getOrPut(engine) { make().also(::dedicatedDaemon) }
 }
 
 class PerformanceBenchTest : BenchSpec({
