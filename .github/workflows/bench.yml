@@ -72,7 +72,9 @@ jobs:
         env:
           LC_ALL: C.UTF-8
           TAGS: ${{ github.event.inputs.tags }}
-          RUN_PENDING: ${{ github.event.inputs.run_pending }}
+          # ⭐️ schedule（inputs が空）は保留の B ケース（PERF-01・07）も流す。KSP2 比を毎日残し、進捗レポートの性能の点に数えるため（ADR-128）。
+          # 保留ケースの失敗は build を落とさない。手で起動したときは inputs の値（既定 false）のまま
+          RUN_PENDING: ${{ github.event.inputs.run_pending || 'true' }}
         run: |
           rm -f build/acg/bench/results.tsv
           args=(-Pacg.bench=true)

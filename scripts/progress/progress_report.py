@@ -106,8 +106,54 @@ def collect_junit(dirs: list[Path]) -> dict[str, str]:
     return dict(sorted(result.items()))
 
 
+# 性能の「KSP2 比」に数える行は、比べる基準（baseline 列の最後の区切りの後ろ）が KSP2 のもの。
+# PERF-09 のように Native と Bridge を比べる行は KSP2 比ではないので数えない（ADR-128）
+KSP2_BASELINES = ("Ksp2", "K")
+# 成果物の「性能」に数えるケース。Bench に載ったことがあるかどうかではなく、一覧の側で決める（測れていないケースを数えないで済ませない）
+BENCH_KSP2_CASES = ("PERF-01", "PERF-02", "PERF-03", "PERF-04", "PERF-05", "PERF-06", "PERF-07", "PERF-08", "RW-ALL-P1")
+# ケースごとの比は、その比を載せた直近の実行この回数の中央値にする（1 回ぶれても点が揺れない。CI の 3 回の規則と揃える）
+BENCH_WINDOW = 3
+
+
+def collect_bench(dirs: list[Path]) -> dict[str, list[float]]:
+    """`results.tsv`（bench の比）を読み、ケース ID → KSP2 比の行（複数あり得る）を返す。KSP2 比でない行は捨てる。"""
+    rows: dict[str, list[float]] = {}
+    for d in dirs:
+        for f in sorted(d.rglob("results.tsv")) if d.exists() else []:
+            with f.open(newline="", encoding="utf-8") as fh:
+                for row in csv.DictReader(fh, delimiter="\t"):
+                    try:
+                        ratio = float(row["ratio"])
+                    except (KeyError, TypeError, ValueError):
+                        continue
+                    if row.get("baseline", "").rsplit("/", 1)[-1] in KSP2_BASELINES:
+                        rows.setdefault(row["case"], []).append(ratio)
+    return dict(sorted(rows.items()))
+
+
+def bench_ratios(runs: list[dict], now: dt.datetime) -> dict[str, float]:
+    """実行記録から、ケース → KSP2 比（その実行の最も遅い行。複数の行の全部が 1.0 以下でその実行は 1.0 以下）。
+
+    1 ケースの比は、そのケースの比を載せた直近 BENCH_WINDOW 回の実行の中央値。最新が AUX_MAX_AGE より古いときと、
+    まだ一度も測れていないケースは「速くない」扱い（1.0）にする。測れていないことを速いことにしない（ADR-128）。
+    """
+    by_case: dict[str, list[tuple[str, float]]] = {}
+    for r in runs:
+        for cid, xs in (r.get("bench") or {}).items():
+            by_case.setdefault(cid, []).append((r["finishedAt"], max(xs)))
+    out: dict[str, float] = {}
+    for cid in BENCH_KSP2_CASES:
+        seen = sorted(by_case.get(cid, []))[-BENCH_WINDOW:]
+        if not seen or now - parse_time(seen[-1][0]) > AUX_MAX_AGE:
+            out[cid] = 1.0
+        else:
+            out[cid] = round(statistics.median(v for _, v in seen), 4)
+    return out
+
+
 def cmd_collect(a: argparse.Namespace) -> int:
     cases = collect_junit([Path(p) for p in a.results])
+    bench = collect_bench([Path(p) for p in a.results])
     record = {
         "workflow": a.workflow,
         "runId": a.run_id,
@@ -116,6 +162,7 @@ def cmd_collect(a: argparse.Namespace) -> int:
         "conclusion": a.conclusion,
         "finishedAt": a.finished_at,
         "cases": cases,
+        **({"bench": bench} if bench else {}),
     }
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(record, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
@@ -441,7 +488,11 @@ def cmd_report(a: argparse.Namespace) -> int:
     if now.tzinfo is None:
         now = now.replace(tzinfo=JST)
     threads = json.loads(Path(a.threads).read_text(encoding="utf-8")) if a.threads else None
-    ratios = list(json.loads(Path(a.bench).read_text(encoding="utf-8")).get("ratios", {}).values()) if a.bench else []
+    if a.bench:
+        ratios = list(json.loads(Path(a.bench).read_text(encoding="utf-8")).get("ratios", {}).values())
+    else:
+        # 指定が無ければ、Bench の実行記録（progress-data）から出す（ADR-128）。記録がまだ 1 件も無いときは「ベンチ無し」のまま
+        ratios = list(bench_ratios(runs, now).values()) if any(r.get("bench") for r in runs) else []
     out = build_report(prev, cases, runs, now, threads, ratios)
     Path(a.out).write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     c = out["cases"]

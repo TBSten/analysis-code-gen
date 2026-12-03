@@ -117,7 +117,8 @@ jobs:
         run: mkdir -p mac-results/os && cp -R e2e-tests/build/test-results/. mac-results/os/ || true
       - name: KMP の E2E（Apple ターゲットを含む）を流す
         if: always()
-        run: ./gradlew :e2e-tests:test --continue --console=plain --tests '*KmpE2ETest' -Pacg.kotlin=${{ needs.plan.outputs.latest }} -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }}
+        # ⭐️ 保留中の KMP-06・KMP-18（mac が要る）も流して結果を残す。通れば保留を外せる（保留の失敗は job を落とさない）
+        run: ./gradlew :e2e-tests:test --continue --console=plain --tests '*KmpE2ETest' -Pacg.runPending=true -Pacg.pendingTimeoutSeconds=2400 -Pacg.kotlin=${{ needs.plan.outputs.latest }} -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -125,6 +126,8 @@ jobs:
           path: |
             **/build/test-results/**/*.xml
             mac-results/**/*.xml
+            e2e-tests/build/acg/pending-runs/**
+            e2e-tests/build/acg/unexpected-pass/**
           if-no-files-found: ignore
           retention-days: 30
 
