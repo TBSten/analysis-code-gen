@@ -133,4 +133,13 @@ class CatalogArbTest : UnitSpec({
         project.ids shouldBe listOf("D", "A", "C")
         project.preferredOptions shouldBe mapOf("k" to "1")
     }
+
+    // ADR-130: OPTIONS の無い主のパターン（既定のオプションで書いてある）に、別のパターンの OPTIONS を当てない（XD-02 の反例 CRM-O-0004 + CRM-T-0249）
+    "compose（strictOptions）は主のパターンで OPTIONS の有無を混ぜず、背景コードは混ぜる" {
+        val own = pattern("OWN")
+        val withOptions = pattern("OPT", options = listOf(mapOf("k" to "1")))
+        val background = pattern("BG")
+        UserProject.compose(listOf(own, withOptions), listOf(background), strictOptions = true).ids shouldBe listOf("OWN", "BG")
+        UserProject.compose(listOf(withOptions, own), listOf(background), strictOptions = true).ids shouldBe listOf("OPT", "BG")
+    }
 })
