@@ -149,20 +149,24 @@ public class GradleFixture internal constructor(public val projectDir: File) {
     }
 }
 
-/** Analysis API（`*-for-ide`）と IntelliJ Platform の置き場。Maven Central に無いので、analysisCodeGen を使うビルドには要る。 */
+/**
+ * Analysis API（`*-for-ide`）と IntelliJ Platform・`org.jetbrains.intellij.deps` の置き場。Maven Central に無いので、analysisCodeGen を使うビルドには要る。
+ *
+ * どれも exclusiveContent にする。普通のリポジトリにすると Gradle は先に Maven Central（やミラー）へ問い合わせ、
+ * 共有 IP の Central は「無い」ではなく 429 を返すので、その時点で解決が落ちる（main の DOC-03 が log4j・jdom で落ちた）。
+ */
 private val ANALYSIS_API_REPOSITORIES =
     listOf(
         """exclusiveContent {
             forRepository { maven { url = uri("https://packages.jetbrains.team/maven/p/ij/intellij-dependencies") } }
-            filter { includeModuleByRegex("org\\.jetbrains\\.kotlin", ".*-for-ide") }
+            filter {
+                includeModuleByRegex("org\\.jetbrains\\.kotlin", ".*-for-ide")
+                includeGroupByRegex("org\\.jetbrains\\.intellij\\.deps.*")
+            }
         }""",
         """exclusiveContent {
             forRepository { maven { url = uri("https://www.jetbrains.com/intellij-repository/releases") } }
             filter { includeGroup("com.jetbrains.intellij.platform"); includeGroup("com.jetbrains.intellij.java") }
-        }""",
-        """maven {
-            url = uri("https://packages.jetbrains.team/maven/p/ij/intellij-dependencies")
-            content { includeGroupByRegex("org\\.jetbrains\\.intellij\\.deps.*") }
         }""",
     )
 
