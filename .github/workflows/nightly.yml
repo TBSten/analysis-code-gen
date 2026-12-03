@@ -19,6 +19,11 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # e2e が TestKit で取る依存が repo.maven.apache.org の 429 で止まるので、CI と同じミラーを先に見る（ci.yml の MAVEN_MIRROR、ADR-121・127）
+  MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+  ACG_MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+
 jobs:
   # schedule が遅れて起きたとき、代わりの起動（Claude の定期タスクの workflow_dispatch）と 2 度流さない（ADR-059）。12 時間以内に起きていれば飛ばす
   gate:
@@ -57,7 +62,8 @@ jobs:
   matrix:
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # 全テスト（build）が 60 分を超え、2026-11-30〜12-03 の 4 回とも打ち切られた（ADR-127）
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -75,7 +81,7 @@ jobs:
           node-version: 22
       - uses: gradle/actions/setup-gradle@v4
       - name: Build and test
-        run: ./gradlew build -Pacg.kotlin=${{ matrix.kotlin }} --continue --console=plain
+        run: ./gradlew build -Pacg.kotlin=${{ matrix.kotlin }} -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }} --continue --console=plain
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -104,14 +110,14 @@ jobs:
             21
       - uses: gradle/actions/setup-gradle@v4
       - name: OS 別のケース（os-mac）を流す
-        run: ./gradlew :e2e-tests:test --continue --console=plain -Pacg.kotest.tags=os-mac -Pacg.kotlin=${{ needs.plan.outputs.latest }}
+        run: ./gradlew :e2e-tests:test --continue --console=plain -Pacg.kotest.tags=os-mac -Pacg.kotlin=${{ needs.plan.outputs.latest }} -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }}
       # 同じタスクをもう一度流すと前の結果の XML が消えるので、先に退避する
       - name: 結果を退避
         if: always()
         run: mkdir -p mac-results/os && cp -R e2e-tests/build/test-results/. mac-results/os/ || true
       - name: KMP の E2E（Apple ターゲットを含む）を流す
         if: always()
-        run: ./gradlew :e2e-tests:test --continue --console=plain --tests '*KmpE2ETest' -Pacg.kotlin=${{ needs.plan.outputs.latest }}
+        run: ./gradlew :e2e-tests:test --continue --console=plain --tests '*KmpE2ETest' -Pacg.kotlin=${{ needs.plan.outputs.latest }} -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -174,7 +180,8 @@ jobs:
           ./gradlew :e2e-tests:test --continue --console=plain \
             -Pacg.kotest.tags=os-windows \
             -Pacg.e2e.linuxGolden="$GITHUB_WORKSPACE/linux-golden" \
-            -Pacg.kotlin=${{ needs.plan.outputs.latest }}
+            -Pacg.kotlin=${{ needs.plan.outputs.latest }} \
+            -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -211,7 +218,7 @@ jobs:
         run: |
           ./gradlew test --continue --console=plain \
             -Pacg.runPending=true -Pacg.pendingShard=${{ matrix.shard }}/4 -Pacg.pendingTimeoutSeconds=300 \
-            -Pacg.kotlin=${{ needs.plan.outputs.latest }}
+            -Pacg.kotlin=${{ needs.plan.outputs.latest }} -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }}
       - name: 結果を集める
         if: always()
         run: |
