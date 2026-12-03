@@ -91,6 +91,60 @@ internal fun measure(
 }
 
 /**
+ * 交互計測（ADR-129）の片側。[run] が計測する 1 回分（壁時計を測る範囲）。[prepare] は計測の前に 1 回、[finish] は計測のあとに 1 回流す。
+ * K と B は別のディレクトリ（コピー）で動かす。同じディレクトリで交互に流すと、エンジンの違いで構成キャッシュのキーが変わり、毎回作り直しになる。
+ */
+internal class BenchSide(
+    val label: String,
+    val prepare: () -> Unit = {},
+    val finish: () -> Unit = {},
+    val run: () -> Unit,
+)
+
+/**
+ * [subject] と [baseline] を、同じ実行の中で交互に計測する（ADR-129）。
+ *
+ * 別々のブロックで流すと、共有ランナーの負荷が時間帯でずれたとき、その差が比にそのまま乗る（実測: 同じコードで 0.77〜1.02）。
+ * 交互に流せば、ずれは両側に同じだけ乗る。回ごとに先に流す側も入れ替えて、先に流す側が有利・不利になる偏りを消す。
+ * 判定は今までと同じ（ウォームアップ [warmup] 回のあと [runs] 回の中央値の比が 1.0 以下）。
+ */
+internal fun measurePaired(
+    subject: BenchSide,
+    baseline: BenchSide,
+    warmup: Int = WARMUP_RUNS,
+    runs: Int = MEASURED_RUNS,
+): Pair<Timing, Timing> {
+    fun timed(side: BenchSide): Long {
+        val start = System.nanoTime()
+        side.run()
+        return (System.nanoTime() - start) / 1_000_000
+    }
+    subject.prepare()
+    baseline.prepare()
+    try {
+        repeat(warmup) {
+            baseline.run()
+            subject.run()
+        }
+        val subjectSamples = mutableListOf<Long>()
+        val baselineSamples = mutableListOf<Long>()
+        repeat(runs) { i ->
+            if (i % 2 == 0) {
+                baselineSamples += timed(baseline)
+                subjectSamples += timed(subject)
+            } else {
+                subjectSamples += timed(subject)
+                baselineSamples += timed(baseline)
+            }
+        }
+        return Timing(subject.label, subjectSamples) to Timing(baseline.label, baselineSamples)
+    } finally {
+        subject.finish()
+        baseline.finish()
+    }
+}
+
+/**
  * Cold start・ヒープの計測用に、新しい daemon で始めるための印。[stopDaemons] が付け替える。
  *
  * `-D` のシステムプロパティは daemon の互換判定に使われず、同じ daemon が再利用される。値の違う `-XX` オプションなら別の daemon になる
@@ -145,6 +199,13 @@ private fun killMarkedDaemons() {
         }.forEach { it.destroyForcibly() }
     killOnExit
 }
+
+/** 全件処理（`clean acgCodegen`）を 1 回流す片側。 */
+internal fun fullCodegenSide(
+    projectDir: File,
+    engine: SampleEngine,
+    label: String,
+): BenchSide = BenchSide(label) { benchRunner(projectDir, engine, "clean", "acgCodegen").build() }
 
 /** 全件処理の時間: `clean acgCodegen` を計測する。 */
 internal fun measureFullCodegen(
