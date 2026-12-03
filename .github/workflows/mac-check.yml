@@ -1,0 +1,83 @@
+# mac ランナーで、指定したケースだけを手で流す確認用（ADR-130）。保留中のケースも流せる。
+# 保留を外す前の確認（bench.yml の run_pending と同じ使い方）で、結果は Job Summary と artifact に出す。
+# 毎晩の結果（進捗レポートが数えるもの）は Nightly の macos job が受け持つので、この workflow は schedule を持たない
+name: Mac check
+
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: 'kotest の Tag 式で流すケースを絞る。例: "KMP-06 | KMP-18"（| の前後に空白）'
+        required: true
+        default: "KMP-06 | KMP-18"
+      run_pending:
+        description: "true なら保留中のケースも流す（保留ケースの結果は e2e-tests/build/acg/pending-runs に出る）"
+        required: false
+        default: "true"
+
+concurrency:
+  group: mac-check
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+  ACG_MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      latest: ${{ steps.matrix.outputs.latest }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: matrix
+        run: echo "latest=$(python3 scripts/kotlin-versions.py latest-stable)" >> "$GITHUB_OUTPUT"
+
+  macos:
+    needs: plan
+    runs-on: macos-latest
+    timeout-minutes: 90
+    name: macos (Kotlin ${{ needs.plan.outputs.latest }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: 指定したケースを流す
+        env:
+          TAGS: ${{ github.event.inputs.tags }}
+          RUN_PENDING: ${{ github.event.inputs.run_pending }}
+        run: |
+          args=(-Pacg.kotest.tags="$TAGS")
+          if [ "$RUN_PENDING" = "true" ]; then args+=(-Pacg.runPending=true -Pacg.pendingTimeoutSeconds=2400); fi
+          ./gradlew :e2e-tests:test --continue --console=plain -Pacg.kotlin=${{ needs.plan.outputs.latest }} -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }} "${args[@]}"
+      - name: 結果を出す
+        if: always()
+        run: |
+          {
+            for f in e2e-tests/build/acg/pending-runs/*.tsv; do
+              [ -f "$f" ] || continue
+              echo "### $f"
+              echo '```'
+              cat "$f"
+              echo '```'
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-check-${{ github.run_id }}
+          path: |
+            e2e-tests/build/acg/pending-runs/**
+            e2e-tests/build/acg/unexpected-pass/**
+            **/build/test-results/**/*.xml
+          if-no-files-found: ignore
+          retention-days: 14
