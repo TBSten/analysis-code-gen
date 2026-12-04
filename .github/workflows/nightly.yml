@@ -80,6 +80,13 @@ jobs:
         with:
           node-version: 22
       - uses: gradle/actions/setup-gradle@v4
+      # 外側の Gradle にもミラーを先に見させる。-P の acg.mavenMirror は build の取得元に届かない（settings の mavenCentral() のまま）ので、
+      # init script（環境変数 ACG_MAVEN_MIRROR があるとき働く）を user home に置く（ADR-121・136）
+      - name: Maven のミラーの init script（ADR-136）
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp gradle/init/acg-maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - name: Build and test
         run: ./gradlew build -Pacg.kotlin=${{ matrix.kotlin }} -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }} --continue --console=plain
       - uses: actions/upload-artifact@v4
@@ -109,6 +116,13 @@ jobs:
             17
             21
       - uses: gradle/actions/setup-gradle@v4
+      # 外側の Gradle にもミラーを先に見させる。-P の acg.mavenMirror は build の取得元に届かない（settings の mavenCentral() のまま）ので、
+      # init script（環境変数 ACG_MAVEN_MIRROR があるとき働く）を user home に置く（ADR-121・136）
+      - name: Maven のミラーの init script（ADR-136）
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp gradle/init/acg-maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - name: OS 別のケース（os-mac）を流す
         run: ./gradlew :e2e-tests:test --continue --console=plain -Pacg.kotest.tags=os-mac -Pacg.kotlin=${{ needs.plan.outputs.latest }} -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }}
       # 同じタスクをもう一度流すと前の結果の XML が消えるので、先に退避する
@@ -144,6 +158,13 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      # 外側の Gradle にもミラーを先に見させる。-P の acg.mavenMirror は build の取得元に届かない（settings の mavenCentral() のまま）ので、
+      # init script（環境変数 ACG_MAVEN_MIRROR があるとき働く）を user home に置く（ADR-121・136）
+      - name: Maven のミラーの init script（ADR-136）
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp gradle/init/acg-maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - name: テスト用 Processor と plugin を build/fixture-repo に publish
         run: ./gradlew publishFixtureDeps -Pacg.kotlin=${{ needs.plan.outputs.latest }} --console=plain
       - name: F-JVM をビルド
@@ -173,6 +194,13 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      # 外側の Gradle にもミラーを先に見させる。-P の acg.mavenMirror は build の取得元に届かない（settings の mavenCentral() のまま）ので、
+      # init script（環境変数 ACG_MAVEN_MIRROR があるとき働く）を user home に置く（ADR-121・136）
+      - name: Maven のミラーの init script（ADR-136）
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp gradle/init/acg-maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - uses: actions/download-artifact@v4
         with:
           name: linux-golden
@@ -217,6 +245,13 @@ jobs:
         with:
           node-version: 22
       - uses: gradle/actions/setup-gradle@v4
+      # 外側の Gradle にもミラーを先に見させる。-P の acg.mavenMirror は build の取得元に届かない（settings の mavenCentral() のまま）ので、
+      # init script（環境変数 ACG_MAVEN_MIRROR があるとき働く）を user home に置く（ADR-121・136）
+      - name: Maven のミラーの init script（ADR-136）
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp gradle/init/acg-maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - name: 保留中のケースも実行
         run: |
           ./gradlew test --continue --console=plain \
