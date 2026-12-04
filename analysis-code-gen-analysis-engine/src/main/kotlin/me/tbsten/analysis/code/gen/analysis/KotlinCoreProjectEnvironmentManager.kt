@@ -17,7 +17,7 @@
 
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/common/KotlinCoreProjectEnvironmentManager.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: ktlint で整形。パッケージ名を変更。ラウンドをまたいで環境を保つため、withKotlinCoreProjectEnvironment の代わりに開く（open）と閉じる（close）を分けた
+// Modifications: ktlint で整形。パッケージ名を変更。ラウンドをまたいで環境を保つため、withKotlinCoreProjectEnvironment の代わりに開く（open）と閉じる（close）を分けた。ビルドをまたいで保つとき用に releaseOpenFiles を足した（ADR-140）
 
 package me.tbsten.analysis.code.gen.analysis
 
@@ -76,6 +76,14 @@ internal object KotlinCoreProjectEnvironmentManager {
                 }
             }
         }
+    }
+
+    /**
+     * 開いている環境を残したまま、jar の OS のファイルハンドルだけ閉じる（ビルドをまたいで環境を保つとき。ADR-140）。
+     * jar の目次は残り、中身は次に読むときに開き直される。Windows で jar を消せなくならないようにするため。
+     */
+    internal fun releaseOpenFiles() {
+        ZipHandler.clearFileAccessorCache()
     }
 
     private fun cleanUpJarFileSystems() {

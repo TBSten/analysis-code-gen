@@ -41,6 +41,9 @@ public interface AnalysisEnvironment : AutoCloseable {
      * （前のラウンドの `KaSymbolPointer` を復元できるように）。変更・削除を含むときは環境を作り直すので PSI も新しくなる（ADR-060）。
      */
     public fun applyChanges(changes: SourceChangeSet): AnalysisInvalidationResult
+
+    /** ビルドをまたいで保つ環境でも、この環境は次のビルドに持ち越さず、閉じるときに捨てる（実行単位が失敗したとき。ADR-140）。 */
+    public fun invalidate() {}
 }
 
 @InternalAnalysisCodegenApi
@@ -93,13 +96,32 @@ public data class AnalysisInvalidationResult(
     val modifiedFiles: Set<SourceFileId>,
 )
 
-/** 本番の実装。ラウンドの間は環境を保ち、生成物を差分で足す（ADR-010）。 */
+/**
+ * 本番の実装。ラウンドの間は環境を保ち、生成物を差分で足す（ADR-010）。
+ *
+ * [persistent] は同じ daemon の次のビルドにもセッションを持ち越す（実行単位の入力が前回と同じときだけ。ADR-140）。
+ * 1 回だけ動くプロセス（CLI・テスト）には効かないので、Gradle の Worker からだけ使う。
+ */
 @InternalAnalysisCodegenApi
-public class StandaloneAnalysisEnvironmentFactory : AnalysisEnvironmentFactory {
+public class StandaloneAnalysisEnvironmentFactory internal constructor(
+    private val sessionCache: SessionCache?,
+) : AnalysisEnvironmentFactory {
+    public constructor() : this(null)
+
     override fun create(
         model: ProjectModel,
         unitName: String,
-    ): AnalysisEnvironment = StandaloneAnalysisEnvironment(model, unitName, rebuildOnEveryChange = false)
+    ): AnalysisEnvironment = StandaloneAnalysisEnvironment(model, unitName, rebuildOnEveryChange = false, sessionCache = sessionCache)
+
+    public companion object {
+        /** ビルドをまたいでセッションを保つ。同じ daemon の中で共有する置き場を使う。 */
+        public fun persistent(): StandaloneAnalysisEnvironmentFactory = StandaloneAnalysisEnvironmentFactory(SessionCache.shared)
+
+        /** 保っているセッションをすべて閉じる（テスト用）。 */
+        public fun clearPersistentSessions() {
+            SessionCache.shared.clear()
+        }
+    }
 }
 
 /** 毎回環境を作り直す比較用の実装（CCH-05）。変更のたびに環境を作り直し、これまでに足したファイルを入れ直す。 */
