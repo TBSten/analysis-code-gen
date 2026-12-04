@@ -12,6 +12,7 @@ import me.tbsten.analysis.code.gen.e2e.support.copyFixtureDir
 import me.tbsten.analysis.code.gen.e2e.support.generatedFiles
 import me.tbsten.analysis.code.gen.e2e.support.gradleArgs
 import me.tbsten.analysis.code.gen.e2e.support.repoRoot
+import me.tbsten.analysis.code.gen.e2e.support.stopOtherBuildDaemons
 import me.tbsten.analysis.code.gen.testfoundation.DiffSpec
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
 import me.tbsten.analysis.code.gen.testfoundation.UnitSpec
@@ -123,6 +124,8 @@ class VersionCompatibilityE2ETest : E2ESpec({
         // 古いプレリリース（一覧から外れた版）でビルドすると対応外の診断が出る。plugin は一覧を埋め込むので、
         // 一覧を書き換えた版の plugin を publishFixtureDeps し直してから流す。公開先は共有の build/fixture-repo ではなく専用の場所にする
         // （共有のものを書き換えると、同じ plugin を使う他のケース（VER-05 など）が一覧の違う plugin で動いてしまう）
+        // 入れ子のビルドの前に、先のケースの daemon を止めてメモリを空ける
+        stopOtherBuildDaemons()
         val repo = Files.createTempDirectory("ver06-fixture-repo").toFile()
         val publish =
             GradleRunner

@@ -194,6 +194,27 @@ internal fun stopDaemons(projectDir: File) {
     dedicatedDaemon(projectDir)
 }
 
+/**
+ * このテストの親（外側の Gradle daemon）以外の Gradle daemon・Kotlin daemon を止める。CI（`CI=true`）のときだけ。
+ * 先のケースが起こした daemon は 1 つ 1GB 前後のまま残り、e2e の分割では 16GB のランナーが 11GB 近くまで埋まる（swap も使う）。
+ * そこでリポジトリ全体を入れ子でビルドする VER-06 を流すと、ランナーごと落ちた（「shutdown signal」。2026-12-04 に 4 回）。
+ * 止めた daemon は次に必要になったときに起こし直されるだけで、ケースの結果は変わらない。手元（IDE の daemon がある）では何もしない。
+ */
+internal fun stopOtherBuildDaemons() {
+    if (System.getenv("CI") != "true") return
+    val mine = generateSequence(ProcessHandle.current()) { it.parent().orElse(null) }.map { it.pid() }.toSet()
+    ProcessHandle
+        .allProcesses()
+        .filter { it.pid() !in mine }
+        .filter { p ->
+            p
+                .info()
+                .commandLine()
+                .map { it.contains("GradleDaemon") || it.contains("KotlinCompileDaemon") }
+                .orElse(false)
+        }.forEach { it.destroyForcibly() }
+}
+
 /** 印を付けた daemon をすべて止める（交互計測のあと、次のケースにメモリを残さない）。 */
 internal fun stopAllMarkedDaemons() = killMarkedDaemons()
 
