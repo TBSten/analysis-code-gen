@@ -15,6 +15,7 @@ import me.tbsten.analysis.code.gen.e2e.support.fixtureProject
 import me.tbsten.analysis.code.gen.e2e.support.plannedTasks
 import me.tbsten.analysis.code.gen.e2e.support.readProbe
 import me.tbsten.analysis.code.gen.e2e.support.tpAnnotationsSource
+import me.tbsten.analysis.code.gen.testfoundation.CaseOs
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
 import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PendingCase
@@ -125,7 +126,11 @@ class KmpE2ETest : E2ESpec({
         p.allGenerated().keys.count { it.endsWith("IosModelMapper.kt") } shouldBe 1
     }
 
-    case("KMP-06", "解析の可視範囲が正しい: commonMain から java.* は解決できず、iosMain から platform.UIKit は解決でき JVM API は解決できない", M2) {
+    case(
+        "KMP-06",
+        "解析の可視範囲が正しい: commonMain から java.* は解決できず、iosMain から platform.UIKit は解決でき JVM API は解決できない",
+        os = CaseOs.Mac,
+    ) {
         // mac ランナーで動かす。TP-Defer は解決できない target を最後まで持ち越し、エラーで一覧を出す（ADR-014）
         val p =
             fixtureProject(Fixture.KMP) {
@@ -294,7 +299,11 @@ class KmpE2ETest : E2ESpec({
         // デフォルト階層側は KMP-01〜05 のテストそのもの（F-KMP）で確かめる
     }
 
-    case("KMP-18", "全ターゲット（jvm, android, iosArm64, iosSimulatorArm64, macosArm64, linuxX64, mingwX64, js(IR), wasmJs）で生成とコンパイルが通る", M2) {
+    case(
+        "KMP-18",
+        "全ターゲット（jvm, android, iosArm64, iosSimulatorArm64, macosArm64, linuxX64, mingwX64, js(IR), wasmJs）で生成とコンパイルが通る",
+        os = CaseOs.Mac,
+    ) {
         // mac ランナーで動かす（Apple ターゲット）。mingwX64 はクロスコンパイル
         val p =
             fixtureProject(Fixture.KMP) {
