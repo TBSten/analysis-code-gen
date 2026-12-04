@@ -98,10 +98,18 @@ public class EngineComponents(
     public val frontends: List<ProcessorFrontend>,
 ) {
     public companion object {
-        /** Native の Frontend と、ServiceLoader で見つけた Frontend（Bridge など）で組み立てる。 */
-        public fun default(): EngineComponents =
+        /**
+         * Native の Frontend と、ServiceLoader で見つけた Frontend（Bridge など）で組み立てる。
+         * [persistentEnvironment] は同じ daemon の次のビルドにも解析環境を持ち越す（Gradle の Worker だけ。ADR-140）。
+         */
+        public fun default(persistentEnvironment: Boolean = false): EngineComponents =
             EngineComponents(
-                analysisEnvironmentFactory = StandaloneAnalysisEnvironmentFactory(),
+                analysisEnvironmentFactory =
+                    if (persistentEnvironment) {
+                        StandaloneAnalysisEnvironmentFactory.persistent()
+                    } else {
+                        StandaloneAnalysisEnvironmentFactory()
+                    },
                 dirtyFileCalculator = DirtyFileCalculator(),
                 frontends = defaultFrontends(),
             )

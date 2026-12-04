@@ -17,7 +17,7 @@
 
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/standalone/KspSourceModuleBuilder.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: ktlint で整形。パッケージ名を変更。クラス名から Ksp を外して internal にした。存在しないソースルートを飛ばし、SourceSet ごとに dependsOn を組めるよう buildKspSourceModule をやめた（ADR-009）
+// Modifications: ktlint で整形。ビルドをまたいで保つための巻き戻し（IncrementalGlobalSearchScope.removeAll、ADR-140）を足した。パッケージ名を変更。クラス名から Ksp を外して internal にした。存在しないソースルートを飛ばし、SourceSet ごとに dependsOn を組めるよう buildKspSourceModule をやめた（ADR-009）
 
 @file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
 
@@ -105,6 +105,8 @@ internal class IncrementalGlobalSearchScope(
     val files = mutableSetOf<VirtualFile>().apply { addAll(initialSet) }
 
     fun addAll(files: Collection<VirtualFile>) = this.files.addAll(files)
+
+    fun removeAll(files: Collection<VirtualFile>) = this.files.removeAll(files.toSet())
 
     override fun contains(file: VirtualFile): Boolean = file in files
 

@@ -9,7 +9,7 @@
 
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/standalone/IncrementalKotlinDeclarationProviderFactory.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: ktlint で整形。パッケージ名を変更し internal にした
+// Modifications: ktlint で整形。パッケージ名を変更し internal にした。ビルドをまたいで保つための巻き戻し（truncate、ADR-140）を足した
 package me.tbsten.analysis.code.gen.analysis
 
 import com.intellij.core.CoreApplicationEnvironment
@@ -52,6 +52,14 @@ internal class IncrementalKotlinDeclarationProviderFactory(
                 skipBuiltins = skipBuiltIns,
             )
         staticFactories.add(staticFactory)
+    }
+
+    /** いまの provider の数（ラウンドの生成物を巻き戻す基準に使う）。 */
+    val size: Int get() = staticFactories.size
+
+    /** [size] 個になるまで、あとから足した provider を捨てる（ビルドをまたいで環境を保つときの巻き戻し。ADR-140）。 */
+    fun truncate(size: Int) {
+        while (staticFactories.size > size) staticFactories.removeAt(staticFactories.size - 1)
     }
 
     fun getDirectInheritorCandidates(baseClassName: Name): Set<KtClassOrObject> =
