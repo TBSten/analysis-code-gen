@@ -118,6 +118,8 @@ internal class UnitRun(
     }
 
     private fun runWith(env: AnalysisEnvironment): EngineResult {
+        // ⭐️ ADR-039 の書式（観察ログ）。ビルドをまたいで解析環境を使い回せたか（ADR-140）
+        diagnostics.report(Diagnostic.Severity.Info, "analysisCodeGen[${unit.name}]: environment=${env.sessionOrigin}", null)
         val ownerModule = ModuleId(owner)
         val access = AnalysisAccessImpl(env, ownerModule, hasPlatformDependents(owner))
         createProcessors(access)

@@ -63,6 +63,8 @@ internal class SessionCache(
     class Lookup(
         val session: AaSession?,
         val stale: List<AaSession>,
+        /** 使い回せたか、作り直す理由（`--info` のログ用。ADR-039・140）。 */
+        val reason: String,
     )
 
     /**
@@ -77,6 +79,8 @@ internal class SessionCache(
         val toClose = mutableListOf<AaSession>()
         val stale = mutableListOf<AaSession>()
         val found: AaSession?
+        var purged = false
+        var reason = "reused"
         synchronized(lock) {
             val now = clock()
             val expired = idle.filter { now - it.idleSince > idleLimitMillis }
@@ -93,14 +97,23 @@ internal class SessionCache(
             ) {
                 toClose += idle.map { it.session }
                 idle.clear()
+                purged = true
             }
             val match = idle.lastOrNull { it.key == key }
             if (match != null) idle.remove(match)
             found = match?.takeIf { it.snapshot == snapshot }?.session
             if (match != null && found == null) stale += match.session
+            reason =
+                when {
+                    found != null -> "reused"
+                    match == null && purged -> "created (クラスパスが変わったので保っていた環境を捨てた)"
+                    match == null -> "created (保っている環境が無い)"
+                    match.snapshot.sources != snapshot.sources -> "created (ソースが変わった)"
+                    else -> "created (クラスパスが変わった)"
+                }
         }
         toClose.forEach(::closeQuietly)
-        return Lookup(found, stale)
+        return Lookup(found, stale, reason)
     }
 
     /** セッションを返す。巻き戻せなければ（Java の生成物があるなど）閉じる。 */

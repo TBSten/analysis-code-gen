@@ -42,6 +42,9 @@ public interface AnalysisEnvironment : AutoCloseable {
      */
     public fun applyChanges(changes: SourceChangeSet): AnalysisInvalidationResult
 
+    /** 解析環境をビルドをまたいで使い回せたか（`reused`）、作り直したならその理由（`created (…)`）。`--info` のログに出す（ADR-039・140）。 */
+    public val sessionOrigin: String get() = "created"
+
     /** ビルドをまたいで保つ環境でも、この環境は次のビルドに持ち越さず、閉じるときに捨てる（実行単位が失敗したとき。ADR-140）。 */
     public fun invalidate() {}
 }

@@ -40,7 +40,7 @@ public abstract class AnalysisCodegenWorkAction : WorkAction<AnalysisCodegenWork
         val isolation = parameters.isolation.get()
         val lease =
             if (isolation == WorkerIsolation.ClassLoader.name) {
-                EngineClassLoaderPool.acquire(parameters.buildRoot.get(), parameters.engineClasspath.files.toList())
+                EngineClassLoaderPool.acquire(parameters.buildRoot.get(), parameters.engineClasspath.files.toList(), unitName = unit)
             } else {
                 null
             }

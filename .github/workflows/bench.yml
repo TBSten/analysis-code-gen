@@ -101,6 +101,12 @@ jobs:
             echo '```'
             cat build/acg/bench/results.tsv 2>/dev/null || echo "（結果なし）"
             echo '```'
+            if [ -f build/acg/bench/environment.txt ]; then
+              echo '### bench environment.txt（解析環境の使い回し。ADR-140）'
+              echo '```'
+              cat build/acg/bench/environment.txt
+              echo '```'
+            fi
             for f in e2e-tests/build/acg/pending-runs/*.tsv; do
               [ -f "$f" ] || continue
               echo "### $f"
