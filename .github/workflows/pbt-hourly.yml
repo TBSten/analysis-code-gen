@@ -193,6 +193,8 @@ jobs:
     permissions:
       # 網羅の記録を branch pbt-coverage に書く（ADR-141）
       contents: write
+      # job に permissions を書くと workflow 全体の指定は引き継がれない。反例の issue を作る・回復で閉じる step が使う（workflow 全体の指定と同じ）
+      issues: write
     env:
       XD_TAGS: "XD-02 | XD-04 | XD-06 | XD-07 | XD-08 | XD-09 | XD-12 | XD-13 | XD-14 | XD-15 | XD-18"
     steps:
