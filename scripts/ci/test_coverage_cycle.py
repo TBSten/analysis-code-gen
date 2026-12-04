@@ -56,6 +56,21 @@ class CycleTest(unittest.TestCase):
             self.assertFalse(complete)
             self.assertIn("2.4.0: あと 24 区画（0/24）", lines)
 
+    def test_next_missing_picks_lowest_hour_then_version_order(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            record(root, "2.4.0", "2026120100")
+            self.assertEqual(c.next_missing(root, ["2.4.0", "2.4.21"], 24), ("2.4.21", 0))
+            record(root, "2.4.21", "2026120100")
+            self.assertEqual(c.next_missing(root, ["2.4.0", "2.4.21"], 24), ("2.4.0", 1))
+
+    def test_next_missing_is_none_when_complete(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            for h in range(24):
+                record(root, "2.4.0", f"20261201{h:02d}")
+            self.assertIsNone(c.next_missing(root, ["2.4.0"], 24))
+
 
 if __name__ == "__main__":
     unittest.main()

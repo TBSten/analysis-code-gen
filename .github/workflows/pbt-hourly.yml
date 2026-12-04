@@ -233,13 +233,25 @@ jobs:
       - name: Pick Kotlin version and shard
         id: plan
         run: |
+          # 区画と版は、まだ記録の無い（区画, 版）の最初の 1 つを選ぶ（ADR-142）。時刻から決めると、定期起動が止まる 03:00〜09:00 JST（18〜00 UTC）の
+          # 6 区画が GitHub の cron 任せになり、いつまでも一巡しない。全部そろったあとは、pbt job と同じ式（時 + 日）で回す
           epoch_hours=$(( $(date -u +%s) / 3600 ))
           hour=$(( epoch_hours % 24 ))
           day=$(( epoch_hours / 24 ))
           mapfile -t versions < <(python3 scripts/kotlin-versions.py matrix full | python3 -c 'import json,sys; print("\n".join(json.load(sys.stdin)))')
-          echo "kotlin=${versions[$(( (hour + day) % ${#versions[@]} ))]}" >> "$GITHUB_OUTPUT"
-          echo "shard=$hour" >> "$GITHUB_OUTPUT"
-          echo "stamp=$(date -u +%Y%m%d%H)" >> "$GITHUB_OUTPUT"
+          pick=$(python3 scripts/ci/coverage_cycle.py .pbt-state/coverage --hours 24 --next)
+          if [ -n "$pick" ]; then
+            kotlin=${pick% *}
+            shard=${pick#* }
+          else
+            kotlin=${versions[$(( (hour + day) % ${#versions[@]} ))]}
+            shard=$hour
+          fi
+          echo "選んだ: Kotlin $kotlin、区画 $shard"
+          echo "kotlin=$kotlin" >> "$GITHUB_OUTPUT"
+          echo "shard=$shard" >> "$GITHUB_OUTPUT"
+          # 記録のディレクトリ名（UTC の yyyyMMdd + 区画 2 桁）。coverage_cycle.py は末尾 2 桁を区画として数える
+          echo "stamp=$(date -u +%Y%m%d)$(printf '%02d' "$shard")" >> "$GITHUB_OUTPUT"
           echo "start=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
       - name: Run XD
         timeout-minutes: 45
@@ -265,8 +277,9 @@ jobs:
           dest=".pbt-state/coverage/$KOTLIN/$STAMP"
           mkdir -p "$dest"
           find . -path '*/build/pbt/coverage/*.tsv' -not -path './.pbt-state/*' -exec cp {} "$dest/" \;
-          # 古い記録は名前（UTC の yyyyMMddHH）で消す。branch から取り出したファイルの mtime は今なので、-mtime では消えない
-          keep_days=$(( $(python3 scripts/kotlin-versions.py matrix full | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))') + 1 ))
+          # 古い記録は名前（UTC の yyyyMMdd + 区画）で消す。branch から取り出したファイルの mtime は今なので、-mtime では消えない。
+          # 残す期間は、一巡（5 版 × 24 区画 = 120 回。止まる時間を入れて 1 日 18 回前後で 7 日弱）より十分長く、版の数 × 3 日（ADR-142）
+          keep_days=$(( $(python3 scripts/kotlin-versions.py matrix full | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))') * 3 ))
           cutoff=$(date -u -d "$keep_days days ago" +%Y%m%d%H)
           for d in .pbt-state/coverage/*/*/; do
             [ -d "$d" ] && [ "$(basename "$d")" -lt "$cutoff" ] && rm -rf "$d"
