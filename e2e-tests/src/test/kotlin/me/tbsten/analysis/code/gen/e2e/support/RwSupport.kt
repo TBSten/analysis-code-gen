@@ -405,22 +405,17 @@ internal object UpstreamSuite {
 
     /**
      * Kotlin 2.5 以降の KGP が上流のビルドに出すエラーを避ける書き換え。上流のテストのコードには触れない（ADR-139）。
-     * - KIN: build-logic が `macosX64()` などを呼ぶ。Kotlin 2.5 で Native の一部（macosX64・tvosX64・watchosArm32・watchosX64）は
+     * - KIN・CRM: build-logic や各モジュールが `macosX64()` などを呼ぶ。Kotlin 2.5 で Native の一部（macosX64・tvosX64・watchosArm32・watchosX64）は
      *   コンパイルが非対応になり、呼び出しがエラーになる。JVM のテストを流すだけなので、その呼び出しを外す
      */
-    private fun adaptForKotlin25(
-        root: File,
-        id: String,
-    ) {
+    private fun adaptForKotlin25(root: File) {
         if (!kotlinAtLeast(kotlinUnderTest(), 2, 5)) return
-        if (id == "KIN") {
-            val removed = Regex("""(?m)^[ \t]*(macosX64|tvosX64|watchosArm32|watchosX64)\(\)[ \t]*(\{[^\n]*\})?[ \t]*\n""")
-            root
-                .walkTopDown()
-                .onEnter { it.name != ".git" && it.name != "build" }
-                .filter { it.isFile && it.name.endsWith(".gradle.kts") }
-                .forEach { f -> f.readText().let { text -> if (removed.containsMatchIn(text)) f.writeText(removed.replace(text, "")) } }
-        }
+        val removed = Regex("""(?m)^[ \t]*(macosX64|tvosX64|watchosArm32|watchosX64)\(\)[ \t]*(\{[^\n]*\})?[ \t]*\n""")
+        root
+            .walkTopDown()
+            .onEnter { it.name != ".git" && it.name != "build" }
+            .filter { it.isFile && it.name.endsWith(".gradle.kts") }
+            .forEach { f -> f.readText().let { text -> if (removed.containsMatchIn(text)) f.writeText(removed.replace(text, "")) } }
     }
 
     private fun applyPatch(
@@ -438,7 +433,7 @@ internal object UpstreamSuite {
         id: String,
     ) {
         applyPatch(root, id)
-        adaptForKotlin25(root, id)
+        adaptForKotlin25(root)
         val catalog = repoRoot.resolve("gradle/libs.versions.toml").readText()
 
         fun version(key: String) =
