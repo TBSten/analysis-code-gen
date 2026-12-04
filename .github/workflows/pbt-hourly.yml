@@ -190,6 +190,9 @@ jobs:
     if: needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 55
+    permissions:
+      # 網羅の記録を branch pbt-coverage に書く（ADR-141）
+      contents: write
     env:
       XD_TAGS: "XD-02 | XD-04 | XD-06 | XD-07 | XD-08 | XD-09 | XD-12 | XD-13 | XD-14 | XD-15 | XD-18"
     steps:
@@ -215,6 +218,16 @@ jobs:
           path: .pbt-state
           key: pbt-state-xd-${{ github.run_id }}
           restore-keys: pbt-state-xd-
+      - name: Restore coverage from branch pbt-coverage
+        # 網羅の記録の正は branch pbt-coverage（ADR-141）。actions/cache は容量の都合で数時間で消え、記録が途切れていた（12-03 から 12-04 にかけて 24 区画のうち 2 区画しか残らなかった）。
+        # cache に残った記録は捨て、branch のものだけを使う。branch がまだ無ければ空から始める
+        run: |
+          rm -rf .pbt-state/coverage
+          mkdir -p .pbt-state
+          if git fetch --depth=1 origin pbt-coverage; then
+            git archive FETCH_HEAD coverage | tar -x -C .pbt-state
+          fi
+          ls .pbt-state/coverage 2>/dev/null || echo "（記録なし）"
       - name: Pick Kotlin version and shard
         id: plan
         run: |
@@ -250,8 +263,35 @@ jobs:
           dest=".pbt-state/coverage/$KOTLIN/$STAMP"
           mkdir -p "$dest"
           find . -path '*/build/pbt/coverage/*.tsv' -not -path './.pbt-state/*' -exec cp {} "$dest/" \;
+          # 古い記録は名前（UTC の yyyyMMddHH）で消す。branch から取り出したファイルの mtime は今なので、-mtime では消えない
           keep_days=$(( $(python3 scripts/kotlin-versions.py matrix full | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))') + 1 ))
-          find .pbt-state/coverage -mindepth 2 -maxdepth 2 -type d -mtime +"$keep_days" -exec rm -rf {} + || true
+          cutoff=$(date -u -d "$keep_days days ago" +%Y%m%d%H)
+          for d in .pbt-state/coverage/*/*/; do
+            [ -d "$d" ] && [ "$(basename "$d")" -lt "$cutoff" ] && rm -rf "$d"
+          done
+          true
+      - name: Save coverage to branch pbt-coverage
+        # 履歴は要らないので、毎回 1 コミットだけの orphan で作り直して force push する（concurrency で直列なので競合しない）。失敗しても記録が増えないだけなので retry は 3 回まで
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo_dir="$RUNNER_TEMP/pbt-coverage"
+          rm -rf "$repo_dir" && mkdir -p "$repo_dir/coverage"
+          cp -r .pbt-state/coverage/. "$repo_dir/coverage/"
+          cd "$repo_dir"
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b pbt-coverage
+          git add -A
+          git commit -q -m "毎時 XD の網羅の記録（${{ steps.plan.outputs.stamp }}、Kotlin ${{ steps.plan.outputs.kotlin }}）"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          for i in 1 2 3; do
+            git push -q --force origin pbt-coverage && exit 0
+            sleep $((i * 10))
+          done
+          echo "::warning::pbt-coverage への push に失敗した。この回の記録は残らない"
       - name: Is the coverage cycle complete
         id: cycle
         if: success()
