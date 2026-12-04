@@ -18,6 +18,7 @@ import me.tbsten.analysis.code.gen.e2e.support.repoRoot
 import me.tbsten.analysis.code.gen.e2e.support.shouldNotBeSlowerThan
 import me.tbsten.analysis.code.gen.e2e.support.stopAllMarkedDaemons
 import me.tbsten.analysis.code.gen.e2e.support.stopDaemons
+import me.tbsten.analysis.code.gen.e2e.support.traceEnvironmentReuse
 import me.tbsten.analysis.code.gen.testfoundation.BenchSpec
 import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PendingCase
@@ -205,7 +206,14 @@ class PerformanceBenchTest : BenchSpec({
                 SampleEngine.Bridge to "analysisCodeGen(CommonMainSourceSet|(JvmMain|JsMain|LinuxX64Main)Compilation)",
             )
         bridgeShouldNotBeSlowerThanKsp2("PERF-07") { engine ->
-            BenchSide("F-KMP common+3/$engine") {
+            BenchSide("F-KMP common+3/$engine", finish = {
+                if (engine == SampleEngine.Bridge) {
+                    traceEnvironmentReuse(
+                        "PERF-07 $engine",
+                        benchRunner(dirs[engine], engine, "clean", "acgCodegen", "-Pacg.bench.tasks=${filter.getValue(engine)}"),
+                    )
+                }
+            }) {
                 val result =
                     benchRunner(
                         dirs[engine],

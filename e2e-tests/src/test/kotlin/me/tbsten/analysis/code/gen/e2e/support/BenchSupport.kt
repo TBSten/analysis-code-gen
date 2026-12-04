@@ -256,6 +256,21 @@ internal fun recordBench(
     )
 }
 
+/**
+ * 計測のあとに 1 回だけ（計測には含めない）`--info` で流し、エンジンの ClassLoader と解析環境の使い回し（ADR-039・140）を
+ * `build/acg/bench/environment.txt` に書く。比が思ったほど出ないときに、使い回せていないのか、使い回しても速くならないのかを切り分けるため。
+ */
+internal fun traceEnvironmentReuse(
+    label: String,
+    runner: GradleRunner,
+) {
+    val output = runner.withArguments(runner.arguments + "--info").build().output
+    val lines = output.lines().filter { "engineClassLoader=" in it || "environment=" in it }.map { it.substringAfter("analysisCodeGen[") }
+    val file = repoRoot.resolve("build/acg/bench/environment.txt")
+    file.parentFile.mkdirs()
+    file.appendText("## $label\n" + lines.joinToString("\n") + "\n")
+}
+
 /** `acgHeap` の出力から（使用中, ピーク）のバイト数を読む。 */
 internal fun BuildResult.heap(): Pair<Long, Long> {
     val m = Regex("""ACG_HEAP used=(\d+) peak=(\d+)""").findAll(output).lastOrNull() ?: error("acgHeap の出力が無い:\n$output")

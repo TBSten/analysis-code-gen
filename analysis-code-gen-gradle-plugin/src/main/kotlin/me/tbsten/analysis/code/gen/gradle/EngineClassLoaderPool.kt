@@ -12,6 +12,7 @@ import java.net.URLClassLoader
  *
  * - 鍵: ビルドのルート + クラスパスの各ファイルの（パス・更新時刻・大きさ）。クラスパスが変われば別の ClassLoader になる
  * - 1 つの ClassLoader を同時に使うのは 1 つの実行単位だけ。同時に動く実行単位が増えたぶんだけ ClassLoader を作り、終わったら返す
+ *   （同じ単位を前に処理した ClassLoader を先に貸す。ADR-140）
  * - 使い終わって空いているものは [MAX_IDLE] 個まで、[IDLE_LIMIT_MILLIS] を過ぎたものは捨てる
  */
 internal object EngineClassLoaderPool {
@@ -36,6 +37,8 @@ internal object EngineClassLoaderPool {
         val key: Key,
         val loader: URLClassLoader,
         var idleSince: Long = 0L,
+        /** この ClassLoader が処理した実行単位。エンジンが保っている解析環境（ADR-140）はこの ClassLoader の中にあるので、同じ単位に同じものを貸す。 */
+        val servedUnits: MutableSet<String> = linkedSetOf(),
     )
 
     private val idle = mutableListOf<Entry>()
@@ -45,6 +48,7 @@ internal object EngineClassLoaderPool {
         buildRoot: String,
         classpath: List<File>,
         now: Long = System.currentTimeMillis(),
+        unitName: String? = null,
     ): Lease {
         val key =
             Key(
@@ -63,7 +67,10 @@ internal object EngineClassLoaderPool {
                     dropped += e
                 }
             }
-            reusable = idle.lastOrNull { it.key == key }?.also(idle::remove)
+            // ⭐️ 同じ実行単位を前に処理した ClassLoader を先に貸す（エンジンの ClassLoader の中に、その単位の解析環境が残っているため。ADR-140）
+            reusable =
+                (idle.lastOrNull { it.key == key && unitName != null && unitName in it.servedUnits } ?: idle.lastOrNull { it.key == key })
+                    ?.also(idle::remove)
         }
         dropped.forEach(::close)
         val entry =
@@ -76,6 +83,7 @@ internal object EngineClassLoaderPool {
                     ClassLoader.getPlatformClassLoader(),
                 ),
             )
+        if (unitName != null) entry.servedUnits += unitName
         return Lease(entry, reused = reusable != null)
     }
 

@@ -35,6 +35,9 @@ internal class StandaloneAnalysisEnvironment(
     private val cacheKey: SessionCache.Key? =
         sessionCache?.let { SessionCache.Key(model.rootDir, unitName, view.compilation, view.sourceSetsInDependencyOrder) }
     private val cacheSnapshot: SessionCache.Snapshot? = sessionCache?.let { SessionCache.capture(view) }
+    override var sessionOrigin: String = "created"
+        private set
+
     private var session: AaSession = openSession()
 
     /** 保ったセッションを使い回してよいか。作り直した・失敗した環境は、状態が最初のソースだけではないので返さない。 */
@@ -113,6 +116,7 @@ internal class StandaloneAnalysisEnvironment(
     /** 保ったセッションがあれば使い、無ければ作る。ソースが変わった古いセッションは、新しいものを作ったあとに閉じる（ADR-140）。 */
     private fun openSession(): AaSession {
         val lookup = sessionCache?.acquire(cacheKey!!, cacheSnapshot!!)
+        lookup?.let { sessionOrigin = it.reason }
         lookup?.session?.let { return it }
         try {
             return AaSession.create(model, unitName)
