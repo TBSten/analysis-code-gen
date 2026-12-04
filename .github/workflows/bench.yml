@@ -23,6 +23,10 @@ on:
         required: false
         default: "false"
 
+env:
+  # 全 job の Gradle が repo.maven.apache.org の 429 を避けられるよう、init script（gradle/init/acg-maven-mirror.init.gradle）にミラーを教える（ADR-121・136）
+  ACG_MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+
 concurrency:
   group: bench
   cancel-in-progress: false
@@ -62,6 +66,13 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      # 外側の Gradle にもミラーを先に見させる。-P の acg.mavenMirror は build の取得元に届かない（settings の mavenCentral() のまま）ので、
+      # init script（環境変数 ACG_MAVEN_MIRROR があるとき働く）を user home に置く（ADR-121・136）
+      - name: Maven のミラーの init script（ADR-136）
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp gradle/init/acg-maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - name: Restore baseline
         uses: actions/cache/restore@v4
         with:

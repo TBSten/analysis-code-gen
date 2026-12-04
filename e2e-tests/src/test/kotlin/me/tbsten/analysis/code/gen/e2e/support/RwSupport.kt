@@ -261,6 +261,9 @@ internal data class TestReport(val tests: Int, val failures: Int, val errors: In
  * - 初期化スクリプト `fixtures/real-world/init/ksp-to-bridge.init.gradle.kts` が取得元（fixture-repo・Analysis API・ミラー）を足す
  */
 internal object UpstreamSuite {
+    /** Kotlin 2.5 の KGP が要る Gradle の最低版。 */
+    private const val KOTLIN_25_MIN_GRADLE = "8.14.3"
+
     /** 上流のうち Gradle のプロジェクトが置かれているサブディレクトリ（既定はリポジトリのルート）。 */
     private val projectSubdir = mapOf("KOI" to "examples")
 
@@ -316,7 +319,7 @@ internal object UpstreamSuite {
                 .withProjectDir(dir)
                 .withArguments(args)
                 .forwardOutput()
-        wrapperDistribution(dir)?.let { runner.withGradleDistribution(it) }
+        wrapperDistribution(dir)?.let { runner.withGradleDistribution(if (engine == SampleEngine.Ksp2) it else bridgeDistribution(it)) }
         return retryOnTransientNetworkFailure { runner.build() }
     }
 
@@ -357,6 +360,64 @@ internal object UpstreamSuite {
         return URI(url.substringAfter('=').replace("\\:", ":"))
     }
 
+    /**
+     * Bridge の実行に使う Gradle の配布 URL。Kotlin 2.5 の KGP は Gradle 8.14 以上を要るので、上流のラッパー（cream.kt は 8.13）が
+     * それより古いときは [KOTLIN_25_MIN_GRADLE] に上げる。K（KSP2）は上流の Kotlin のままなので上流のラッパーのまま（ADR-139）。
+     */
+    private fun bridgeDistribution(wrapper: URI): URI {
+        if (!kotlinAtLeast(kotlinUnderTest(), 2, 5)) return wrapper
+        val version = Regex("""gradle-([0-9][0-9.]*)""").find(wrapper.toString())?.groupValues?.get(1) ?: return wrapper
+        if (compareVersions(version, KOTLIN_25_MIN_GRADLE) >= 0) return wrapper
+        return URI(wrapper.toString().replace("gradle-$version", "gradle-$KOTLIN_25_MIN_GRADLE"))
+    }
+
+    /** 動かす Kotlin（-Pacg.kotlin、無ければ catalog の kotlin）。 */
+    private fun kotlinUnderTest(): String {
+        System.getProperty("acg.kotlin")?.takeIf { it.isNotBlank() }?.let { return it }
+        val catalog = repoRoot.resolve("gradle/libs.versions.toml").readText()
+        return Regex("""(?m)^kotlin\s*=\s*"([^"]*)"""").find(catalog)?.groupValues?.get(1)
+            ?: error("gradle/libs.versions.toml に kotlin が無い")
+    }
+
+    private fun kotlinAtLeast(
+        version: String,
+        major: Int,
+        minor: Int,
+    ): Boolean {
+        val parts = version.split('.', '-').mapNotNull { it.toIntOrNull() }
+        val m = parts.getOrElse(0) { 0 }
+        val n = parts.getOrElse(1) { 0 }
+        return m > major || (m == major && n >= minor)
+    }
+
+    private fun compareVersions(
+        a: String,
+        b: String,
+    ): Int {
+        val x = a.split('.').map { it.toIntOrNull() ?: 0 }
+        val y = b.split('.').map { it.toIntOrNull() ?: 0 }
+        for (i in 0 until maxOf(x.size, y.size)) {
+            val c = x.getOrElse(i) { 0 }.compareTo(y.getOrElse(i) { 0 })
+            if (c != 0) return c
+        }
+        return 0
+    }
+
+    /**
+     * Kotlin 2.5 以降の KGP が上流のビルドに出すエラーを避ける書き換え。上流のテストのコードには触れない（ADR-139）。
+     * - KIN・CRM: build-logic や各モジュールが `macosX64()` などを呼ぶ。Kotlin 2.5 で Native の一部（macosX64・tvosX64・watchosArm32・watchosX64）は
+     *   コンパイルが非対応になり、呼び出しがエラーになる。JVM のテストを流すだけなので、その呼び出しを外す
+     */
+    private fun adaptForKotlin25(root: File) {
+        if (!kotlinAtLeast(kotlinUnderTest(), 2, 5)) return
+        val removed = Regex("""(?m)^[ \t]*(macosX64|tvosX64|watchosArm32|watchosX64)\(\)[ \t]*(\{[^\n]*\})?[ \t]*\n""")
+        root
+            .walkTopDown()
+            .onEnter { it.name != ".git" && it.name != "build" }
+            .filter { it.isFile && it.name.endsWith(".gradle.kts") }
+            .forEach { f -> f.readText().let { text -> if (removed.containsMatchIn(text)) f.writeText(removed.replace(text, "")) } }
+    }
+
     private fun applyPatch(
         root: File,
         id: String,
@@ -372,6 +433,7 @@ internal object UpstreamSuite {
         id: String,
     ) {
         applyPatch(root, id)
+        adaptForKotlin25(root)
         val catalog = repoRoot.resolve("gradle/libs.versions.toml").readText()
 
         fun version(key: String) =

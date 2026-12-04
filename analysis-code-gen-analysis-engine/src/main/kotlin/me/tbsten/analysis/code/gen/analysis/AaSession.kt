@@ -17,7 +17,7 @@
 
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/KotlinSymbolProcessing.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: ktlint で整形。AA 環境の構築（createAASession・registerProjectServices）、全ファイルの準備（prepareAllKSFiles）、生成物の差分反映（prepareNewKSFiles・dropCaches）だけを取り出した。KSPConfig の代わりに ProjectModel から SourceSet ごとの KaSourceModule と dependsOn を組む（ADR-009）。KS* の生成・ラウンドループ・増分は除いた（processing-engine 側）。AA 2.4 で要る KotlinPackageProviderMerger の登録を足した。寿命 Token を常にアクセスできるもの（KSP2）から analyze の中に限るもの（AnalysisScopeLifetimeToken）に替えた（ADR-081）。
+// Modifications: ktlint で整形。ビルドをまたいで保つための巻き戻し（resetToBase、ADR-140）を足した。AA 環境の構築（createAASession・registerProjectServices）、全ファイルの準備（prepareAllKSFiles）、生成物の差分反映（prepareNewKSFiles・dropCaches）だけを取り出した。KSPConfig の代わりに ProjectModel から SourceSet ごとの KaSourceModule と dependsOn を組む（ADR-009）。KS* の生成・ラウンドループ・増分は除いた（processing-engine 側）。AA 2.4 で要る KotlinPackageProviderMerger の登録を足した。寿命 Token を常にアクセスできるもの（KSP2）から analyze の中に限るもの（AnalysisScopeLifetimeToken）に替えた（ADR-081）。
 @file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER", "UnstableApiUsage")
 
 package me.tbsten.analysis.code.gen.analysis
@@ -33,6 +33,7 @@ import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiTreeChangeAdapter
 import com.intellij.psi.PsiTreeChangeListener
+import com.intellij.psi.impl.PsiManagerEx
 import com.intellij.psi.search.GlobalSearchScope
 import me.tbsten.analysis.code.gen.model.CompilationModel
 import me.tbsten.analysis.code.gen.model.PlatformKind
@@ -129,11 +130,54 @@ internal class AaSession private constructor(
 
     private var closed = false
 
+    /** [addFiles] で足したファイル 1 回ぶん（巻き戻すときに外す）。 */
+    private class Added(
+        val module: String,
+        val virtualFiles: List<VirtualFile>,
+        val ktFiles: List<KtFile>,
+    )
+
+    private val added = mutableListOf<Added>()
+    private var baseDeclarationProviders = 0
+    private var basePackageProviders = 0
+
+    /**
+     * Java の生成物を足したか。Java の root の索引は足すだけで外せないので、そのセッションは巻き戻して使い回せない（ADR-140）。
+     */
+    var addedJavaFiles = false
+        private set
+
     private fun prepareAllFiles() {
         val ktFiles = kotlinFiles.values.flatten()
         declarationFactory().update(ktFiles)
         packageFactory().update(ktFiles)
         javaFileManager?.initialize(sourceModules.values.toList() + libraryModules, javaFiles.values.flatten().toSet())
+        baseDeclarationProviders = declarationFactory().size
+        basePackageProviders = packageFactory().size
+    }
+
+    /**
+     * [addFiles] で足した生成物をすべて外し、最初のソースだけの状態に戻す（ビルドをまたいで環境を保つとき。ADR-140）。
+     * ライブラリのキャッシュ（jar の索引・klib の読み込み）は残し、ソースの解決結果だけを捨てる。Java の生成物を足していたら戻せないので false。
+     */
+    fun resetToBase(): Boolean {
+        check(!closed) { "閉じたセッションは巻き戻せない" }
+        if (addedJavaFiles) return false
+        IntelliJManager.maybeRunInWriteAction {
+            val fileManager = PsiManagerEx.getInstanceEx(project).fileManager
+            for (a in added) {
+                (sourceModules.getValue(a.module).contentScope as IncrementalGlobalSearchScope).removeAll(a.virtualFiles)
+                val kotlin = kotlinFiles.getValue(a.module)
+                kotlin.removeAll { f -> a.ktFiles.any { it === f } }
+                // ⭐️ 次のビルドで同じパスに別の中身が書かれても読み直せるよう、PSI の記憶を外す
+                a.virtualFiles.forEach { fileManager.setViewProvider(it, null) }
+            }
+            added.clear()
+            declarationFactory().truncate(baseDeclarationProviders)
+            packageFactory().truncate(basePackageProviders)
+        }
+        dropCaches()
+        return true
     }
 
     /** ソースのキャッシュを捨てる。ライブラリのキャッシュは残す（ADR-010 決定 1）。 */
@@ -176,6 +220,8 @@ internal class AaSession private constructor(
 
         kotlinFiles.getValue(moduleName) += ktFiles
         javaFiles.getValue(moduleName) += newJavaFiles
+        added += Added(moduleName, psiFiles.map { it.virtualFile }, ktFiles)
+        if (newJavaFiles.isNotEmpty()) addedJavaFiles = true
         return ktFiles to newJavaFiles
     }
 
@@ -498,6 +544,7 @@ internal class ModelView(
     unitName: String,
 ) {
     private val root = File(model.rootDir)
+    val rootDir: String get() = model.rootDir
     val unit = model.units.singleOrNull { it.name == unitName } ?: error("実行単位 $unitName が ProjectModel に無い")
     val compilation: CompilationModel =
         model.compilations.singleOrNull { it.name == unit.analysisCompilation }

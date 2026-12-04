@@ -77,6 +77,9 @@ tasks.withType<Test>().configureEach {
     }
     // ACG-46: CLI の実行時 classpath（ADR-040）
     jvmArgumentProviders += CliClasspathArgument(acgCliRuntime)
+    // 毎時の XD（pbt-hourly.yml の job xd、ADR-131）は K（KSP2）のコンパイルを同じ JVM で何十回も流す。Test の既定の 512m では OOM になるので、
+    // -Pacg.testMaxHeap=3g で広げる（verifyCatalog と同じ値）。PR の CI など指定しないときは既定のまま
+    providers.gradleProperty("acg.testMaxHeap").orNull?.let { maxHeapSize = it }
     // GCC-04: ProjectBuilder が JDK 17 以降で Gradle の生成クラスを注入するのに要る
     jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
     jvmArgumentProviders += Ksp2ImplArgument(ksp2Impl)
@@ -165,7 +168,12 @@ val realProcessorClasspaths: Map<String, Pair<Configuration, Configuration>> =
                 exclude(group = "com.google.devtools.ksp")
                 exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
             }
-        val runtime = jvmResolvable("acgCatalogRuntime$id")
+        val runtime =
+            jvmResolvable("acgCatalogRuntime$id").apply {
+                // ⭐️ Kotlin の標準ライブラリは、コンパイルする Kotlin の版のものを使う（ADR-134）。
+                // cream-runtime が 2.2.20 を連れてくると、組に CRM を含む入力だけ `kotlin.time.Instant` が実験的になり、K のビルドが落ちた（MSH-R-0032）
+                exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
+            }
         artifacts.processor.forEach { dependencies.add(processor.name, it) }
         artifacts.runtime.forEach { dependencies.add(runtime.name, it) }
         processor to runtime

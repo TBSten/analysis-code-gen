@@ -85,7 +85,14 @@ class DifferentialE2ETest : E2ESpec({
         }) { (set, project) ->
             val input = project.toDiffInput(set)
             val run = k.runEngine(EngineKind.K, input)
-            withClue("$project @ $set") {
+            // ⭐️ 落ちたとき K の診断が見えるよう、失敗メッセージに診断を載せる（毎時の失敗の原因が log だけでは分からなかった）
+            val diagnostics =
+                (run as? EngineRun.Completed)
+                    ?.output
+                    ?.diagnostics
+                    .orEmpty()
+                    .joinToString("\n") { "  ${it.severity} ${it.message}" }
+            withClue("$project @ $set\nK の診断:\n$diagnostics") {
                 run.shouldBeInstanceOf<EngineRun.Completed>()
                 when (input.expectation) {
                     Expectation.Valid -> run.output.success shouldBe true

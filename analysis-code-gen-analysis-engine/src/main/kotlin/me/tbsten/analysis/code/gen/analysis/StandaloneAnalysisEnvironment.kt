@@ -18,18 +18,27 @@ import java.nio.file.Path
  * - 追加だけの変更は、セッションを保ったまま content scope と provider に足し、ソースのキャッシュを捨てる（ADR-010、KSP2 と同じ）
  * - 変更・削除を含むとき、または [rebuildOnEveryChange] のときは、セッションを作り直して、これまでに足したファイルを入れ直す。
  *   既存ファイルの PSI を差し替える手段が KSP2 の手順に無いため（エンジンの 1 回の実行では生成物の追加しか起きない）
+ * - [sessionCache] があれば、実行単位の入力が前回と同じ間は、セッションをビルドをまたいで使い回す（ADR-140）
  */
 internal class StandaloneAnalysisEnvironment(
     private val model: ProjectModel,
     private val unitName: String,
     private val rebuildOnEveryChange: Boolean,
+    /** ビルドをまたいでセッションを保つ置き場（ADR-140）。null なら実行単位の終わりにセッションを閉じる。 */
+    private val sessionCache: SessionCache? = null,
 ) : AnalysisEnvironment {
     private val view = ModelView(model, unitName)
     private val root = File(model.rootDir)
 
     /** これまでに applyChanges で足したファイル（SourceSet 名 → パス）。作り直すときに入れ直す。 */
     private val addedFiles: Map<String, MutableSet<Path>> = view.sourceSetsInDependencyOrder.associate { it.name to linkedSetOf<Path>() }
-    private var session: AaSession = AaSession.create(model, unitName)
+    private val cacheKey: SessionCache.Key? =
+        sessionCache?.let { SessionCache.Key(model.rootDir, unitName, view.compilation, view.sourceSetsInDependencyOrder) }
+    private val cacheSnapshot: SessionCache.Snapshot? = sessionCache?.let { SessionCache.capture(view) }
+    private var session: AaSession = openSession()
+
+    /** 保ったセッションを使い回してよいか。作り直した・失敗した環境は、状態が最初のソースだけではないので返さない。 */
+    private var reusable = sessionCache != null && !rebuildOnEveryChange
     private var closed = false
 
     override val project: Project get() = checkOpen().project
@@ -66,6 +75,7 @@ internal class StandaloneAnalysisEnvironment(
         if (rebuildOnEveryChange || changes.modified.isNotEmpty() || changes.removed.isNotEmpty()) {
             known += added
             known -= removed
+            reusable = false
             rebuild()
         } else {
             // ⭐️ 既存ファイルのパスは 1 回だけ集める（ファイルごとに全件を舐めると 5,000 ファイルで 2,500 万回の Path 生成になる）
@@ -86,10 +96,29 @@ internal class StandaloneAnalysisEnvironment(
         )
     }
 
+    override fun invalidate() {
+        reusable = false
+    }
+
     override fun close() {
         if (closed) return
         closed = true
-        session.close()
+        if (reusable && sessionCache != null) {
+            sessionCache.release(cacheKey!!, cacheSnapshot!!, session)
+        } else {
+            session.close()
+        }
+    }
+
+    /** 保ったセッションがあれば使い、無ければ作る。ソースが変わった古いセッションは、新しいものを作ったあとに閉じる（ADR-140）。 */
+    private fun openSession(): AaSession {
+        val lookup = sessionCache?.acquire(cacheKey!!, cacheSnapshot!!)
+        lookup?.session?.let { return it }
+        try {
+            return AaSession.create(model, unitName)
+        } finally {
+            lookup?.stale?.forEach { runCatching { it.close() } }
+        }
     }
 
     private fun rebuild() {

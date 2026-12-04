@@ -14,6 +14,10 @@ on:
   workflow_dispatch:
 
 # main ではマージが続くと前のデプロイが取り消され続けるので、取り消すのは PR だけにする（main は順に流す）
+env:
+  # 全 job の Gradle が repo.maven.apache.org の 429 を避けられるよう、init script（gradle/init/acg-maven-mirror.init.gradle）にミラーを教える（ADR-121・136）
+  ACG_MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+
 concurrency:
   group: docs-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -62,6 +66,11 @@ jobs:
           java-version: 21
       - if: steps.detect.outputs.dokka == 'true'
         uses: gradle/actions/setup-gradle@v4
+      - name: Maven のミラーの init script（ADR-136）
+        if: steps.detect.outputs.dokka == 'true'
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp gradle/init/acg-maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - name: Dokka（API リファレンス）
         if: steps.detect.outputs.dokka == 'true'
         run: ./gradlew dokkaGenerate --console=plain

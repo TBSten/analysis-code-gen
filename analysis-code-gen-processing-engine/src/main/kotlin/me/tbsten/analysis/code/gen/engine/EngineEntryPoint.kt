@@ -34,7 +34,7 @@ public object EngineEntryPoint {
     ): Boolean {
         val model = json.decodeFromString(ProjectModel.serializer(), modelJson)
         val result =
-            AnalysisCodegenEngine().run(
+            AnalysisCodegenEngine(EngineComponents.default(persistentEnvironment = keepEnvironment())).run(
                 EngineRequest(model = model, unitName = unitName, forceFull = forceFull, shareProcessorClassLoaders = true),
             )
         result.diagnostics.forEach { d ->
@@ -48,6 +48,11 @@ public object EngineEntryPoint {
         }
         return result.success
     }
+
+    /**
+     * 解析環境を次のビルドに持ち越すか（ADR-140）。環境変数 `ACG_KEEP_ENVIRONMENT=false` で切れる（不具合の切り分けと、効果の比較用）。
+     */
+    private fun keepEnvironment(): Boolean = System.getenv("ACG_KEEP_ENVIRONMENT")?.lowercase() != "false"
 
     private fun format(d: Diagnostic): String =
         buildString {

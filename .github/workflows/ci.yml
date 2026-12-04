@@ -19,6 +19,8 @@ env:
   # e2e が TestKit で何十回も取る依存は、repo.maven.apache.org が共有 IP に 429 を返して止まる（ADR-118）ので、
   # Google の Maven Central ミラーを先に見る（無いものは次の置き場に進む）。ADR-025 の acg.mavenMirror。included build まで効かせる init script は ADR-121
   MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+  # 外側の Gradle が読む init script 用（ADR-136）。MAVEN_MIRROR と同じ値（workflow の env では env 文脈が使えないので値を重ねて書く）
+  ACG_MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
 
 jobs:
   plan:
@@ -45,6 +47,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # ./gradlew を流す job がミラーの init script を置いているか（ADR-136）。足りないと外側の Gradle が Maven Central の 429 で落ちる
+      - name: workflow のミラー設定の検査（ADR-136）
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 scripts/ci/test_check_workflow_mirror.py
+          python3 scripts/ci/check_workflow_mirror.py
       - name: CI script の自己テスト
         run: |
           python3 scripts/ci/test_test_guard.py
@@ -99,6 +107,13 @@ jobs:
         with:
           node-version: 22
       - uses: gradle/actions/setup-gradle@v4
+      # 外側の Gradle にもミラーを先に見させる。-P の acg.mavenMirror は build の取得元に届かない（settings の mavenCentral() のまま）ので、
+      # init script（環境変数 ACG_MAVEN_MIRROR があるとき働く）を user home に置く（ADR-121・136）
+      - name: Maven のミラーの init script（ADR-136）
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp gradle/init/acg-maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

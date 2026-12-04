@@ -86,7 +86,14 @@ internal class UnitRun(
                 return fail()
             }
         return try {
-            env.use { runWith(it) }
+            env.use {
+                try {
+                    runWith(it).also { result -> if (!result.success) it.invalidate() }
+                } catch (t: Throwable) {
+                    it.invalidate()
+                    throw t
+                }
+            }
         } catch (t: Throwable) {
             // エンジン自身の不具合。Processor の例外は個別に捕まえているので、ここに来るのは想定外のもの
             diagnostics.exception(null, "analysisCodeGen のエンジン", t)

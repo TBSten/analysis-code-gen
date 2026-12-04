@@ -39,10 +39,14 @@ public data class UserProject(
          * - エラーの 2 個目・同じファイルパス
          * - 宣言するパッケージが、先に入れたパターンとぶつかるもの（[packagesOf]。パッケージの付け替えはしない）
          * - `OPTIONS` の組が、先に入れたパターンの組と違うもの（[preferredOptions] は 1 組しか使えないため）
+         * - [strictOptions] のとき、主のパターンどうしで `OPTIONS` が「ある」と「無い」を混ぜるもの（ADR-130）。
+         *   `OPTIONS` の無いパターンは既定のオプションで書かれていて、別のパターンの `OPTIONS` を当てると、
+         *   生成される関数の名前が変わり、K でビルドが通らなくなる。背景コード（どの Processor にも依らない）は対象にしない
          */
         public fun compose(
             primary: List<CatalogPattern>,
             background: List<CatalogPattern>,
+            strictOptions: Boolean = false,
             packagesOf: (CatalogPattern) -> Set<String> = { emptySet() },
         ): UserProject {
             val files = HashSet<String>()
@@ -50,8 +54,12 @@ public data class UserProject(
             val ids = HashSet<String>()
             val packages = HashSet<String>()
             var options: Map<String, String>? = null
+            var primaryHasOptions: Boolean? = null
 
-            fun accept(p: CatalogPattern): Boolean {
+            fun accept(
+                p: CatalogPattern,
+                isPrimary: Boolean,
+            ): Boolean {
                 if (p.id in ids) return false
                 if (p.isError && hasError) return false
                 if (p.files.any { it in files }) return false
@@ -59,6 +67,8 @@ public data class UserProject(
                 if (own.any { it in packages }) return false
                 val opts = p.options.firstOrNull()
                 if (opts != null && options != null && opts != options) return false
+                if (strictOptions && isPrimary && primaryHasOptions != null && primaryHasOptions != (opts != null)) return false
+                if (isPrimary && primaryHasOptions == null) primaryHasOptions = opts != null
                 ids += p.id
                 files += p.files
                 packages += own
@@ -66,8 +76,8 @@ public data class UserProject(
                 hasError = hasError || p.isError
                 return true
             }
-            val pr = primary.filter(::accept)
-            val bg = background.filter(::accept)
+            val pr = primary.filter { accept(it, isPrimary = true) }
+            val bg = background.filter { accept(it, isPrimary = false) }
             return UserProject(pr, bg)
         }
     }
@@ -97,7 +107,7 @@ public fun Arb.Companion.userProject(
         val r = rs.random
         val primary = List(1 + r.nextInt(3)) { fitting[r.nextInt(fitting.size)] }
         val bg = if (backgrounds.isEmpty()) emptyList() else List(r.nextInt(3)) { backgrounds[r.nextInt(backgrounds.size)] }
-        UserProject.compose(primary, bg, catalog::packages)
+        UserProject.compose(primary, bg, strictOptions = true, packagesOf = catalog::packages)
     }
 }
 
