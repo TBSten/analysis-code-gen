@@ -194,7 +194,7 @@ class PerformanceBenchTest : BenchSpec({
         bridgeShouldNotBeSlowerThanKsp2("PERF-06") { engine -> fullCodegenSide(dirs[engine], engine, "F-LARGE-5000-deps300/$engine") }
     }
 
-    case("PERF-07", "KMP（共通 + 3 プラットフォーム）の合計時間が KSP2 以下", pending = PendingCase(Milestone.M2)) {
+    case("PERF-07", "KMP（共通 + 3 プラットフォーム）の合計時間が KSP2 以下") {
         // F-KMP の commonMain・jvm・js・linuxX64 の生成タスクだけを集約して計測する（Apple は mac ランナーが要るので入れない）
         val dirs = PerEngine { copyFixtureDir("kmp") }
         val filter =
