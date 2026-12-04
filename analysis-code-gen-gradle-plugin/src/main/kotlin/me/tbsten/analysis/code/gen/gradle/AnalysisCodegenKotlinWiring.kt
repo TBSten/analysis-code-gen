@@ -26,6 +26,7 @@ import org.gradle.jvm.toolchain.JavaLauncher
 import org.gradle.jvm.toolchain.JavaToolchainService
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.plugins.ide.idea.model.IdeaModel
+import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
@@ -73,7 +74,7 @@ internal class AnalysisCodegenKotlinWiring(
         val root = runtime.processorConfiguration(ROOT_CONFIGURATION)
         root.description = "analysisCodeGen の Processor（ルートの SourceSet: main / commonMain）"
 
-        kotlin.sourceSets.all { sourceSet ->
+        eachKotlinSourceSet { sourceSet ->
             extension.sourceSets.maybeCreate(sourceSet.name)
             val configuration = runtime.processorConfiguration(AnalysisCodegenNaming.sourceSetConfigurationName(sourceSet.name))
             addProcessorDependencies(configuration, extension.sourceSets.getByName(sourceSet.name))
@@ -158,6 +159,37 @@ internal class AnalysisCodegenKotlinWiring(
         }
     }
 
+    /**
+     * Kotlin の SourceSet を 1 つずつ受ける。Android の拡張（`kotlin("android")`）は、Kotlin 2.5 の KGP が `sourceSets` を読むとエラーにする
+     * （「Use source set alternative provided by Android Gradle Plugin」、KT-74451）。そのため Android は Compilation が持つ SourceSet から集める。
+     * Variant の Compilation に SourceSet（`main` など）が足されるのは AGP が Variant を作ってからなので、評価のあとにもう一度拾う（ADR-139）。
+     */
+    private fun eachKotlinSourceSet(action: (KotlinSourceSet) -> Unit) {
+        if (kotlin !is KotlinAndroidExtension) {
+            kotlin.sourceSets.all(action)
+            return
+        }
+        val seen = mutableSetOf<String>()
+
+        fun visit(compilation: KotlinCompilation<*>) {
+            compilation.allKotlinSourceSets.filter { seen.add(it.name) }.forEach(action)
+        }
+        allTargets { target -> target.compilations.all { visit(it) } }
+        whenEvaluated { targets().flatMap { it.compilations }.forEach { visit(it) } }
+    }
+
+    /** プロジェクトにある Kotlin の SourceSet の名前（[eachKotlinSourceSet] と同じ集め方）。 */
+    private fun kotlinSourceSetNames(): Set<String> =
+        if (kotlin is KotlinAndroidExtension) {
+            targets()
+                .flatMap { it.compilations }
+                .flatMap { it.allKotlinSourceSets }
+                .map { it.name }
+                .toSet()
+        } else {
+            kotlin.sourceSets.names
+        }
+
     private fun KotlinTarget.isMetadata(): Boolean = platformType == KotlinPlatformType.common
 
     /** 単一ターゲット（kotlin("jvm")・Android）は target 名を名前に入れない（`main`、`freeDebug`。ADR-016）。 */
@@ -175,7 +207,7 @@ internal class AnalysisCodegenKotlinWiring(
     }
 
     private fun warnUnknownSpecs() {
-        val known = kotlin.sourceSets.names
+        val known = kotlinSourceSetNames()
         extension.sourceSets
             .filter { it.name !in known && it.processorNotations.get().isNotEmpty() }
             .forEach { project.logger.warn("w: analysisCodeGen: SourceSet '${it.name}' はプロジェクト '${project.path}' に無いので無視する") }
