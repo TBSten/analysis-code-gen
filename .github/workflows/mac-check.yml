@@ -51,6 +51,13 @@ jobs:
             17
             21
       - uses: gradle/actions/setup-gradle@v4
+      # 外側の Gradle にもミラーを先に見させる。-P の acg.mavenMirror は build の取得元に届かない（settings の mavenCentral() のまま）ので、
+      # init script（環境変数 ACG_MAVEN_MIRROR があるとき働く）を user home に置く（ADR-121・136）
+      - name: Maven のミラーの init script（ADR-136）
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp gradle/init/acg-maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - name: 指定したケースを流す
         env:
           TAGS: ${{ github.event.inputs.tags }}

@@ -15,6 +15,10 @@ on:
     - cron: "30 19 * * *" # 04:30 JST
   workflow_dispatch:
 
+env:
+  # 全 job の Gradle が repo.maven.apache.org の 429 を避けられるよう、init script（gradle/init/acg-maven-mirror.init.gradle）にミラーを教える（ADR-121・136）
+  ACG_MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+
 jobs:
   # schedule が遅れて起きたとき、代わりの起動（Claude の定期タスクの workflow_dispatch）と 2 度流さない（ADR-059）。12 時間以内に起きていれば飛ばす
   gate:
@@ -49,6 +53,13 @@ jobs:
             17
             21
       - uses: gradle/actions/setup-gradle@v4
+      # 外側の Gradle にもミラーを先に見させる。-P の acg.mavenMirror は build の取得元に届かない（settings の mavenCentral() のまま）ので、
+      # init script（環境変数 ACG_MAVEN_MIRROR があるとき働く）を user home に置く（ADR-121・136）
+      - name: Maven のミラーの init script（ADR-136）
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp gradle/init/acg-maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - name: KSPT を KSP2 で全件流す
         run: ./gradlew :ksp-compatibility-tests:ksptKsp2Test -Pacg.kspt.k=true -Pacg.kspt.jdkHome="$JAVA_HOME_17_X64" --console=plain
       - name: Upload test reports
