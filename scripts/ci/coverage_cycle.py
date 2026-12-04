@@ -38,6 +38,17 @@ def covered_hours(version_dir: Path) -> set:
     return hours
 
 
+def next_missing(coverage: Path, versions: list, hours: int):
+    """まだ記録の無い（区画, 版）の最初の 1 つ。区画（時）の小さい順に、版は一覧の順。全部そろっていれば None。
+    毎時の job が「次に回す区画と版」を決めるのに使う（ADR-142）。"""
+    have = {v: covered_hours(coverage / v) for v in versions}
+    for hour in range(hours):
+        for v in versions:
+            if hour not in have[v]:
+                return v, hour
+    return None
+
+
 def report(coverage: Path, versions: list, hours: int) -> tuple:
     lines = []
     complete = True
@@ -57,8 +68,14 @@ def main(argv=None) -> int:
     ap.add_argument("coverage", type=Path)
     ap.add_argument("--hours", type=int, default=24)
     ap.add_argument("--versions", nargs="*")
+    ap.add_argument("--next", action="store_true", help="次に回す「<版> <区画>」を 1 行で出す（全部そろっていれば何も出さない）")
     args = ap.parse_args(argv)
     versions = args.versions or full_versions(Path(__file__).resolve().parents[2])
+    if args.next:
+        pick = next_missing(args.coverage, versions, args.hours)
+        if pick:
+            print(f"{pick[0]} {pick[1]}")
+        return 0
     complete, lines = report(args.coverage, versions, args.hours)
     print("\n".join(lines))
     if complete:
