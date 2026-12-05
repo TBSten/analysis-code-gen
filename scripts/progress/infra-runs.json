@@ -3,5 +3,13 @@
     "runId": "47492047031",
     "finishedAt": "2026-12-05T07:05:44Z",
     "reason": "Bench の 1 回目（run attempt 1、2db0462）。fixture の Kotlin 2.4.21 を plugins.gradle.org から取れず、PERF・MEM・RW-ALL-P1 の 12 件が実行の前に落ちた。同じ sha の failed jobs 再実行（07:28）では全部通った。記録に文面を残す前の分なので、ここで infra に直す（ADR-149）"
+  },
+  {
+    "runId": "47504108356",
+    "finishedAt": "2026-12-05T09:25:33Z",
+    "cases": [
+      "PERF-02"
+    ],
+    "reason": "Bench（絞り込み: PERF-02）を同じ sha・同じ tags で 2 回 dispatch した 2 回目（09:24Z）。:e2e-tests:test が FROM-CACHE になり、流していないのに 1 回目の JUnit XML が pass として記録された（results.tsv の行も無い）。ビルドキャッシュを使わない直しは ADR-149"
   }
 ]

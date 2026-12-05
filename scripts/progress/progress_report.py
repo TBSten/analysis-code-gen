@@ -240,13 +240,18 @@ INFRA_OVERRIDES = Path(__file__).with_name("infra-runs.json")
 def apply_infra_overrides(runs: list[dict], overrides: list[dict]) -> list[dict]:
     """収集の時点で文面から見分けられなかった「実行されなかった回」を、記録（runId と finishedAt）で指定して直す（ADR-149）。
 
-    指定した記録の fail をすべて infra にする（pass・skip はそのまま）。progress-data は手で直さないので、直しはここに残す。
+    指定した記録の fail をすべて infra にする（pass・skip はそのまま）。`cases` に ID を並べたときは、その ID だけ
+    pass・fail のどちらも infra にする（ビルドキャッシュから前回の結果が戻っただけで、流していない pass など）。
+    progress-data は手で直さないので、直しはここに残す。
     """
-    keys = {(str(o["runId"]), o["finishedAt"]) for o in overrides}
+    by_key = {(str(o["runId"]), o["finishedAt"]): o.get("cases") for o in overrides}
     out = []
     for r in runs:
-        if (str(r.get("runId")), r.get("finishedAt")) in keys:
-            r = {**r, "cases": {k: ("infra" if v == "fail" else v) for k, v in r["cases"].items()}}
+        key = (str(r.get("runId")), r.get("finishedAt"))
+        if key in by_key:
+            ids = by_key[key]
+            r = {**r, "cases": {k: ("infra" if (v in ("pass", "fail") if ids and k in ids else v == "fail" and not ids) else v)
+                                for k, v in r["cases"].items()}}
         out.append(r)
     return out
 

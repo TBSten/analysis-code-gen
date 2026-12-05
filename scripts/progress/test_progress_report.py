@@ -164,6 +164,12 @@ class AuxStateTest(unittest.TestCase):
         self.assertEqual(got[1]["cases"], {"B-01": "fail"})
         self.assertEqual(recs[0]["cases"]["B-01"], "fail")  # 元の記録は書き換えない
 
+    def test_override_with_case_ids_marks_only_those_as_infra(self) -> None:
+        # ビルドキャッシュから前回の結果が戻っただけの pass（流していない）を、ID を指定して infra にする
+        recs = [run("8", {"B-01": "pass", "B-02": "pass", "B-03": "fail"}, hours_ago=1, workflow="bench")]
+        got = pr.apply_infra_overrides(recs, [{"runId": "8", "finishedAt": recs[0]["finishedAt"], "cases": ["B-01", "B-03"], "reason": "x"}])
+        self.assertEqual(got[0]["cases"], {"B-01": "infra", "B-02": "pass", "B-03": "infra"})
+
     def test_ci_result_wins_when_ci_ran_the_case(self) -> None:
         ci = [run(str(i), {"A-01": "fail"}, hours_ago=3 - i) for i in range(3)]
         aux = [self.aux(str(i), {"A-01": "pass"}, hours_ago=3 - i) for i in range(3)]
