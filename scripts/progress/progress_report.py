@@ -76,14 +76,39 @@ def deliverable_of(case_id: str) -> str | None:
 # ---------------------------------------------------------------- collect
 
 
+# 「ケースが実行されなかった」ことを示す失敗の文面（ADR-149）。fixture のビルドが、リモートのリポジトリから
+# 依存・プラグインを取れずに落ちたもの。ケース自身の期待（KSP2 比・ヒープ・生成物）を確かめる前に落ちているので、
+# 性能や正しさで「負けた」とは数えない。文面は狭く取る（リモートの URL を探して無かった・ネットワークの失敗だけ）。
+# ローカルのリポジトリ（file:）で見つからない、assert の失敗、生成物が空などは、本物の失敗なので含めない
+INFRA_FAILURE_PATTERNS = [
+    # 「Could not find X. Searched in the following locations: - https://…」（Plugin Portal・Maven Central が一時的に無いと返した）
+    re.compile(r"Could not find \S+\.\s+Searched in the following locations:\s*- https?://"),
+    re.compile(r"Could not (?:GET|HEAD) '?https?://"),
+    re.compile(r"Received status code (?:429|5\d\d) from server"),
+    re.compile(r"(?:Read|Connect) timed out"),
+    re.compile(r"Connection reset|UnknownHostException|Remote host terminated the handshake"),
+]
+
+
+def is_infra_failure(tc: ET.Element) -> bool:
+    """失敗した testcase の文面が、リモートの取得失敗（INFRA_FAILURE_PATTERNS）か。"""
+    for el in list(tc.findall("failure")) + list(tc.findall("error")):
+        text = (el.get("message") or "") + "\n" + (el.text or "")
+        if any(p.search(text) for p in INFRA_FAILURE_PATTERNS):
+            return True
+    return False
+
+
 def collect_junit(dirs: list[Path]) -> dict[str, str]:
-    """JUnit XML を読み、ケース ID → pass / fail / skip を返す。
+    """JUnit XML を読み、ケース ID → pass / fail / infra / skip を返す。
 
     1 回の実行の中に同じケースが何度出ても（Kotlin の matrix・1 ケース複数テスト）、
     1 つでも失敗なら fail、失敗が無く 1 つでも通れば pass、全部 skip なら skip。
+    infra は「実行されなかった」失敗（リモートの取得失敗。INFRA_FAILURE_PATTERNS）。本物の失敗（fail）があれば fail が勝ち、
+    infra と pass が混ざれば infra（全部は確かめられていない）。
     """
     result: dict[str, str] = {}
-    rank = {"skip": 0, "pass": 1, "fail": 2}
+    rank = {"skip": 0, "pass": 1, "infra": 2, "fail": 3}
     for d in dirs:
         for f in sorted(d.rglob("*.xml")) if d.exists() else []:
             try:
@@ -95,7 +120,7 @@ def collect_junit(dirs: list[Path]) -> dict[str, str]:
                 if not m:
                     continue
                 if tc.find("failure") is not None or tc.find("error") is not None:
-                    st = "fail"
+                    st = "infra" if is_infra_failure(tc) else "fail"
                 elif tc.find("skipped") is not None:
                     st = "skip"
                 else:
@@ -166,7 +191,7 @@ def cmd_collect(a: argparse.Namespace) -> int:
     }
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(record, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
-    counts = {k: sum(1 for v in cases.values() if v == k) for k in ("pass", "fail", "skip")}
+    counts = {k: sum(1 for v in cases.values() if v == k) for k in ("pass", "fail", "infra", "skip")}
     print(f"{a.out}: ケース {len(cases)} 件（{counts}）")
     return 0
 
@@ -209,6 +234,28 @@ def load_runs_from_ref(ref: str, repo: Path) -> list[dict]:
     return runs
 
 
+INFRA_OVERRIDES = Path(__file__).with_name("infra-runs.json")
+
+
+def apply_infra_overrides(runs: list[dict], overrides: list[dict]) -> list[dict]:
+    """収集の時点で文面から見分けられなかった「実行されなかった回」を、記録（runId と finishedAt）で指定して直す（ADR-149）。
+
+    指定した記録の fail をすべて infra にする（pass・skip はそのまま）。`cases` に ID を並べたときは、その ID だけ
+    pass・fail のどちらも infra にする（ビルドキャッシュから前回の結果が戻っただけで、流していない pass など）。
+    progress-data は手で直さないので、直しはここに残す。
+    """
+    by_key = {(str(o["runId"]), o["finishedAt"]): o.get("cases") for o in overrides}
+    out = []
+    for r in runs:
+        key = (str(r.get("runId")), r.get("finishedAt"))
+        if key in by_key:
+            ids = by_key[key]
+            r = {**r, "cases": {k: ("infra" if (v in ("pass", "fail") if ids and k in ids else v == "fail" and not ids) else v)
+                                for k, v in r["cases"].items()}}
+        out.append(r)
+    return out
+
+
 def parse_time(s: str) -> dt.datetime:
     return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
 
@@ -226,14 +273,18 @@ def case_states(cases: list[Case], ci_runs: list[dict], aux_runs: list[dict] | N
     CI がそのケースを skip し続けている（種別 B・OS 別。CI では走らせない作り）ときだけ、
     走らせる定期実行 aux_runs（Bench・Nightly）の直近 PASS_WINDOW 回（そのケースを走らせた実行だけ）で同じ規則を当てる。
     最新の実行が AUX_MAX_AGE より古いときは unconfirmed（ADR-123）。
+
+    リモートの取得失敗でケースが実行されなかった回（"infra"。ADR-149）は、窓に数えない（pass にも fail にもせず、
+    その回が無かったものとして、さらに前の回を窓に入れる）。基準は緩めない: 実行して負けた回（fail）は今までどおり数える。
     """
-    recent = sorted(ci_runs, key=lambda r: r["finishedAt"])[-PASS_WINDOW:]
+    ci_sorted = sorted(ci_runs, key=lambda r: r["finishedAt"])
     aux = sorted(aux_runs or [], key=lambda r: r["finishedAt"])
     out = {}
     for c in cases:
         if c.status != "enabled":
             out[c.id] = c.status
             continue
+        recent = [r for r in ci_sorted if r["cases"].get(c.id) != "infra"][-PASS_WINDOW:]
         res = [r["cases"].get(c.id) for r in recent]
         skipped_by_ci = "skip" in res and not any(x in ("pass", "fail") for x in res)
         if skipped_by_ci:
@@ -484,6 +535,8 @@ def cmd_report(a: argparse.Namespace) -> int:
     prev = json.loads(Path(a.prev).read_text(encoding="utf-8")) if a.prev and Path(a.prev).exists() else {}
     cases = read_cases(repo / "quality/test-cases.csv", repo / "quality/case-status.csv")
     runs = load_runs_from_dir(Path(a.runs_dir)) if a.runs_dir else load_runs_from_ref(a.data_ref, repo)
+    if INFRA_OVERRIDES.exists():
+        runs = apply_infra_overrides(runs, json.loads(INFRA_OVERRIDES.read_text(encoding="utf-8")))
     now = dt.datetime.fromisoformat(a.now) if a.now else dt.datetime.now(JST)
     if now.tzinfo is None:
         now = now.replace(tzinfo=JST)
