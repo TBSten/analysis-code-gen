@@ -193,7 +193,23 @@ internal class AaSession private constructor(
             packageFactory().truncate(basePackageProviders)
         }
         dropCaches()
+        clearStubReferences()
         return true
+    }
+
+    // EXPERIMENT: 持ち越した KtFile の stub（SoftReference）を手で外し、使用量がどれだけ減るか見る
+    private fun clearStubReferences() {
+        val treesField = com.intellij.psi.impl.source.PsiFileImpl::class.java.getDeclaredField("myTrees").apply { isAccessible = true }
+        var cleared = 0
+        kotlinFiles.values.flatten().forEach { f ->
+            val trees = treesField.get(f) ?: return@forEach
+            val stubField = trees.javaClass.getDeclaredField("myStub").apply { isAccessible = true }
+            (stubField.get(trees) as? java.lang.ref.Reference<*>)?.let {
+                it.clear()
+                cleared++
+            }
+        }
+        System.err.println("ACG_EXP cleared stub refs: $cleared")
     }
 
     /** 環境の中でソースを更新した回数。増えるほど provider が重なるので、上限を超えたら作り直す（ADR-143）。 */
