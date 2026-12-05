@@ -2,6 +2,7 @@ package me.tbsten.analysis.code.gen.gradle
 
 import java.io.File
 import java.net.URLClassLoader
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * エンジンと AA の ClassLoader を、daemon の中で次のビルドにも使い回す（CCH-04、ADR-084）。
@@ -14,6 +15,7 @@ import java.net.URLClassLoader
  * - 1 つの ClassLoader を同時に使うのは 1 つの実行単位だけ。同時に動く実行単位が増えたぶんだけ ClassLoader を作り、終わったら返す
  *   （同じ単位を前に処理した ClassLoader を先に貸す。ADR-140）
  * - 使い終わって空いているものは [MAX_IDLE] 個まで、[IDLE_LIMIT_MILLIS] を過ぎたものは捨てる
+ * - ClassLoader を新しく作ったときは、エンジンが読むクラスを裏のスレッドで先に読んでおく（cold start の短縮。ADR-144）
  */
 internal object EngineClassLoaderPool {
     /** 空いている ClassLoader の数の上限（AA 一式 1 つぶんのメモリが残るので小さく保つ）。 */
@@ -39,6 +41,8 @@ internal object EngineClassLoaderPool {
         var idleSince: Long = 0L,
         /** この ClassLoader が処理した実行単位。エンジンが保っている解析環境（ADR-140）はこの ClassLoader の中にあるので、同じ単位に同じものを貸す。 */
         val servedUnits: MutableSet<String> = linkedSetOf(),
+        /** 閉じたら先読みを止める。 */
+        @Volatile var closed: Boolean = false,
     )
 
     private val idle = mutableListOf<Entry>()
@@ -83,6 +87,7 @@ internal object EngineClassLoaderPool {
                     ClassLoader.getPlatformClassLoader(),
                 ),
             )
+        if (reusable == null) startPreload(entry)
         if (unitName != null) entry.servedUnits += unitName
         return Lease(entry, reused = reusable != null)
     }
@@ -100,8 +105,62 @@ internal object EngineClassLoaderPool {
     fun idleCount(): Int = synchronized(idle) { idle.size }
 
     private fun close(entry: Entry) {
+        entry.closed = true
         runCatching { entry.loader.close() }
     }
+
+    /** 先読みを止める環境変数。`false` のとき先読みしない。 */
+    internal const val PRELOAD_ENV: String = "ACG_PRELOAD"
+
+    private const val PRELOAD_RESOURCE = "engine-preload-classes.txt"
+
+    private val preloadNames: List<String> by lazy {
+        EngineClassLoaderPool::class.java
+            .getResourceAsStream(PRELOAD_RESOURCE)
+            ?.bufferedReader(Charsets.UTF_8)
+            ?.useLines { lines -> lines.map(String::trim).filter(String::isNotEmpty).toList() }
+            .orEmpty()
+    }
+
+    /** 先読みしたクラスの数（テスト用）。 */
+    @Volatile
+    internal var lastPreloadedCount: Int = 0
+
+    /**
+     * 新しい ClassLoader に、エンジンが cold start で読むクラスを裏のスレッドで定義させる。
+     *
+     * クラスの定義（jar の展開・バイトコードの検証）が cold start の大半を占め、ClassLoader は並列に読める。
+     * 本処理が先に読み始めたクラスは待つだけなので、先読みは遅くすることがない。初期化はしない（`initialize = false`）ので副作用も無い。
+     * 速度を落とさないよう、スレッドは少数・低優先度・daemon にする。
+     */
+    private fun startPreload(entry: Entry) {
+        if (System.getenv(PRELOAD_ENV)?.equals("false", ignoreCase = true) == true) return
+        val names = preloadNames
+        if (names.isEmpty()) return
+        // ⭐️ CPU が 1 つしかないときは奪い合いになるので先読みしない
+        val threads = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(0, MAX_PRELOAD_THREADS)
+        if (threads == 0) return
+        val next = AtomicInteger(0)
+        val done = AtomicInteger(0)
+        repeat(threads) { index ->
+            Thread {
+                while (!entry.closed) {
+                    val i = next.getAndIncrement()
+                    if (i >= names.size) break
+                    // 無い・読めないクラスは本処理が必要になったときに分かるので、ここでは捨てる
+                    runCatching { Class.forName(names[i], false, entry.loader) }
+                    done.incrementAndGet()
+                }
+                lastPreloadedCount = done.get()
+            }.apply {
+                name = "acg-engine-preload-$index"
+                isDaemon = true
+                priority = Thread.MIN_PRIORITY
+            }.start()
+        }
+    }
+
+    private const val MAX_PRELOAD_THREADS = 3
 
     private fun release(
         entry: Entry,
