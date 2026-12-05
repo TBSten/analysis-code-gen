@@ -99,7 +99,14 @@ internal class SessionCache(
                             stamp
                     }.keys
 
-            val changed = idle.filter { changedEntries(it).isNotEmpty() }
+            // ⭐️ ほかの実行単位のセッションが、プロジェクト依存の出力ディレクトリ（main の classes など）だけで「変わった」ときは、ここでは触らない。
+            // その出力は、別のタスク（compileKotlin）が走る前後で一時的に無い・空になり（`clean` のあと）、その実行単位が借りるときには元の中身に戻る。
+            // 借りる側が見れば足りるので、いま閉じると、関係の無い実行単位のセッションが毎回捨てられ、作り直しになる
+            val changed =
+                idle.filter { e ->
+                    val paths = changedEntries(e)
+                    paths.isNotEmpty() && (e.key == key || paths.any { !isProjectOutputDirectory(it, e.key.rootDir) })
+                }
             if (changed.isNotEmpty()) {
                 // ⭐️ jar の目次は全環境で共有され、最後の 1 つが閉じるまで捨てられないので、古い目次が新しいセッションに残らないようにする。
                 // 変わったのが次のものだけなら、そのクラスパスを持つセッションだけを捨て、関係のない実行単位（依存先のプロジェクト自身など）の
@@ -233,6 +240,9 @@ internal class SessionCache(
 
         private val sourceExtensions = setOf("kt", "java", "kts")
 
+        /** まだ無い・空のクラスの出力ディレクトリの目印。 */
+        private const val EMPTY_OUTPUT_DIRECTORY = "empty-output-directory"
+
         /** [view] の実行単位の、いまのディスク上の入力。 */
         fun capture(view: ModelView): Snapshot {
             val sources = linkedMapOf<String, String>()
@@ -270,13 +280,25 @@ internal class SessionCache(
                 .normalize()
                 .startsWith(File(rootDir).absoluteFile.toPath().normalize())
 
-        /** [path] がビルドのルートの下にあるクラスの出力ディレクトリか（プロジェクト依存の出力。JDK・klib は含めない）。 */
+        /**
+         * [path] がビルドのルートの下にあるクラスの出力ディレクトリか（プロジェクト依存の出力。JDK・klib は含めない）。
+         *
+         * ⭐️ `clean` で消えて今は無いディレクトリも出力として数える。test の実行単位のクラスパスは main の出力ディレクトリを含むので、
+         * `clean` のあとは必ずこれが「変わった」ことになる。ここで出力と見なさないと、無関係な main のセッションまで巻き添えで閉じて作り直し、
+         * `clean` を挟むビルドは毎回、環境の作成と最初の問い合わせの手間（約 100〜300ms）を払う。
+         * 拡張子のあるもの（jar・klib）は、無いときも出力ではない（jar は目次を捨てる対象、klib は全部閉じる対象）。
+         */
         private fun isProjectOutputDirectory(
             path: String,
             rootDir: String,
         ): Boolean {
             val file = File(path)
-            return file.isDirectory && !File(file, "lib/modules").isFile && isUnder(file, rootDir)
+            if (!isUnder(file, rootDir)) return false
+            return if (file.exists()) {
+                file.isDirectory && !File(file, "lib/modules").isFile
+            } else {
+                file.extension.isEmpty()
+            }
         }
 
         /** [path] の目印。[rootDir] の下なら中身、外なら更新時刻と大きさ。JDK のディレクトリは `lib/modules` と `release` だけ。 */
@@ -287,18 +309,20 @@ internal class SessionCache(
             val file = File(path)
             val inBuild = isUnder(file, rootDir)
             return when {
-                !file.exists() -> "missing"
+                // ⭐️ ビルドの下の、まだ無い（`clean` のあと）か空のクラスの出力ディレクトリは同じ目印にする。Gradle は clean のあと、
+                // 空のディレクトリを作ったり作らなかったりするので、区別すると test の実行単位のクラスパス（main の出力ディレクトリ）が
+                // 毎回「変わった」ことになり、`clean` を挟むビルドで保ったセッションを使えない
+                !file.exists() -> if (inBuild && file.extension.isEmpty()) EMPTY_OUTPUT_DIRECTORY else "missing"
                 file.isFile -> if (inBuild) contentStamp(listOf(file)) else "${file.length()}:${file.lastModified()}"
                 File(file, "lib/modules").isFile ->
                     listOf(File(file, "lib/modules"), File(file, "release")).joinToString(",") { "${it.length()}:${it.lastModified()}" }
                 inBuild ->
-                    contentStamp(
-                        file
-                            .walkTopDown()
-                            .filter { it.isFile }
-                            .sortedBy { it.path }
-                            .toList(),
-                    )
+                    file
+                        .walkTopDown()
+                        .filter { it.isFile }
+                        .sortedBy { it.path }
+                        .toList()
+                        .let { files -> if (files.isEmpty()) EMPTY_OUTPUT_DIRECTORY else contentStamp(files) }
                 else -> {
                     val md = MessageDigest.getInstance("SHA-256")
                     file.walkTopDown().filter { it.isFile }.sortedBy { it.path }.forEach {

@@ -9,7 +9,7 @@
 
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/standalone/IncrementalJavaFileManager.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: ktlint で整形。パッケージ名を変更し internal にした
+// Modifications: ktlint で整形。パッケージ名を変更し internal にした。ビルドをまたいで環境を保つため、足した Java の索引を戻す reset() と、root の重複登録を避ける registeredRoots を追加した（ADR-151）
 @file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
 
 package me.tbsten.analysis.code.gen.analysis
@@ -44,6 +44,13 @@ internal class IncrementalJavaFileManager(
 ) {
     lateinit var packagePartProviders: List<JvmPackagePartProvider>
     val singleJavaFileRoots = mutableListOf<JavaRoot>()
+
+    /** [initialize] の直後の状態（[reset] で戻す先）。 */
+    private var baseIndexCount = 0
+    private var baseSingleJavaFileRoots = 0
+
+    /** すでに Java のクラスパスに足した root。同じ root を毎ビルド足し直して増えないようにする（[reset] で戻しても root 自体は残す）。 */
+    private val registeredRoots = HashSet<com.intellij.openapi.vfs.VirtualFile>()
 
     fun initialize(
         modules: List<KaModule>,
@@ -93,8 +100,10 @@ internal class IncrementalJavaFileManager(
                     //   1) create [PsiPackage] as a package resolution result; and
                     //   2) find directories by package name.
                     // With both supports, annotations defined in package-info.java can be properly propagated.
-                    javaFileManager.addToClasspath(javaRoot.file)
-                    corePackageIndex.addToClasspath(javaRoot.file)
+                    if (registeredRoots.add(javaRoot.file)) {
+                        javaFileManager.addToClasspath(javaRoot.file)
+                        corePackageIndex.addToClasspath(javaRoot.file)
+                    }
                 } else {
                     environment.addSourcesToClasspath(javaRoot.file)
                 }
@@ -117,6 +126,46 @@ internal class IncrementalJavaFileManager(
             true,
             null,
         )
+        baseIndexCount = indicesOf(rootsIndex)?.size ?: 0
+        baseSingleJavaFileRoots = singleJavaFileRoots.size
+    }
+
+    /**
+     * [add] で足した Java の生成物の索引を外し、[initialize] の直後の状態に戻す（ビルドをまたいで環境を保つとき。ADR-140・151）。
+     *
+     * 足すのは次の 3 つで、いまの root 索引の末尾・単独ファイルの root・クラス名のキャッシュを戻す。
+     * クラスパスに足した root（生成物の Java の置き場）は残す。ディレクトリの中身はその都度ファイルシステムから読むので、
+     * 次のビルドで中身が違っても（無くなっても）古い結果は返さない。
+     * 戻せなかった（Kotlin の版で内部の形が違う）ときは false を返し、呼び出し側がセッションを閉じる。
+     */
+    fun reset(): Boolean {
+        val indices = indicesOf(rootsIndex) ?: return false
+        if (indices.size < baseIndexCount) return false
+        val project = environment.project
+        val javaFileManager = project.getService(JavaFileManager::class.java) as KotlinCliJavaFileManagerImpl
+        return try {
+            while (indices.size > baseIndexCount) indices.removeAt(indices.size - 1)
+            while (singleJavaFileRoots.size > baseSingleJavaFileRoots) singleJavaFileRoots.removeAt(singleJavaFileRoots.size - 1)
+            javaFileManager.initialize(
+                rootsIndex,
+                packagePartProviders,
+                SingleJavaFileRootsIndex(singleJavaFileRoots),
+                true,
+                null,
+            )
+            // 前のビルドの Java のクラスを覚えたままにしない（生成物の Java が次のビルドでは無いこともある）
+            for (name in listOf("topLevelClassesCache", "binaryCache")) {
+                val field = KotlinCliJavaFileManagerImpl::class.java.getDeclaredField(name).apply { isAccessible = true }
+                (field.get(javaFileManager) as MutableMap<*, *>).clear()
+            }
+            true
+        } catch (_: ReflectiveOperationException) {
+            false
+        } catch (_: ClassCastException) {
+            false
+        } catch (_: RuntimeException) {
+            false
+        }
     }
 
     fun add(sourceFiles: Set<PsiJavaFile>) {
@@ -152,8 +201,10 @@ internal class IncrementalJavaFileManager(
                     //   1) create [PsiPackage] as a package resolution result; and
                     //   2) find directories by package name.
                     // With both supports, annotations defined in package-info.java can be properly propagated.
-                    javaFileManager.addToClasspath(javaRoot.file)
-                    corePackageIndex.addToClasspath(javaRoot.file)
+                    if (registeredRoots.add(javaRoot.file)) {
+                        javaFileManager.addToClasspath(javaRoot.file)
+                        corePackageIndex.addToClasspath(javaRoot.file)
+                    }
                 } else {
                     environment.addSourcesToClasspath(javaRoot.file)
                 }
@@ -169,6 +220,20 @@ internal class IncrementalJavaFileManager(
         )
     }
 }
+
+/** [JvmDependenciesDynamicCompoundIndex] が持つ索引の一覧（外すには中身を直接触るしかない）。無ければ null。 */
+@Suppress("UNCHECKED_CAST")
+private fun indicesOf(index: JvmDependenciesDynamicCompoundIndex): MutableList<Any?>? =
+    try {
+        JvmDependenciesDynamicCompoundIndex::class.java
+            .getDeclaredField("indices")
+            .apply { isAccessible = true }
+            .get(index) as? MutableList<Any?>
+    } catch (_: ReflectiveOperationException) {
+        null
+    } catch (_: RuntimeException) {
+        null
+    }
 
 private fun getDefaultJdkModuleRoots(
     javaModuleFinder: CliJavaModuleFinder,

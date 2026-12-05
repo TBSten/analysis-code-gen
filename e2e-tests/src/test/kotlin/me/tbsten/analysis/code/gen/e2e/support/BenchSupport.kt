@@ -124,27 +124,39 @@ internal fun measurePaired(
     }
     subject.prepare()
     baseline.prepare()
-    try {
-        repeat(warmup) {
-            baseline.run()
-            subject.run()
-        }
-        val subjectSamples = mutableListOf<Long>()
-        val baselineSamples = mutableListOf<Long>()
-        repeat(runs) { i ->
-            if (i % 2 == 0) {
-                baselineSamples += timed(baseline)
-                subjectSamples += timed(subject)
-            } else {
-                subjectSamples += timed(subject)
-                baselineSamples += timed(baseline)
+    val result =
+        try {
+            repeat(warmup) {
+                baseline.run()
+                subject.run()
             }
+            val subjectSamples = mutableListOf<Long>()
+            val baselineSamples = mutableListOf<Long>()
+            repeat(runs) { i ->
+                if (i % 2 == 0) {
+                    baselineSamples += timed(baseline)
+                    subjectSamples += timed(subject)
+                } else {
+                    subjectSamples += timed(subject)
+                    baselineSamples += timed(baseline)
+                }
+            }
+            Timing(subject.label, subjectSamples) to Timing(baseline.label, baselineSamples)
+        } catch (e: Throwable) {
+            // ⭐️ 計測が落ちたときの finish の失敗は、元の失敗に添える（上書きしない）。
+            // PERF-04 の finish は「生成物が 5 段そろっているか」を確かめるので、ビルドが途中で落ちると必ず空で失敗し、
+            // 本当の原因（依存を取れなかった、など）を隠していた。元の文面が見えれば、取得失敗は進捗の集計が infra と見分けられる（ADR-149）
+            runCatching { subject.finish() }.onFailure(e::addSuppressed)
+            runCatching { baseline.finish() }.onFailure(e::addSuppressed)
+            throw e
         }
-        return Timing(subject.label, subjectSamples) to Timing(baseline.label, baselineSamples)
-    } finally {
+    // 計測が終わったあとの finish の失敗（生成物の確認など）は、そのままケースの失敗にする
+    try {
         subject.finish()
+    } finally {
         baseline.finish()
     }
+    return result
 }
 
 /**
