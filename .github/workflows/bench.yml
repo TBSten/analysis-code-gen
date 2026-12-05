@@ -7,7 +7,7 @@
 name: Bench
 
 # ⭐️ 絞り込み（tags あり）の dispatch は表示名に「絞り込み」を入れる。gate が数えないようにするため（ADR-146）
-run-name: ${{ github.event.inputs.tags && format('Bench（絞り込み: {0}）', github.event.inputs.tags) || 'Bench' }}
+run-name: "${{ github.event.inputs.tags && format('Bench（絞り込み: {0}）', github.event.inputs.tags) || 'Bench' }}"
 
 on:
   # schedule は default branch（main）のファイルだけが効く。動かないときは .github/CI.md「schedule が動かないとき」
