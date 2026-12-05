@@ -115,7 +115,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-  # e2e-tests のテストクラスを 4 個に分け、Kotlin ごとに並列に流す（ci.yml の e2e と同じ。ACG-86、ADR-106・137）。
+  # e2e-tests のテストクラスを 6 個に分け、Kotlin ごとに並列に流す（ci.yml の e2e と同じ。ACG-86、ADR-106・137）。
   # 分割を増やすときは matrix.shard と -Pacg.testShard の n を一緒に変える
   e2e:
     needs: plan
@@ -125,8 +125,8 @@ jobs:
       fail-fast: false
       matrix:
         kotlin: ${{ fromJSON(needs.plan.outputs.kotlin) }}
-        shard: [0, 1, 2, 3]
-    name: linux e2e (Kotlin ${{ matrix.kotlin }}, ${{ matrix.shard }}/4)
+        shard: [0, 1, 2, 3, 4, 5]
+    name: linux e2e (Kotlin ${{ matrix.kotlin }}, ${{ matrix.shard }}/6)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -153,9 +153,9 @@ jobs:
         run: |
           mkdir -p "$HOME/.gradle/init.d"
           cp gradle/init/acg-maven-mirror.init.gradle "$HOME/.gradle/init.d/"
-      - name: e2e-tests（分割 ${{ matrix.shard }}/4）
+      - name: e2e-tests（分割 ${{ matrix.shard }}/6）
         timeout-minutes: 36
-        run: ACG_MEM_LOG="$RUNNER_TEMP/mem.log" python3 scripts/ci/run_with_watchdog.py 2100 -- ./gradlew :e2e-tests:test -Pacg.kotlin=${{ matrix.kotlin }} -Pacg.testShard=${{ matrix.shard }}/4 -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }} --continue --console=plain
+        run: ACG_MEM_LOG="$RUNNER_TEMP/mem.log" python3 scripts/ci/run_with_watchdog.py 2100 -- ./gradlew :e2e-tests:test -Dkotlin.daemon.options=autoshutdownIdleSeconds=60 -Pacg.kotlin=${{ matrix.kotlin }} -Pacg.testShard=${{ matrix.shard }}/6 -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }} --continue --console=plain
       - name: テストの所要時間とメモリの推移（ACG-86）
         if: always()
         run: |
