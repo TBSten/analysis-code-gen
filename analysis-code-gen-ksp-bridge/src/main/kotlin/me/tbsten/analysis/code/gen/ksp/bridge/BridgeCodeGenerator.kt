@@ -11,6 +11,8 @@ import com.intellij.psi.PsiFile
 import me.tbsten.analysis.code.gen.engine.spi.DuplicatePolicy
 import me.tbsten.analysis.code.gen.engine.spi.OutputKind
 import me.tbsten.analysis.code.gen.engine.spi.OutputSink
+import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.KSFileImpl
+import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.KSFileJavaImpl
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -28,8 +30,16 @@ import me.tbsten.analysis.code.gen.processor.Dependencies as EngineDependencies
 internal class BridgeCodeGenerator : CodeGenerator {
     private var sink: OutputSink? = null
 
-    /** KSFile のパス → PSI。KSP の Dependencies をエンジンの Dependencies に写すのに使う。 */
-    private var filesByPath: Map<String, PsiFile> = emptyMap()
+    /** このラウンド（または finish）の頭のソース。 */
+    private var files: List<PsiFile> = emptyList()
+
+    /**
+     * KSFile のパス → PSI。KSP の Dependencies をエンジンの Dependencies に写すのに使う。
+     * ⭐️ KSFile から PSI を直接引けない（[psiOf] の最後の手段）ときだけ、初めて使うときに作る（ラウンドごとに全ファイルのパスを求めない。ADR-145）
+     */
+    private var filesByPathCache: Map<String, PsiFile>? = null
+    private val filesByPath: Map<String, PsiFile>
+        get() = filesByPathCache ?: files.associateBy { it.pathKey() }.also { filesByPathCache = it }
 
     private val opened = hashSetOf<String>()
 
@@ -53,7 +63,8 @@ internal class BridgeCodeGenerator : CodeGenerator {
         files: List<PsiFile>,
     ) {
         sink = output
-        filesByPath = files.associateBy { it.pathKey() }
+        this.files = files
+        filesByPathCache = null
         openedThisRound.clear()
         writtenThisRound.clear()
         rewritable.clear()
@@ -210,7 +221,12 @@ internal class BridgeCodeGenerator : CodeGenerator {
         return if (aggregating) EngineDependencies.aggregating(files) else EngineDependencies.isolating(files)
     }
 
-    private fun psiOf(file: KSFile): PsiFile? = filesByPath[file.filePath]
+    private fun psiOf(file: KSFile): PsiFile? =
+        when (file) {
+            is KSFileImpl -> file.ktFileSymbol.psi as? PsiFile
+            is KSFileJavaImpl -> file.psi
+            else -> filesByPath[file.filePath]
+        }
 
     private companion object {
         fun pathOf(

@@ -16,13 +16,14 @@
  */
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/ResolverAAImpl.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: パッケージ名を変更。AA 2.4.21 で mapToJvmType().descriptor が使えないため拡張関数 mapToJvmTypeDescriptor() に置き換えた。commonMain の SourceSet でも JVM の Compilation なら JVM として扱う（compilationPlatform・effectivePlatform、ADR-107）
+// Modifications: パッケージ名を変更。AA 2.4.21 で mapToJvmType().descriptor が使えないため拡張関数 mapToJvmTypeDescriptor() に置き換えた。commonMain の SourceSet でも JVM の Compilation なら JVM として扱う（compilationPlatform・effectivePlatform、ADR-107）。packageInfoFiles は KSFile を作らずファイル名で選ぶ（ADR-145）
 @file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
 
 package me.tbsten.analysis.code.gen.ksp.bridge.impl
 
 import com.google.devtools.ksp.ApiFeatures
 import me.tbsten.analysis.code.gen.ksp.bridge.InternalKSPException
+import me.tbsten.analysis.code.gen.ksp.bridge.BridgeLazyKSFileList
 import me.tbsten.analysis.code.gen.ksp.bridge.InternalKSPException.Companion.render
 import com.google.devtools.ksp.KspExperimental
 import com.google.devtools.ksp.buildApiFeatures
@@ -235,7 +236,10 @@ class ResolverAAImpl(
     val javaFileManager = project.getService(JavaFileManager::class.java) as KotlinCliJavaFileManagerImpl
     private val classBinaryCache = ClsKotlinBinaryClassCache()
     private val packageInfoFiles by lazyMemoizedSequence {
-        allKSFiles.filter { it.fileName == "package-info.java" }.asSequence()
+        // ⭐️ ファイル名は KSFile を作らずに分かる（ADR-145）
+        (allKSFiles as? BridgeLazyKSFileList)
+            ?.let { lazy -> lazy.indices.filter { lazy.fileNameAt(it) == "package-info.java" }.map { lazy[it] }.asSequence() }
+            ?: allKSFiles.filter { it.fileName == "package-info.java" }.asSequence()
     }
 
     // TODO: fix in upstream for builtin types.
