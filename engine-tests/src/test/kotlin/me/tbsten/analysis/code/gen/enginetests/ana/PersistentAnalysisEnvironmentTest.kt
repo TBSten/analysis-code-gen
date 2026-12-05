@@ -10,6 +10,8 @@ import me.tbsten.analysis.code.gen.analysis.SourceChangeSet
 import me.tbsten.analysis.code.gen.analysis.SourceFileId
 import me.tbsten.analysis.code.gen.analysis.StandaloneAnalysisEnvironmentFactory
 import me.tbsten.analysis.code.gen.enginetests.support.EngineProject
+import me.tbsten.analysis.code.gen.enginetests.support.EngineSourceSet
+import me.tbsten.analysis.code.gen.model.ProjectModel
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
 import me.tbsten.analysis.code.gen.testfoundation.IntegrationSpec
 import org.jetbrains.kotlin.analysis.api.analyze
@@ -236,6 +238,45 @@ class PersistentAnalysisEnvironmentTest : IntegrationSpec({
             }
         }
         recreated shouldBe true
+    }
+
+    "clean で一時的に消える・空になる出力ディレクトリは、ほかの実行単位のセッションを捨てる理由にしない（ADR-151）" {
+        // main の出力ディレクトリ（build/classes/kotlin/main）をクラスパスに持つ「test」と、持たない「main」。
+        // `clean` は main の出力を消し、test の実行単位が借りる前に compileKotlin が同じ中身で作り直す
+        val project = EngineProject(listOf(EngineSourceSet("main"), EngineSourceSet("test")))
+        project.kotlin("a/User.kt", "package a\nclass User")
+        val classes = project.root.resolve("build/classes/kotlin/main")
+
+        fun model(): ProjectModel {
+            val base = project.model()
+            val withClasses = base.compilations.map { if (it.name == "test") it.copy(classpath = it.classpath + classes.path) else it }
+            return base.copy(compilations = withClasses)
+        }
+
+        fun origin(unit: String): String = StandaloneAnalysisEnvironmentFactory.persistent().create(model(), unit).use { it.sessionOrigin }
+
+        fun compile() {
+            classes.resolve("a").mkdirs()
+            classes.resolve("a/User.class").writeText("same bytes")
+        }
+        compile()
+        origin("main") shouldBe "created (保っている環境が無い)"
+        origin("test") shouldBe "created (保っている環境が無い)"
+
+        // clean: 出力が消える。main を借りても test の保持セッションは巻き込まれず、main は使い回せる
+        classes.deleteRecursively()
+        origin("main") shouldBe "reused"
+        // 空のディレクトリが作られても同じ（Gradle は clean のあとに空のディレクトリを作ることがある）
+        classes.mkdirs()
+        origin("main") shouldBe "reused"
+        // compileKotlin が同じ中身で作り直す。test は借りるときに元の中身に戻っているので使い回せる
+        compile()
+        origin("test") shouldBe "reused"
+
+        // 中身が本当に変わったら、その実行単位は作り直す（main には関係ない）
+        classes.resolve("a/User.class").writeText("different bytes")
+        origin("main") shouldBe "reused"
+        origin("test") shouldBe "created (クラスパスが変わった)"
     }
 
     "変更・削除を含む applyChanges をした環境と、失敗した環境は、次のビルドに持ち越さない" {

@@ -7,6 +7,7 @@ import datetime as dt
 import json
 import sys
 import tempfile
+from xml.sax.saxutils import escape
 import textwrap
 import unittest
 from pathlib import Path
@@ -77,6 +78,22 @@ class CollectTest(unittest.TestCase):
             got = pr.collect_junit([d])
         self.assertEqual(got, {"PERF-02": "infra", "PERF-03": "fail", "PERF-04": "fail", "PERF-05": "infra", "PERF-06": "infra",
                                "PERF-07": "infra", "PERF-08": "fail", "PERF-09": "infra"})
+
+    def test_masked_infra_failure_is_found_through_suppressed(self) -> None:
+        # PERF-04 の finish（生成物が 5 段そろっているか）は、ビルドが落ちると必ず「空」で失敗し、元の失敗を隠していた。
+        # measurePaired が元の失敗に finish の失敗を添える（Suppressed）ようにしたので、元の取得失敗の文面で infra と分かる
+        masked = (
+            "org.gradle.testkit.runner.UnexpectedBuildFailure: Unexpected build execution failure\n"
+            "    > Could not GET 'https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/x/2.4.21/x-2.4.21.pom'.\n"
+            "       > Received status code 429 from server: Too Many Requests\n"
+            "    Suppressed: org.opentest4j.AssertionFailedError: expected:<[A]> but was:<[]>\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "a.xml").write_text(
+                f'<testsuite><testcase name="[PERF-04] c"><failure message="x">{escape(masked)}</failure></testcase></testsuite>', encoding="utf-8")
+            got = pr.collect_junit([d])
+        self.assertEqual(got, {"PERF-04": "infra"})
 
     def test_collect_command_writes_record(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
