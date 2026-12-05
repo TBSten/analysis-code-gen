@@ -34,6 +34,30 @@ private fun AnalysisEnvironment.superclassOf(className: String): String? =
             .firstOrNull { it != "kotlin.Any" }
     }
 
+private fun AnalysisEnvironment.classExists(className: String): Boolean = analyze(sourceModule(MAIN)) { findClass(cid(className)) != null }
+
+/** [pkg] の [name] という空のクラスだけを持つ jar を [jar] に書く（JDK のコンパイラで作る）。 */
+private fun writeJarWithClass(
+    jar: java.io.File,
+    pkg: String,
+    name: String,
+) {
+    val work =
+        java.nio.file.Files
+            .createTempDirectory("acg-jar")
+            .toFile()
+    val source = work.resolve("$pkg/$name.java").apply { parentFile.mkdirs() }
+    source.writeText("package $pkg; public class $name {}")
+    val compiler = javax.tools.ToolProvider.getSystemJavaCompiler()
+    check(compiler.run(null, null, null, "-d", work.path, source.path) == 0) { "javac が失敗した" }
+    java.util.jar.JarOutputStream(jar.outputStream()).use { out ->
+        out.putNextEntry(java.util.jar.JarEntry("$pkg/$name.class"))
+        out.write(work.resolve("$pkg/$name.class").readBytes())
+        out.closeEntry()
+    }
+    work.deleteRecursively()
+}
+
 private val GENERATED = SourceFileId("build/analysisCodeGen/staging/main/kotlin/a/Base.kt")
 
 private fun AnalysisEnvironment.addBase(content: String) {
@@ -67,38 +91,151 @@ class PersistentAnalysisEnvironmentTest : IntegrationSpec({
         }
     }
 
-    "ソースが変わった・消えた・増えたときは作り直して、新しい中身で解析する" {
+    "Kotlin のソースが変わった・消えた・増えたときは、環境を作り直さず中で更新して、新しい中身で解析する（ADR-143）" {
         val project = EngineProject()
         project.kotlin("a/User.kt", "package a\nclass User : Base()")
-        project.kotlin("a/Other.kt", "package a\nclass Other")
+        project.kotlin("a/Other.kt", "package a\nopen class Other")
         project.kotlin("a/Base0.kt", "package a\nopen class Base")
         val factory = StandaloneAnalysisEnvironmentFactory.persistent()
-        var previous: Any? = null
 
-        fun run(block: (AnalysisEnvironment) -> Unit) {
+        fun run(block: (AnalysisEnvironment) -> Unit): Pair<Any, String> {
             factory.create(project.model(), "main").use { env ->
-                if (previous != null) env.project shouldBe env.project
-                previous = env.project
                 block(env)
+                return env.project to env.sessionOrigin
             }
         }
-        run { it.superclassOf("a.User") shouldBe "a.Base" }
-        val firstProject = previous
-        // 同じ入力: 同じセッション
-        run { }
-        previous shouldBeSameInstanceAs firstProject
-        // 変更: 作り直し。上位型が変わる
+        val (firstProject, firstOrigin) = run { it.superclassOf("a.User") shouldBe "a.Base" }
+        firstOrigin shouldBe "created (保っている環境が無い)"
+        // 同じ入力: そのまま使い回す
+        run { }.second shouldBe "reused"
+
+        // 変更: 同じセッションの中で更新する。上位型が変わる
         project.kotlin("a/User.kt", "package a\nclass User : Other()")
-        run { it.superclassOf("a.User") shouldBe "a.Other" }
-        (previous === firstProject) shouldBe false
-        val afterModify = previous
-        // 削除
+        val (afterModify, modifyOrigin) = run { it.superclassOf("a.User") shouldBe "a.Other" }
+        afterModify shouldBeSameInstanceAs firstProject
+        modifyOrigin shouldBe "updated (1 files)"
+
+        // 削除: 消えたクラスは見えず、そのファイルは一覧からも外れる
         project.delete("a/Base0.kt")
-        run { it.kotlinFiles(MAIN).map { f -> f.name } shouldBe listOf("Other.kt", "User.kt") }
-        (previous === afterModify) shouldBe false
+        val (afterDelete, _) =
+            run {
+                it.kotlinFiles(MAIN).map { f -> f.name } shouldBe listOf("Other.kt", "User.kt")
+                it.classExists("a.Base") shouldBe false
+                it.classExists("a.Other") shouldBe true
+            }
+        afterDelete shouldBeSameInstanceAs firstProject
+
         // 追加
-        project.kotlin("a/New.kt", "package a\nclass New")
-        run { it.kotlinFiles(MAIN).map { f -> f.name } shouldBe listOf("New.kt", "Other.kt", "User.kt") }
+        project.kotlin("a/New.kt", "package a\nclass New : Other()")
+        run {
+            it.kotlinFiles(MAIN).map { f -> f.name } shouldBe listOf("New.kt", "Other.kt", "User.kt")
+            it.superclassOf("a.New") shouldBe "a.Other"
+        }
+
+        // 消したファイルを別の中身で戻す（Bench の delete → revert と同じ）
+        project.kotlin("a/Base0.kt", "package a\nopen class Base : Other()")
+        val (afterRestore, _) =
+            run {
+                it.superclassOf("a.Base") shouldBe "a.Other"
+                it.classExists("a.Base") shouldBe true
+            }
+        afterRestore shouldBeSameInstanceAs firstProject
+    }
+
+    "環境の中で更新した結果は、新しく作った環境と同じになる" {
+        val project = EngineProject()
+        project.kotlin("p/A.kt", "package p\nopen class A")
+        project.kotlin("p/B.kt", "package p\nclass B : A()")
+        project.kotlin("q/C.kt", "package q\nclass C")
+        val persistent = StandaloneAnalysisEnvironmentFactory.persistent()
+        val fresh = StandaloneAnalysisEnvironmentFactory()
+        persistent.create(project.model(), "main").close()
+
+        fun snapshotOf(env: AnalysisEnvironment): Map<String, String?> =
+            listOf("p.A", "p.B", "p.D", "q.C", "q.E").associateWith { name ->
+                if (!env.classExists(name)) "(none)" else env.superclassOf(name)
+            }
+
+        // 変更・削除・追加・パッケージごと消える・パッケージが増える、を順に重ねる
+        val steps: List<() -> Unit> =
+            listOf(
+                { project.kotlin("p/B.kt", "package p\nclass B") },
+                { project.kotlin("p/D.kt", "package p\nclass D : A()") },
+                { project.delete("q/C.kt") },
+                { project.kotlin("q/E.kt", "package q\nclass E") },
+                { project.kotlin("p/A.kt", "package p\nopen class A\nclass Extra") },
+            )
+        steps.forEach { step ->
+            step()
+            val expected = fresh.create(project.model(), "main").use(::snapshotOf)
+            val actual =
+                persistent.create(project.model(), "main").use {
+                    it.sessionOrigin shouldBe "updated (1 files)"
+                    snapshotOf(it)
+                }
+            actual shouldBe expected
+        }
+    }
+
+    "クラスパスの出力ディレクトリや jar が変わったときは、それを持つ環境だけを作り直し、古い jar の目次を使わない（ADR-143）" {
+        val a = EngineProject()
+        val b = EngineProject()
+        a.kotlin("a/A.kt", "package a\nclass A")
+        b.kotlin("b/B.kt", "package b\nclass B")
+        // a のプロジェクト依存の出力（クラスのディレクトリ）と、同じ場所に作り直される jar
+        val classesDir = a.root.resolve("build/dep/classes").apply { mkdirs() }
+        classesDir.resolve("Dep.class").writeBytes(byteArrayOf(1))
+        val jar = a.root.resolve("build/dep/dep.jar")
+        jar.parentFile.mkdirs()
+        writeJarWithClass(jar, "xa", "Xa")
+
+        fun modelOfA() =
+            a.model().let { m ->
+                m.copy(compilations = m.compilations.map { c -> c.copy(classpath = c.classpath + classesDir.path + jar.path) })
+            }
+
+        fun AnalysisEnvironment.hasClass(fqn: String) = classExists(fqn)
+
+        val factory = StandaloneAnalysisEnvironmentFactory.persistent()
+        factory.create(modelOfA(), "main").use {
+            it.hasClass("xa.Xa") shouldBe true
+            it.hasClass("xb.Xb") shouldBe false
+        }
+        factory.create(b.model(), "main").close()
+
+        classesDir.resolve("Dep.class").writeBytes(byteArrayOf(2))
+        factory.create(modelOfA(), "main").use { it.sessionOrigin shouldBe "created (クラスパスが変わった)" }
+        // 関係のない b の環境は残っている
+        factory.create(b.model(), "main").use { it.sessionOrigin shouldBe "reused" }
+
+        // jar を別の中身で作り直す。a の環境だけが作り直しになり、古い jar の目次は見えない。b の環境は残る
+        writeJarWithClass(jar, "xb", "Xb")
+        factory.create(modelOfA(), "main").use {
+            it.sessionOrigin shouldBe "created (クラスパスが変わった)"
+            it.hasClass("xb.Xb") shouldBe true
+            it.hasClass("xa.Xa") shouldBe false
+        }
+        factory.create(b.model(), "main").use { it.sessionOrigin shouldBe "reused" }
+    }
+
+    "Java が変わったとき・更新が多いときは作り直す（ADR-143）" {
+        val project = EngineProject()
+        project.kotlin("a/User.kt", "package a\nclass User")
+        project.java("a/J.java", "package a; public class J {}")
+        val factory = StandaloneAnalysisEnvironmentFactory.persistent()
+        factory.create(project.model(), "main").close()
+        project.java("a/J.java", "package a; public class J { int x; }")
+        factory.create(project.model(), "main").use { it.sessionOrigin shouldBe "created (ソースが変わった)" }
+        // 何度も更新したあとは作り直して、1 つにまとめる
+        var recreated = false
+        repeat(12) { i ->
+            project.kotlin("a/User.kt", "package a\nclass User { val v$i = $i }")
+            factory.create(project.model(), "main").use { env ->
+                if (env.sessionOrigin.startsWith("created")) recreated = true
+                env.classExists("a.User") shouldBe true
+            }
+        }
+        recreated shouldBe true
     }
 
     "変更・削除を含む applyChanges をした環境と、失敗した環境は、次のビルドに持ち越さない" {

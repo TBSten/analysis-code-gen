@@ -67,6 +67,18 @@ private fun incrementalSide(
                 revert()
                 applied = false
             }
+            if (engine == SampleEngine.Bridge) {
+                // 計測のあとで、変更を当てた・戻したビルドが環境を使い回せたか（作り直したか）を build/acg/bench/environment.txt に残す（ADR-143）
+                // 直前のビルドと違う状態にしてから流す（同じ状態では UP-TO-DATE で、環境の行が出ない）
+                apply()
+                benchRunner(projectDir, engine, task).build()
+                revert()
+                traceEnvironmentReuse("$label revert", benchRunner(projectDir, engine, task))
+                apply()
+                traceEnvironmentReuse("$label apply", benchRunner(projectDir, engine, task))
+                revert()
+                benchRunner(projectDir, engine, task).build()
+            }
         },
     ) {
         if (applied) revert() else apply()

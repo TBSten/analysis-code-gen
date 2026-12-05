@@ -104,6 +104,15 @@ import org.jetbrains.kotlin.psi.KtFile
 import java.io.File
 import java.nio.file.Path
 
+/** ディスク上の Kotlin ソース 1 ファイルの変化（[AaSession.updateSources] に渡す）。[module] は SourceSet 名。 */
+internal class SourceChange(
+    val module: String,
+    val path: Path,
+    val kind: Kind,
+) {
+    enum class Kind { Added, Modified, Removed }
+}
+
 /**
  * 1 実行単位の AA Standalone のセッション（KSP2 の createAASession 相当）。
  *
@@ -176,6 +185,71 @@ internal class AaSession private constructor(
             declarationFactory().truncate(baseDeclarationProviders)
             packageFactory().truncate(basePackageProviders)
         }
+        dropCaches()
+        return true
+    }
+
+    /** 環境の中でソースを更新した回数。増えるほど provider が重なるので、上限を超えたら作り直す（ADR-143）。 */
+    var updateCount = 0
+        private set
+
+    /**
+     * ディスク上で変わった Kotlin のソースを、セッションを作り直さずに反映する（ADR-143）。最初のソースだけの状態（[resetToBase] のあと）で呼ぶ。
+     *
+     * - 変更・削除したファイルは、content scope と、いまある宣言 / パッケージの provider から外す
+     * - 変更・追加したファイルの新しい中身は、PSI を作り直して別の provider として足す
+     * - 変わっていないファイルの PSI と索引はそのまま使う（索引づくりが全件の約 3 割を占めるので、ここを省くのが目的）
+     *
+     * 反映できないとき（Java の変更・巻き戻せない状態）は false を返し、何も変えない。途中で例外になったら環境は壊れているので、呼び出し側が閉じる。
+     */
+    fun updateSources(changes: List<SourceChange>): Boolean {
+        check(!closed) { "閉じたセッションは更新できない" }
+        if (addedJavaFiles || added.isNotEmpty()) return false
+        if (changes.any { it.module !in sourceModules }) return false
+        // ⭐️ 手を付ける前に確かめる。環境にあるはずの変更・削除の対象が無いなら、状態がずれているので作り直す
+        val existing = kotlinFiles.mapValues { (_, files) -> files.associateBy { it.virtualFilePath } }
+
+        fun SourceChange.key() = path.toFile().invariantSeparatorsPath
+        for (change in changes) {
+            val known = existing.getValue(change.module).containsKey(change.key())
+            if (change.kind == SourceChange.Kind.Added && known) return false
+            if (change.kind != SourceChange.Kind.Added && !known) return false
+        }
+        val fs = StandardFileSystems.local()
+        IntelliJManager.maybeRunInWriteAction {
+            val fileManager = PsiManagerEx.getInstanceEx(project).fileManager
+            val dropped = mutableListOf<String>()
+            val upserted = mutableMapOf<String, MutableList<Path>>()
+            for (change in changes) {
+                if (change.kind != SourceChange.Kind.Added) {
+                    val old = existing.getValue(change.module).getValue(change.key())
+                    (sourceModules.getValue(change.module).contentScope as IncrementalGlobalSearchScope).removeAll(listOf(old.virtualFile))
+                    kotlinFiles.getValue(change.module).removeAll { it === old }
+                    // ⭐️ 同じパスに別の中身が書かれても読み直せるよう、PSI の記憶を外す（resetToBase と同じ）
+                    fileManager.setViewProvider(old.virtualFile, null)
+                    dropped += change.key()
+                }
+                if (change.kind != SourceChange.Kind.Removed) upserted.getOrPut(change.module) { mutableListOf() }.add(change.path)
+            }
+            declarationFactory().exclude(dropped)
+            val newKtFiles = mutableListOf<KtFile>()
+            for ((module, paths) in upserted) {
+                val scope = sourceModules.getValue(module).contentScope as IncrementalGlobalSearchScope
+                val files = kotlinFiles.getValue(module)
+                for (path in paths) {
+                    val vFile = fs.refreshAndFindFileByPath(path.toString()) ?: error("ファイルが VFS に見つからない: $path")
+                    val ktFile = psiManager.findFile(vFile) as? KtFile ?: error("Kotlin の PSI を作れない: $path")
+                    scope.addAll(listOf(vFile))
+                    files += ktFile
+                    newKtFiles += ktFile
+                }
+            }
+            if (newKtFiles.isNotEmpty()) declarationFactory().update(newKtFiles)
+            packageFactory().replaceSources(kotlinFiles.values.flatten())
+            baseDeclarationProviders = declarationFactory().size
+            basePackageProviders = packageFactory().size
+        }
+        updateCount++
         dropCaches()
         return true
     }

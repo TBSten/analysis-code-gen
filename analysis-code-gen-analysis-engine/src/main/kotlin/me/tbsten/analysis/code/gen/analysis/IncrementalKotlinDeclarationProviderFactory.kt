@@ -9,11 +9,12 @@
 
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/standalone/IncrementalKotlinDeclarationProviderFactory.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: ktlint で整形。パッケージ名を変更し internal にした。ビルドをまたいで保つための巻き戻し（truncate、ADR-140）を足した
+// Modifications: ktlint で整形。パッケージ名を変更し internal にした。ビルドをまたいで保つための巻き戻し（truncate、ADR-140）と、変更・削除したファイルを以前の provider から外す除外（ADR-143）を足した
 package me.tbsten.analysis.code.gen.analysis
 
 import com.intellij.core.CoreApplicationEnvironment
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.search.GlobalSearchScope
 import org.jetbrains.kotlin.analysis.api.KaImplementationDetail
 import org.jetbrains.kotlin.analysis.api.KaPlatformInterface
@@ -32,13 +33,29 @@ internal class IncrementalKotlinDeclarationProviderFactory(
     private val project: Project,
     private val environment: CoreApplicationEnvironment,
 ) : KotlinDeclarationProviderFactory {
-    private val staticFactories: MutableList<KotlinStandaloneDeclarationProviderFactory> = mutableListOf()
+    /** provider の元になる 1 つの索引と、そのあとで変更・削除されて見せてはいけないファイルのパス（ADR-143）。 */
+    private class Entry(
+        val factory: KotlinStandaloneDeclarationProviderFactory,
+    ) {
+        val excludedPaths: MutableSet<String> = HashSet()
+
+        fun scopeFor(scope: GlobalSearchScope): GlobalSearchScope =
+            if (excludedPaths.isEmpty()) scope else ExcludingScope(scope, excludedPaths)
+
+        fun isVisible(declaration: com.intellij.psi.PsiElement): Boolean {
+            if (excludedPaths.isEmpty()) return true
+            val file = declaration.containingFile?.virtualFile ?: return true
+            return file.path !in excludedPaths
+        }
+    }
+
+    private val staticFactories: MutableList<Entry> = mutableListOf()
 
     override fun createDeclarationProvider(
         scope: GlobalSearchScope,
         contextualModule: KaModule?,
     ): KotlinDeclarationProvider {
-        val providers = staticFactories.map { it.createDeclarationProvider(scope, contextualModule) }
+        val providers = staticFactories.map { it.factory.createDeclarationProvider(it.scopeFor(scope), contextualModule) }
         return KotlinCompositeDeclarationProvider.create(providers)
     }
 
@@ -51,7 +68,15 @@ internal class IncrementalKotlinDeclarationProviderFactory(
                 files,
                 skipBuiltins = skipBuiltIns,
             )
-        staticFactories.add(staticFactory)
+        staticFactories.add(Entry(staticFactory))
+    }
+
+    /**
+     * いまある provider から [paths] のファイルを見せないようにする（変更・削除したファイルを、環境を作り直さずに外す。ADR-143）。
+     * 変更したファイルの新しい中身は、このあとの [update] で別の provider として足す（足した provider は除外されない）。
+     */
+    fun exclude(paths: Collection<String>) {
+        staticFactories.forEach { it.excludedPaths += paths }
     }
 
     /** いまの provider の数（ラウンドの生成物を巻き戻す基準に使う）。 */
@@ -63,12 +88,24 @@ internal class IncrementalKotlinDeclarationProviderFactory(
     }
 
     fun getDirectInheritorCandidates(baseClassName: Name): Set<KtClassOrObject> =
-        staticFactories.flatMapTo(mutableSetOf()) {
-            it.getDirectInheritorCandidates(baseClassName)
+        staticFactories.flatMapTo(mutableSetOf()) { entry ->
+            entry.factory.getDirectInheritorCandidates(baseClassName).filter(entry::isVisible)
         }
 
     fun getInheritableTypeAliases(aliasedName: Name): Set<KtTypeAlias> =
-        staticFactories.flatMapTo(mutableSetOf()) {
-            it.getInheritableTypeAliases(aliasedName)
+        staticFactories.flatMapTo(mutableSetOf()) { entry ->
+            entry.factory.getInheritableTypeAliases(aliasedName).filter(entry::isVisible)
         }
+}
+
+/** [excludedPaths] のファイルを見せない scope。provider が持っている間に [excludedPaths] が増えても効く。 */
+private class ExcludingScope(
+    private val base: GlobalSearchScope,
+    private val excludedPaths: Set<String>,
+) : GlobalSearchScope(base.project) {
+    override fun contains(file: VirtualFile): Boolean = file.path !in excludedPaths && base.contains(file)
+
+    override fun isSearchInModuleContent(aModule: com.intellij.openapi.module.Module): Boolean = base.isSearchInModuleContent(aModule)
+
+    override fun isSearchInLibraries(): Boolean = base.isSearchInLibraries
 }
