@@ -5,8 +5,11 @@ import io.kotest.matchers.longs.shouldBeLessThanOrEqual
 import me.tbsten.analysis.code.gen.e2e.support.SampleEngine
 import me.tbsten.analysis.code.gen.e2e.support.benchRunner
 import me.tbsten.analysis.code.gen.e2e.support.copyFixtureDir
+import me.tbsten.analysis.code.gen.e2e.support.gcSummary
 import me.tbsten.analysis.code.gen.e2e.support.generateLarge
 import me.tbsten.analysis.code.gen.e2e.support.heap
+import me.tbsten.analysis.code.gen.e2e.support.heapHistogram
+import me.tbsten.analysis.code.gen.e2e.support.repoRoot
 import me.tbsten.analysis.code.gen.e2e.support.stopDaemons
 import me.tbsten.analysis.code.gen.testfoundation.BenchSpec
 
@@ -33,13 +36,27 @@ class MemoryBenchTest : BenchSpec({
         // 同じ TP（KSP 版）を K と B で動かす。毎回新しい daemon で、ピークを戻してから生成だけを流す
         val dir = generateLarge(files = 1000)
 
-        fun peak(engine: SampleEngine): Long {
+        // ピーク（最小の回）と、そのビルドの GC 後の使用量（持ち越しているもの）。内訳は build/acg/bench/mem03-<engine>.txt に残す
+        fun peak(engine: SampleEngine): Pair<Long, Long> {
             stopDaemons(dir)
             benchRunner(dir, engine, "clean").build()
-            return List(3) { benchRunner(dir, engine, "clean", "acgHeapReset", "acgCodegen", "acgHeap").build().heap().second }.min()
+            val runs =
+                List(3) {
+                    val runner = benchRunner(dir, engine, "clean", "acgHeapReset", "acgCodegen", "acgHeap")
+                    val result = runner.withArguments(runner.arguments + "-Pacg.heap.histogram=true").build()
+                    Triple(result.heap().second, result.heap().first, result.gcSummary() + "\n" + result.heapHistogram())
+                }
+            val best = runs.minBy { it.first }
+            val report = repoRoot.resolve("build/acg/bench")
+            report.mkdirs()
+            val peaks = runs.map { it.first }
+            val used = runs.map { it.second }
+            val text = "peak=${best.first} used=${best.second}\nall peaks=$peaks used=$used\n${best.third}\n"
+            report.resolve("mem03-${engine.name}.txt").writeText(text)
+            return best.first to best.second
         }
-        val k = peak(SampleEngine.Ksp2)
-        val b = peak(SampleEngine.Bridge)
-        withClue("ピークヒープ K=$k B=$b（バイト）") { b shouldBeLessThanOrEqual k }
+        val (k, kUsed) = peak(SampleEngine.Ksp2)
+        val (b, bUsed) = peak(SampleEngine.Bridge)
+        withClue("ピークヒープ K=$k B=$b（バイト）。ビルド後（GC 後）の使用量 K=$kUsed B=$bUsed") { b shouldBeLessThanOrEqual k }
     }
 })
