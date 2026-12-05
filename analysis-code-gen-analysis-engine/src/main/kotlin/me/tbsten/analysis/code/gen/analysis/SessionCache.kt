@@ -196,6 +196,7 @@ internal class SessionCache(
             return
         }
         KotlinCoreProjectEnvironmentManager.releaseOpenFiles()
+        System.gc() // EXPERIMENT MEM-03
         val overflow = mutableListOf<AaSession>()
         synchronized(lock) {
             // 同じ鍵が先に返されていたら、新しいほうを残す
