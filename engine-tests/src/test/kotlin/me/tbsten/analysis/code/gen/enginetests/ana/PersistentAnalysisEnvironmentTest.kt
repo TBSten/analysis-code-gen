@@ -240,6 +240,42 @@ class PersistentAnalysisEnvironmentTest : IntegrationSpec({
         recreated shouldBe true
     }
 
+    "Java の生成物を足した環境も次のビルドに持ち越せる。前のビルドの Java は見えず、同じパスの新しい Java は読み直す（ADR-151）" {
+        val project = EngineProject()
+        project.kotlin("a/Base2.kt", "package a\nopen class Base2")
+        project.kotlin("a/Base3.kt", "package a\nopen class Base3")
+        val factory = StandaloneAnalysisEnvironmentFactory.persistent()
+        val generated = SourceFileId("build/analysisCodeGen/staging/main/java/a/GenJava.java")
+
+        fun AnalysisEnvironment.addJava(content: String) {
+            applyChanges(SourceChangeSet(MAIN, mapOf(generated to content), emptyMap(), emptySet()))
+        }
+
+        val first = factory.create(project.model(), "main")
+        first.classExists("a.GenJava") shouldBe false
+        first.addJava("package a; public class GenJava extends Base2 {}")
+        first.superclassOf("a.GenJava") shouldBe "a.Base2"
+        first.javaFiles(MAIN).map { it.name } shouldBe listOf("GenJava.java")
+        val firstProject = first.project
+        first.close()
+
+        // 次のビルド: 同じセッション。前のビルドの Java は見えない。同じパスに別の中身を足すと、新しい中身で読む
+        val second = factory.create(project.model(), "main")
+        second.sessionOrigin shouldBe "reused"
+        second.project shouldBeSameInstanceAs firstProject
+        second.classExists("a.GenJava") shouldBe false
+        second.javaFiles(MAIN) shouldBe emptyList()
+        second.addJava("package a; public class GenJava extends Base3 {}")
+        second.superclassOf("a.GenJava") shouldBe "a.Base3"
+        second.close()
+
+        // さらに次のビルドで、Java を作らなかった（入力が変わって出なくなった）ときも、前の Java は残らない
+        val third = factory.create(project.model(), "main")
+        third.sessionOrigin shouldBe "reused"
+        third.classExists("a.GenJava") shouldBe false
+        third.close()
+    }
+
     "clean で一時的に消える・空になる出力ディレクトリは、ほかの実行単位のセッションを捨てる理由にしない（ADR-151）" {
         // main の出力ディレクトリ（build/classes/kotlin/main）をクラスパスに持つ「test」と、持たない「main」。
         // `clean` は main の出力を消し、test の実行単位が借りる前に compileKotlin が同じ中身で作り直す

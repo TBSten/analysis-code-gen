@@ -144,6 +144,7 @@ internal class AaSession private constructor(
         val module: String,
         val virtualFiles: List<VirtualFile>,
         val ktFiles: List<KtFile>,
+        val javaFiles: List<PsiJavaFile>,
     )
 
     private val added = mutableListOf<Added>()
@@ -151,7 +152,8 @@ internal class AaSession private constructor(
     private var basePackageProviders = 0
 
     /**
-     * Java の生成物を足したか。Java の root の索引は足すだけで外せないので、そのセッションは巻き戻して使い回せない（ADR-140）。
+     * Java の生成物を足したか。足した Java の索引は [IncrementalJavaFileManager.reset] で外してから巻き戻す（ADR-140・151）。
+     * 外せなかったとき（Kotlin の版で内部の形が違う）は、そのセッションは使い回さない。
      */
     var addedJavaFiles = false
         private set
@@ -167,17 +169,22 @@ internal class AaSession private constructor(
 
     /**
      * [addFiles] で足した生成物をすべて外し、最初のソースだけの状態に戻す（ビルドをまたいで環境を保つとき。ADR-140）。
-     * ライブラリのキャッシュ（jar の索引・klib の読み込み）は残し、ソースの解決結果だけを捨てる。Java の生成物を足していたら戻せないので false。
+     * ライブラリのキャッシュ（jar の索引・klib の読み込み）は残し、ソースの解決結果だけを捨てる。Java の生成物の索引を外せなかったときは false。
      */
     fun resetToBase(): Boolean {
         check(!closed) { "閉じたセッションは巻き戻せない" }
-        if (addedJavaFiles) return false
+        // ⭐️ Java の生成物は、root の索引・クラス名のキャッシュを先に戻す。戻せないなら、セッションは使い回さない
+        if (addedJavaFiles) {
+            if (javaFileManager?.reset() != true) return false
+            addedJavaFiles = false
+        }
         IntelliJManager.maybeRunInWriteAction {
             val fileManager = PsiManagerEx.getInstanceEx(project).fileManager
             for (a in added) {
                 (sourceModules.getValue(a.module).contentScope as IncrementalGlobalSearchScope).removeAll(a.virtualFiles)
                 val kotlin = kotlinFiles.getValue(a.module)
                 kotlin.removeAll { f -> a.ktFiles.any { it === f } }
+                javaFiles.getValue(a.module).removeAll { f -> a.javaFiles.any { it === f } }
                 // ⭐️ 次のビルドで同じパスに別の中身が書かれても読み直せるよう、PSI の記憶を外す
                 a.virtualFiles.forEach { fileManager.setViewProvider(it, null) }
             }
@@ -294,7 +301,7 @@ internal class AaSession private constructor(
 
         kotlinFiles.getValue(moduleName) += ktFiles
         javaFiles.getValue(moduleName) += newJavaFiles
-        added += Added(moduleName, psiFiles.map { it.virtualFile }, ktFiles)
+        added += Added(moduleName, psiFiles.map { it.virtualFile }, ktFiles, newJavaFiles)
         if (newJavaFiles.isNotEmpty()) addedJavaFiles = true
         return ktFiles to newJavaFiles
     }
