@@ -30,6 +30,7 @@ python3 scripts/progress/progress_report.py report \
 | failing | 直近 3 回に fail があり pass が無い |
 | pending / missing | `case-status.csv` のまま |
 
+- **取得失敗の回は窓に数えない（ADR-149）**: fixture のビルドが、リモートのリポジトリから依存・プラグインを取れずに落ちた失敗（`Could not find … Searched in the following locations: - https://…`、429・タイムアウトなど。`INFRA_FAILURE_PATTERNS`）は、`collect` が `fail` でなく `infra`（ケースが実行されなかった）にし、`report` はその回が無かったものとして前の回を窓に入れる。実行して負けた回（比・ヒープ・生成物の assert）は今までどおり fail。文面で見分けられなかった記録は `infra-runs.json`（runId と finishedAt）で直す。progress-data は手で直さない
 - 任意（M 列が `任意`）のケースは合格ラインの外なので数えない。ベンチマーク（種別 B）は正しさに数えない
 - 成果物とケースの対応は `progress_report.py` の `DELIVERABLES`。一覧に区分が増えたらそこに足す（自己テストが漏れを落とす）
 - `next`（次回の見込み）は実行時刻 + 2 時間。03:00〜09:00 に入るときは 09 時の同じ分にずらす

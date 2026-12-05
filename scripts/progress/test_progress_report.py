@@ -47,6 +47,37 @@ class CollectTest(unittest.TestCase):
             got = pr.collect_junit([d])
         self.assertEqual(got, {"GRD-01": "fail", "GRD-02": "fail", "GRD-03": "skip", "INC-14a": "pass", "RW-CRM-B1": "pass"})
 
+    def test_remote_fetch_failure_is_infra_not_fail(self) -> None:
+        # 2026-12-05 の Bench 1 回目（run 47492047031）。fixture の Kotlin 2.4.21 を Plugin Portal から取れず、ケースが実行される前に落ちた（ADR-149）
+        portal = (
+            "Unexpected build execution failure\n"
+            "    * What went wrong:\n    Error resolving plugin [id: 'acg.fixture-settings']\n"
+            "    > A problem occurred configuring project ':build-support'.\n"
+            "       > Could not resolve all artifacts for configuration 'classpath'.\n"
+            "          > Could not find org.jetbrains.kotlin:kotlin-stdlib:2.4.21.\n"
+            "            Searched in the following locations:\n"
+            "              - https://plugins.gradle.org/m2/org/jetbrains/kotlin/kotlin-stdlib/2.4.21/kotlin-stdlib-2.4.21.pom\n"
+        )
+        local = portal.replace("https://plugins.gradle.org/m2/", "file:/home/runner/work/build/fixture-repo/")
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "a.xml").write_text(
+                "<testsuite>"
+                f'<testcase name="[PERF-02] a"><failure message="x">{portal}</failure></testcase>'
+                f'<testcase name="[PERF-03] b"><failure message="x">{local}</failure></testcase>'  # ローカルのリポジトリで無い = 本物
+                '<testcase name="[PERF-04] c"><failure message="expected:&lt;[A]&gt; but was:&lt;[]&gt;"/></testcase>'  # 生成物が空 = 本物
+                '<testcase name="[PERF-05] d"><error message="Received status code 429 from server: Too Many Requests"/></testcase>'
+                '<testcase name="[PERF-06] e"><failure message="x">Read timed out</failure></testcase>'
+                '<testcase name="[PERF-07] f"><failure message="x">Could not GET \'https://repo.maven.apache.org/maven2/a.pom\'</failure></testcase>'
+                '<testcase name="[PERF-08] g"><failure message="x">Could not GET \'https://repo.maven.apache.org/maven2/a.pom\'</failure></testcase>'
+                '<testcase name="[PERF-08] g"><failure message="ratio 1.2 > 1.0"/></testcase>'  # 本物の失敗が 1 つでもあれば fail
+                '<testcase name="[PERF-09] h"><failure message="x">Read timed out</failure></testcase>'
+                '<testcase name="[PERF-09] h"/>'  # infra と pass の混在は infra（全部は確かめられていない）
+                "</testsuite>", encoding="utf-8")
+            got = pr.collect_junit([d])
+        self.assertEqual(got, {"PERF-02": "infra", "PERF-03": "fail", "PERF-04": "fail", "PERF-05": "infra", "PERF-06": "infra",
+                               "PERF-07": "infra", "PERF-08": "fail", "PERF-09": "infra"})
+
     def test_collect_command_writes_record(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
@@ -107,6 +138,31 @@ class AuxStateTest(unittest.TestCase):
     def test_stale_latest_run_is_unconfirmed(self) -> None:
         aux = [self.aux(str(i), {"B-01": "pass"}, hours_ago=24 * 5 - i) for i in range(3)]
         self.assertEqual(pr.case_states(self.CASES, self.CI, aux, NOW)["B-01"], "unconfirmed")
+
+    def test_infra_run_is_not_in_the_window(self) -> None:
+        # Bench 1 回目が取得失敗（infra）、再実行で通った。infra の回は pass にも fail にも数えず、前の回を窓に入れる（ADR-149）
+        aux = [self.aux("1", {"B-01": "pass", "B-02": "pass"}, hours_ago=9), self.aux("2", {"B-01": "pass", "B-02": "pass"}, hours_ago=8),
+               self.aux("3", {"B-01": "pass", "B-02": "pass"}, hours_ago=7),
+               self.aux("4", {"B-01": "infra", "B-02": "infra"}, hours_ago=2), self.aux("5", {"B-01": "pass", "B-02": "fail"}, hours_ago=1)]
+        got = pr.case_states(self.CASES, self.CI, aux, NOW)
+        self.assertEqual(got["B-01"], "passing")  # 窓は 2・3・5。infra の 4 は外れる
+        self.assertEqual(got["B-02"], "flaky")  # 実行して負けた回（5）は今までどおり数える
+
+    def test_only_infra_runs_is_unconfirmed(self) -> None:
+        aux = [self.aux(str(i), {"B-01": "infra"}, hours_ago=3 - i) for i in range(3)]
+        self.assertEqual(pr.case_states(self.CASES, self.CI, aux, NOW)["B-01"], "unconfirmed")
+
+    def test_infra_run_is_not_in_the_ci_window(self) -> None:
+        ci = [run(str(i), {"A-01": "pass"}, hours_ago=6 - i) for i in range(3)] + [run("9", {"A-01": "infra"}, hours_ago=1)]
+        self.assertEqual(pr.case_states([case("A-01")], ci, [], NOW)["A-01"], "passing")
+
+    def test_override_marks_a_recorded_run_as_infra(self) -> None:
+        recs = [run("7", {"B-01": "fail", "B-02": "pass", "B-03": "skip"}, hours_ago=2, workflow="bench"),
+                run("7", {"B-01": "fail"}, hours_ago=1, workflow="bench")]  # 同じ runId の再実行（finishedAt が別）は直さない
+        got = pr.apply_infra_overrides(recs, [{"runId": "7", "finishedAt": recs[0]["finishedAt"], "reason": "x"}])
+        self.assertEqual(got[0]["cases"], {"B-01": "infra", "B-02": "pass", "B-03": "skip"})
+        self.assertEqual(got[1]["cases"], {"B-01": "fail"})
+        self.assertEqual(recs[0]["cases"]["B-01"], "fail")  # 元の記録は書き換えない
 
     def test_ci_result_wins_when_ci_ran_the_case(self) -> None:
         ci = [run(str(i), {"A-01": "fail"}, hours_ago=3 - i) for i in range(3)]
