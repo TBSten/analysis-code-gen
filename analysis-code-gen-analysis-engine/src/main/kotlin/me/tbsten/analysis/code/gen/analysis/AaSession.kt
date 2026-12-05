@@ -171,6 +171,7 @@ internal class AaSession private constructor(
      * [addFiles] で足した生成物をすべて外し、最初のソースだけの状態に戻す（ビルドをまたいで環境を保つとき。ADR-140）。
      * ライブラリのキャッシュ（jar の索引・klib の読み込み）は残し、ソースの解決結果だけを捨てる。Java の生成物の索引を外せなかったときは false。
      */
+    @OptIn(org.jetbrains.kotlin.analysis.low.level.api.fir.LLFirInternals::class)
     fun resetToBase(): Boolean {
         check(!closed) { "閉じたセッションは巻き戻せない" }
         // ⭐️ Java の生成物は、root の索引・クラス名のキャッシュを先に戻す。戻せないなら、セッションは使い回さない
@@ -193,6 +194,8 @@ internal class AaSession private constructor(
             packageFactory().truncate(basePackageProviders)
         }
         dropCaches()
+        // EXPERIMENT: ライブラリの FIR セッションも返すときに捨てる（MEM-03 のピークが持ち越し量にどう効くかの確認用。マージしない）
+        org.jetbrains.kotlin.analysis.low.level.api.fir.sessions.cache.LLFirSessionCache.getInstance(project).storage.binaryCache.clear("experiment")
         return true
     }
 
