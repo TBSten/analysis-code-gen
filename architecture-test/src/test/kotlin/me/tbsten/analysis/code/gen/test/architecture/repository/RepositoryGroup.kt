@@ -104,6 +104,10 @@ fun DeclarationContainerScope.repositoryGroup() = "Repository".group {
             summary = "スクリプトの使い方"
             layout { "scripts/*" / "README.md".file() }
         }
+        "ProgressInfraRuns".role {
+            summary = "進捗レポートが「ケースが実行されなかった回」として数え直す実行記録の一覧（ADR-149）"
+            layout { "scripts/progress" / "infra-runs.json".file() }
+        }
     }
 
     "Root".group {

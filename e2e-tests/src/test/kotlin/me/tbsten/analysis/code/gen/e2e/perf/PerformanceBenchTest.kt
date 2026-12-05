@@ -19,6 +19,7 @@ import me.tbsten.analysis.code.gen.e2e.support.shouldNotBeSlowerThan
 import me.tbsten.analysis.code.gen.e2e.support.stopAllMarkedDaemons
 import me.tbsten.analysis.code.gen.e2e.support.stopDaemons
 import me.tbsten.analysis.code.gen.e2e.support.traceEnvironmentReuse
+import me.tbsten.analysis.code.gen.e2e.support.traceGradleOperations
 import me.tbsten.analysis.code.gen.testfoundation.BenchSpec
 import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PendingCase
@@ -55,6 +56,7 @@ private fun incrementalSide(
     engine: SampleEngine,
     label: String,
     task: String = "acgCodegen",
+    traceOperations: Boolean = false,
     apply: () -> Unit,
     revert: () -> Unit,
 ): BenchSide {
@@ -78,6 +80,15 @@ private fun incrementalSide(
                 traceEnvironmentReuse("$label apply", benchRunner(projectDir, engine, task))
                 revert()
                 benchRunner(projectDir, engine, task).build()
+            }
+            if (traceOperations) {
+                // ⭐️ Gradle 側の固定費の内訳（ADR-147）。変更を当てた 1 回を K・B どちらも残す。比の判定には使わない
+                repeat(3) {
+                    apply()
+                    traceGradleOperations("$label apply/$engine", benchRunner(projectDir, engine, task))
+                    revert()
+                    benchRunner(projectDir, engine, task).build()
+                }
             }
         },
     ) {
@@ -196,6 +207,7 @@ class PerformanceBenchTest : BenchSpec({
                 engine,
                 "dependency",
                 task = ":app:acgCodegen",
+                traceOperations = true,
                 apply = { libFile.appendText("\nfun perfLibChanged() = 1\n") },
                 revert = { libFile.writeText(libOriginal) },
             )

@@ -2,6 +2,9 @@ package me.tbsten.analysis.code.gen.e2e.support
 
 import io.kotest.assertions.withClue
 import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
 import java.io.File
@@ -146,27 +149,39 @@ internal fun measurePaired(
     }
     subject.prepare()
     baseline.prepare()
-    try {
-        repeat(warmup) {
-            baseline.run()
-            subject.run()
-        }
-        val subjectSamples = mutableListOf<Long>()
-        val baselineSamples = mutableListOf<Long>()
-        repeat(runs) { i ->
-            if (i % 2 == 0) {
-                baselineSamples += timed(baseline)
-                subjectSamples += timed(subject)
-            } else {
-                subjectSamples += timed(subject)
-                baselineSamples += timed(baseline)
+    val result =
+        try {
+            repeat(warmup) {
+                baseline.run()
+                subject.run()
             }
+            val subjectSamples = mutableListOf<Long>()
+            val baselineSamples = mutableListOf<Long>()
+            repeat(runs) { i ->
+                if (i % 2 == 0) {
+                    baselineSamples += timed(baseline)
+                    subjectSamples += timed(subject)
+                } else {
+                    subjectSamples += timed(subject)
+                    baselineSamples += timed(baseline)
+                }
+            }
+            Timing(subject.label, subjectSamples) to Timing(baseline.label, baselineSamples)
+        } catch (e: Throwable) {
+            // ⭐️ 計測が落ちたときの finish の失敗は、元の失敗に添える（上書きしない）。
+            // PERF-04 の finish は「生成物が 5 段そろっているか」を確かめるので、ビルドが途中で落ちると必ず空で失敗し、
+            // 本当の原因（依存を取れなかった、など）を隠していた。元の文面が見えれば、取得失敗は進捗の集計が infra と見分けられる（ADR-149）
+            runCatching { subject.finish() }.onFailure(e::addSuppressed)
+            runCatching { baseline.finish() }.onFailure(e::addSuppressed)
+            throw e
         }
-        return Timing(subject.label, subjectSamples) to Timing(baseline.label, baselineSamples)
-    } finally {
+    // 計測が終わったあとの finish の失敗（生成物の確認など）は、そのままケースの失敗にする
+    try {
         subject.finish()
+    } finally {
         baseline.finish()
     }
+    return result
 }
 
 /**
@@ -331,6 +346,57 @@ internal fun BuildResult.heapHistogram(): String =
         .lines()
         .filter { it.startsWith("ACG_HISTO ") }
         .joinToString("\n") { it.removePrefix("ACG_HISTO ") }
+
+/**
+ * 1 回のビルドの内訳（Gradle の操作ごとの所要時間）を `build/acg/bench/gradle-ops.txt` に残す（ADR-147）。
+ * 比（PERF-05 dependency など）が 1.0 前後で揺れるとき、Gradle 側の固定費のどこを B と K のどちらが多く払っているかを、
+ * 手元ではなく CI のランナーの上で見るため。判定には使わない。
+ *
+ * Gradle の組み込みの操作トレース（`-Dorg.gradle.internal.operations.trace`）を読む。小さい操作（3ms 未満）は省く。
+ */
+internal fun traceGradleOperations(
+    label: String,
+    runner: GradleRunner,
+) {
+    val marker = Files.createTempFile("acg-ops", "").toFile()
+    marker.delete()
+    val prefix = marker.absolutePath
+    val traced = runner.arguments + "-Dorg.gradle.internal.operations.trace=$prefix"
+    runner.withArguments(traced).build()
+    val logFile = File("$prefix-log.txt")
+    if (!logFile.isFile) return
+    val names = HashMap<Long, String>()
+    val starts = HashMap<Long, Long>()
+    val durations = mutableListOf<Triple<Long, Long, String>>()
+    logFile.forEachLine { line ->
+        val obj = runCatching { Json.parseToJsonElement(line) as JsonObject }.getOrNull() ?: return@forEachLine
+
+        fun field(key: String) = (obj[key] as? JsonPrimitive)?.content
+
+        val id = field("id")?.toLongOrNull() ?: return@forEachLine
+        val start = field("startTime")?.toLongOrNull()
+        val end = field("endTime")?.toLongOrNull()
+        val name = field("displayName")
+        if (start != null && name != null) {
+            names[id] = name
+            starts[id] = start
+        } else if (end != null) {
+            val s = starts[id] ?: return@forEachLine
+            durations += Triple(s, end - s, names.getValue(id))
+        }
+    }
+    logFile.delete()
+    val origin = durations.minOfOrNull { it.first } ?: return
+    val file = repoRoot.resolve("build/acg/bench/gradle-ops.txt")
+    file.parentFile.mkdirs()
+    file.appendText(
+        "## $label\n" +
+            durations
+                .filter { it.second >= 3 }
+                .sortedBy { it.first }
+                .joinToString("\n", postfix = "\n") { (s, d, n) -> "%5d +%4d %s".format(s - origin, d, n.take(120)) },
+    )
+}
 
 /** `acgHeap` の出力から（使用中, ピーク）のバイト数を読む。 */
 internal fun BuildResult.heap(): Pair<Long, Long> {

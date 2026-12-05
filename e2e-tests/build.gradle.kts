@@ -57,9 +57,24 @@ val prepareTestKitHome =
         into(testKitHome.map { it.dir("init.d") })
     }
 
+// ADR-150: e2e の daemon は、プロジェクトごとに Kotlin の daemon（1 つ 0.7〜1.5GB）を起こし、既定では 2 時間も残す。shard 1 つで 5〜7 個が残り、
+// runner の 16GB を使い切った（PR 171 の CI）。使い終わった Kotlin daemon は 60 秒で終わらせる。次のビルドが起こし直すだけで、結果は変わらない。
+// Gradle のユーザーホームの systemProp.* は、プロジェクトの gradle.properties（フィクスチャの org.gradle.jvmargs）と別のキーなので両立する
+val writeTestKitGradleProperties =
+    tasks.register("writeTestKitGradleProperties") {
+        val file = testKitHome.map { it.file("gradle.properties") }
+        outputs.file(file)
+        doLast {
+            file.get().asFile.apply {
+                parentFile.mkdirs()
+                writeText("systemProp.kotlin.daemon.options=autoshutdownIdleSeconds=60\n")
+            }
+        }
+    }
+
 tasks.withType<Test>().configureEach {
     if (acgMavenMirror != null) {
-        dependsOn(prepareTestKitHome)
+        dependsOn(prepareTestKitHome, writeTestKitGradleProperties)
         systemProperty("org.gradle.testkit.dir", testKitHome.get().asFile.absolutePath)
         environment("ACG_MAVEN_MIRROR", acgMavenMirror)
     }

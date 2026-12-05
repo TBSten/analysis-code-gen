@@ -93,6 +93,11 @@ tasks.withType<Test>().configureEach {
         outputs.upToDateWhen { false }
         testLogging.events("started", "passed", "failed")
     }
+    // ⭐️ 定期実行・診断の流し（Bench・保留の強制・毎時・OS 別・Tag で絞った dispatch）は、ビルドキャッシュから前回の結果を戻さない。
+    // 同じ sha・同じ入力で流し直すと test が FROM-CACHE になり、流していないのに前回の JUnit XML が「今回の pass」として進捗の窓に積まれる（ADR-149）
+    if (runBench.get().toBoolean() || runHourly.get().toBoolean() || runPending.get().toBoolean() || kotestTags.isPresent || osCases.isPresent) {
+        outputs.doNotCacheIf("定期実行・診断の流しは毎回中身を流す（ADR-149）") { true }
+    }
     val resultsDir = pendingResultsDir.get().asFile
     systemProperty("acg.pendingResultsDir", resultsDir.absolutePath)
     // 前回の強制実行の結果が残らないよう、実行前に消す

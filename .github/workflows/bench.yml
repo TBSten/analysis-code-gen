@@ -90,7 +90,7 @@ jobs:
           # 保留ケースの失敗は build を落とさない。手で起動したときは inputs の値（既定 false）のまま
           RUN_PENDING: ${{ github.event.inputs.run_pending || 'true' }}
         run: |
-          rm -f build/acg/bench/results.tsv
+          rm -f build/acg/bench/results.tsv build/acg/bench/gradle-ops.txt
           args=(-Pacg.bench=true)
           if [ -n "$TAGS" ]; then args+=("-Pacg.kotest.tags=$TAGS"); fi
           if [ "$RUN_PENDING" = "true" ]; then args+=(-Pacg.runPending=true -Pacg.pendingTimeoutSeconds=3000); fi
@@ -108,6 +108,12 @@ jobs:
               echo '### bench environment.txt（解析環境の使い回し。ADR-140）'
               echo '```'
               cat build/acg/bench/environment.txt
+              echo '```'
+            fi
+            if [ -f build/acg/bench/gradle-ops.txt ]; then
+              echo '### bench gradle-ops.txt（Gradle の操作ごとの所要時間。ADR-147）'
+              echo '```'
+              cat build/acg/bench/gradle-ops.txt
               echo '```'
             fi
             for f in e2e-tests/build/acg/pending-runs/*.tsv; do
