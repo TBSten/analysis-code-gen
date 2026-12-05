@@ -116,6 +116,13 @@ jobs:
               cat build/acg/bench/gradle-ops.txt
               echo '```'
             fi
+            for f in build/acg/bench/mem03-*.txt; do
+              [ -f "$f" ] || continue
+              echo "### $f（MEM-03 のピークと GC 後の使用量。合格した回の数字も残す）"
+              echo '```'
+              head -2 "$f"
+              echo '```'
+            done
             for f in e2e-tests/build/acg/pending-runs/*.tsv; do
               [ -f "$f" ] || continue
               echo "### $f"
