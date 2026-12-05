@@ -34,17 +34,42 @@ private val INIT_SCRIPT =
             )
         }
         // ヒープの計測（MEM-02・03）。acgHeapReset → 生成 → acgHeap の順に流す
+        val histogram = providers.gradleProperty("acg.heap.histogram").isPresent
         val reset = tasks.register("acgHeapReset") {
-            doLast { java.lang.management.ManagementFactory.getMemoryPoolMXBeans().forEach { it.resetPeakUsage() } }
+            doLast {
+                java.lang.management.ManagementFactory.getMemoryPoolMXBeans().forEach { it.resetPeakUsage() }
+                val gcs = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()
+                System.setProperty("acg.gc.base", gcs.joinToString(",") { it.name + ":" + it.collectionCount + ":" + it.collectionTime })
+            }
         }
         tasks.register("acgHeap") {
             mustRunAfter(codegen, reset)
             doLast {
+                // GC 後の使用量を測る前に、ビルド中の GC の回数・時間とプールごとのピークを出す（ピークの差がどこから来るか見る。MEM-03）
+                val before = (System.getProperty("acg.gc.base") ?: "").split(",").filter { it.isNotEmpty() }.associate { e -> e.split(":").let { it[0] to (it[1].toLong() to it[2].toLong()) } }
+                val gcSummary = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().joinToString(" ") {
+                    val b = before[it.name] ?: (0L to 0L)
+                    it.name.replace(" ", "") + "=" + (it.collectionCount - b.first) + "/" + (it.collectionTime - b.second) + "ms"
+                }
+                val poolPeaks = java.lang.management.ManagementFactory.getMemoryPoolMXBeans()
+                    .filter { it.type == java.lang.management.MemoryType.HEAP }
+                    .joinToString(" ") { it.name.replace(" ", "") + "=" + it.peakUsage.used }
+                println("ACG_GC " + gcSummary + " pools: " + poolPeaks)
                 System.gc()
                 val pools = java.lang.management.ManagementFactory.getMemoryPoolMXBeans().filter { it.type == java.lang.management.MemoryType.HEAP }
                 val used = pools.sumOf { it.usage.used }
                 val peak = pools.sumOf { it.peakUsage.used }
                 println("ACG_HEAP used=" + used + " peak=" + peak)
+                // 保持しているものの内訳（生きているオブジェクトのクラスごとの大きさ。上位だけ）。MEM-03 で B が何を持ち越しているか見るため
+                if (histogram) {
+                    val text = java.lang.management.ManagementFactory.getPlatformMBeanServer().invoke(
+                        javax.management.ObjectName("com.sun.management:type=DiagnosticCommand"),
+                        "gcClassHistogram",
+                        arrayOf<Any>(arrayOf<String>()),
+                        arrayOf("[Ljava.lang.String;"),
+                    ) as String
+                    text.lines().take(60).forEach { println("ACG_HISTO " + it) }
+                }
             }
         }
         codegen.configure { mustRunAfter(reset) }
@@ -311,6 +336,16 @@ internal fun traceEnvironmentReuse(
     file.parentFile.mkdirs()
     file.appendText("## $label\n" + lines.joinToString("\n") + "\n")
 }
+
+/** `acgHeap` が出した、ビルド中の GC の回数と時間・プールごとのピーク（1 行）。 */
+internal fun BuildResult.gcSummary(): String = output.lines().lastOrNull { it.startsWith("ACG_GC ") }.orEmpty()
+
+/** `acgHeap` が出した、生きているオブジェクトのクラスごとの内訳（`-Pacg.heap.histogram` を付けたときだけ）。 */
+internal fun BuildResult.heapHistogram(): String =
+    output
+        .lines()
+        .filter { it.startsWith("ACG_HISTO ") }
+        .joinToString("\n") { it.removePrefix("ACG_HISTO ") }
 
 /**
  * 1 回のビルドの内訳（Gradle の操作ごとの所要時間）を `build/acg/bench/gradle-ops.txt` に残す（ADR-147）。
