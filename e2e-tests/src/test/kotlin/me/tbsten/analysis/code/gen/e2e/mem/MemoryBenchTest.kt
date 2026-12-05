@@ -40,18 +40,21 @@ class MemoryBenchTest : BenchSpec({
         fun peak(engine: SampleEngine): Pair<Long, Long> {
             stopDaemons(dir)
             benchRunner(dir, engine, "clean").build()
+            // ⭐️ 内訳（クラス別）は ForceGC を伴うので、ピークを測る 3 回には付けず、測り終えたあとの 1 回だけに付ける
             val runs =
                 List(3) {
-                    val runner = benchRunner(dir, engine, "clean", "acgHeapReset", "acgCodegen", "acgHeap")
-                    val result = runner.withArguments(runner.arguments + "-Pacg.heap.histogram=true").build()
-                    Triple(result.heap().second, result.heap().first, result.gcSummary() + "\n" + result.heapHistogram())
+                    val result = benchRunner(dir, engine, "clean", "acgHeapReset", "acgCodegen", "acgHeap").build()
+                    Triple(result.heap().second, result.heap().first, result.gcSummary())
                 }
             val best = runs.minBy { it.first }
+            val runner = benchRunner(dir, engine, "clean", "acgHeapReset", "acgCodegen", "acgHeap")
+            val detail = runner.withArguments(runner.arguments + "-Pacg.heap.histogram=true").build().heapHistogram()
             val report = repoRoot.resolve("build/acg/bench")
             report.mkdirs()
             val peaks = runs.map { it.first }
             val used = runs.map { it.second }
-            val text = "peak=${best.first} used=${best.second}\nall peaks=$peaks used=$used\n${best.third}\n"
+            val gcLines = runs.joinToString("\n") { it.third }
+            val text = "peak=${best.first} used=${best.second}\nall peaks=$peaks used=$used\n$gcLines\n$detail\n"
             report.resolve("mem03-${engine.name}.txt").writeText(text)
             return best.first to best.second
         }
