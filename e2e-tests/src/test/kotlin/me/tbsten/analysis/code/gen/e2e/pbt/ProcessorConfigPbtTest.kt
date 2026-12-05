@@ -112,7 +112,7 @@ class ProcessorConfigPbtTest : PbtSpec({
             val reversed = runConfig(config, config.order.reversed())
             val unresolvable = config.deferTargets.any { it < 0 } || (config.deferTargets.isNotEmpty() && config.chainDepths.isEmpty())
 
-            withClue(config) {
+            withClue("$config\n診断:\n${first.messages}") {
                 // 最後まで解決しない defer は、KSP2 と同じくエラーにならず黙って残る（Compatible モードは KSP に合わせる。ADR-014・ADR-099）。
                 // 「診断で止まる」のは Native Processor の既定で、Bridge で動かすこの PBT には当てはまらない。K でも成功することを確かめた
                 first.isSuccess shouldBe true

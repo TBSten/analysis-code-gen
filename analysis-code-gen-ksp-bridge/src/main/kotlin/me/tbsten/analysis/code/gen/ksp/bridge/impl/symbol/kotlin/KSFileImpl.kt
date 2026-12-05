@@ -16,7 +16,7 @@
  */
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/symbol/kotlin/KSFileImpl.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: パッケージ名を変更。Hybrid API 用に HybridAnalysisAccess を実装（KSFile、ADR-017・ADR-076）
+// Modifications: パッケージ名を変更。Hybrid API 用に HybridAnalysisAccess を実装（KSFile、ADR-017・ADR-076）。filePath を作ったときに求めておく（ADR-145）
 
 package me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin
 
@@ -64,8 +64,11 @@ class KSFileImpl private constructor(internal val ktFileSymbol: KaFileSymbol) : 
         psi.name
     }
 
+    // ⭐️ 作った時点（値が有効な間）にパスを求める。ラウンドをまたいで持たれた KSFile でも、Dependencies に使えるように（ADR-145）
+    private val eagerFilePath: String? = runCatching { psi.virtualFile.path }.getOrNull()
+
     override val filePath: String by lazy {
-        psi.virtualFile.path
+        eagerFilePath ?: psi.virtualFile.path
     }
 
     override val declarations: Sequence<KSDeclaration> by lazyMemoizedSequence {

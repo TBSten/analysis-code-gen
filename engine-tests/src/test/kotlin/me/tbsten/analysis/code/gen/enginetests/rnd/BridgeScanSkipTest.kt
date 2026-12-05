@@ -69,6 +69,30 @@ private class ScanProvider : SymbolProcessorProvider {
         }
 }
 
+/** ラウンド 1 で KSFile を持ち、ラウンド 2 でそれを Dependencies に使う（走査を飛ばされたファイルでも、前のラウンドの KSFile が使えること）。 */
+private class CarryOverFileProvider : SymbolProcessorProvider {
+    override fun create(environment: SymbolProcessorEnvironment): SymbolProcessor =
+        object : SymbolProcessor {
+            private var round = 0
+            private var carried: KSFile? = null
+
+            override fun process(resolver: Resolver): List<KSAnnotated> {
+                round++
+                if (round == 1) {
+                    carried = resolver.getAllFiles().first { it.fileName == "Plain.kt" }
+                    environment.codeGenerator.createNewFile(Dependencies(false), "scan", "Round1").use {
+                        it.write("package scan\n\nclass Round1\n".toByteArray())
+                    }
+                } else if (round == 2) {
+                    environment.codeGenerator
+                        .createNewFile(Dependencies(false, checkNotNull(carried)), "scan", "Round2")
+                        .use { it.write("package scan\n\nclass Round2\n".toByteArray()) }
+                }
+                return emptyList()
+            }
+        }
+}
+
 private fun runScan(engine: TestEngine): List<Observation> {
     val provider = ScanProvider()
     val result =
@@ -123,5 +147,17 @@ class BridgeScanSkipTest : IntegrationSpec({
         // 注釈の無い生成物（GenPlain）も、ラウンド 2 の新しいファイルに入る（走査を飛ばすだけで、一覧からは外さない）
         b[1].newFiles shouldBe setOf("GenMarked.kt", "GenPlain.kt")
         b[1].allFiles shouldContain "Plain.kt"
+    }
+
+    "ラウンド 1 の KSFile（走査を飛ばしたファイル）を、ラウンド 2 の Dependencies に使っても例外にならない（ADR-145）" {
+        listOf(TestEngine.Ksp2, TestEngine.AnalysisCodegen).forEach { engine ->
+            val result =
+                runCodegenTest(engine) {
+                    kotlin("scan/Plain.kt", "package scan\n\nclass Plain(val name: String)")
+                    ksp(CarryOverFileProvider())
+                }
+            withClue("$engine の診断:\n${result.messages}") { result.isSuccess shouldBe true }
+            result.generatedFiles.keys.any { it.endsWith("Round2.kt") } shouldBe true
+        }
     }
 })
