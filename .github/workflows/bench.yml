@@ -120,7 +120,7 @@ jobs:
               [ -f "$f" ] || continue
               echo "### $f（MEM-03 のピークと GC 後の使用量。合格した回の数字も残す）"
               echo '```'
-              head -2 "$f"
+              head -6 "$f"
               echo '```'
             done
             for f in e2e-tests/build/acg/pending-runs/*.tsv; do
