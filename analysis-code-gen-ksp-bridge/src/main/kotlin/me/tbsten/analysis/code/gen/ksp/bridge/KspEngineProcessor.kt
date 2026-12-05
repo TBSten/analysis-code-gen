@@ -213,9 +213,17 @@ internal class KspEngineProcessor(
             ktByPath[path]?.let { kt -> analyze { KSFileImpl.getCached(kt.symbol) } }
                 ?: KSFileJavaImpl.getCached(javaByPath.getValue(path))
 
+        // ⭐️ KSFile は使われるまで作らない（ADR-145）。全ファイルぶんを毎ラウンド作ると、注釈の走査も getAllFiles も使わない場合に無駄になる
+        fun lazyList(paths: List<String>) =
+            BridgeLazyKSFileList(
+                paths.map { path ->
+                    BridgeLazyKSFileList.Source(ktByPath[path] ?: javaByPath.getValue(path)) { toKSFile(path) }
+                },
+            )
+
         val all = seenFilePaths.filter { it in ktByPath || it in javaByPath }
         val new = all.filter { if (it in ktByPath) it in newKtPaths else it !in before }
-        return all.map(::toKSFile) to new.map(::toKSFile)
+        return lazyList(all) to lazyList(new)
     }
 
     /** KSP の内部実装に依存する Processor を、原因の分かる診断にする（ADR-035）。 */

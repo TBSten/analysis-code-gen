@@ -16,11 +16,12 @@
  */
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/common/impl/AAResolutionStrategy.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: パッケージ名のみ変更
+// Modifications: パッケージ名の変更。collectAnnotatedSymbols で、注釈の `@` が書かれていないファイルを KSFile を作らず飛ばす（ADR-145）
 
 package me.tbsten.analysis.code.gen.ksp.bridge.common.impl
 
 import com.google.devtools.ksp.ApiFeatures
+import me.tbsten.analysis.code.gen.ksp.bridge.BridgeLazyKSFileList
 import me.tbsten.analysis.code.gen.ksp.bridge.common.visitor.CollectAnnotatedSymbolsVisitor
 import com.google.devtools.ksp.containingFile
 import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.KSTypeImpl
@@ -76,8 +77,11 @@ class AAResolutionStrategy(
     private fun collectAnnotatedSymbols(inDepth: Boolean, apiFeatures: ApiFeatures): Collection<KSAnnotated> {
         val visitor = CollectAnnotatedSymbolsVisitor(inDepth, apiFeatures)
 
-        for (file in newKSFiles) {
-            file.accept(visitor, Unit)
+        val lazyFiles = newKSFiles as? BridgeLazyKSFileList
+        for (index in newKSFiles.indices) {
+            // ⭐️ `@` の無いファイルは注釈付きの宣言を持てない。KSFile（AA のファイルのシンボル）を作らずに飛ばす（ADR-145）
+            if (lazyFiles != null && !lazyFiles.mayHaveAnnotationsAt(index)) continue
+            newKSFiles[index].accept(visitor, Unit)
         }
 
         return visitor.symbols

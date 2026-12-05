@@ -22,6 +22,12 @@ KSP の Processor を共通エンジンで回す analysis-code-gen-ksp-bridge �
 - 同じパスの 2 回目の `createNewFile` は `FileAlreadyExistsException` を投げ、`file` は staging 上のファイル（絶対パス）にする。同じラウンドで作ったパスなら、1 回目の中身を実体として置いてから投げる
 - Processor が `file` へ直接書き直した内容は、ラウンド（finish）の終わりに `OutputSink.replace` で出力の中身にする。KSP2 と同じく最後に書いた内容が残る
 
+## ラウンドの走査を省く（ADR-145）
+
+- Processor に見せるファイルの一覧（`getAllFiles` / `getNewFiles`）は `BridgeLazyKSFileList`。KSFile は取り出すまで作らない。新しい入口で `ResolverAAImpl.allKSFiles` や `newKSFiles` をなめるときは、全部を作らされないか確かめる
+- `getSymbolsWithAnnotation` の走査は、ソースに `@` が 1 文字も無いファイルを飛ばす。飛ばしてよいのは `@` が無いときだけ（注釈は必ず `@` で書く）。名前や構文の見た目で絞らない（typealias・import alias で取りこぼす。ADR-122）
+- ビルドやラウンドをまたいで走査の結果を覚えない。覚えると、他のファイルの変更で解決先が変わったとき静かに誤る
+
 ## 増分（ADR-088）
 
 - Bridge の KSP Processor は `supportsLevel2 = true`。出力の依存は `Dependencies` をエンジンが記録する

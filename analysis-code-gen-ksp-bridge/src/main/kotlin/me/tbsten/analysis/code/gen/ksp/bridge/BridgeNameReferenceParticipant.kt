@@ -118,7 +118,9 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
         for ((path, now) in current) {
             if (path in seeds) continue
             for (name in now.mentioned) addMention(name, path)
-            before[path]?.mentioned?.forEach { name -> if (!now.mentions(name)) addMention(name, path) }
+            // ⭐️ 内容が前回と同じファイルは前回の記録をそのまま使っている（[scanAll]）ので、前回だけにある名前は無い。もう一度なめない（ADR-145）
+            val old = before[path]
+            if (old != null && old !== now) old.mentioned.forEach { name -> if (!now.mentions(name)) addMention(name, path) }
         }
         val dirty = linkedSetOf<String>()
         val known = seedNames.clone() as java.util.BitSet
@@ -155,6 +157,13 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
             out.appendLine(FORMAT)
             for ((path, names) in current.toSortedMap()) {
                 out.append(path).append('\t')
+                // ⭐️ 前回の記録をそのまま使ったファイルは、読んだ行をそのまま書く（並べ替えと名前の引き直しをしない。ADR-145）
+                val kept = names.line
+                if (kept != null) {
+                    out.append(kept)
+                    out.appendLine()
+                    continue
+                }
                 out.append(if (names.usesOperators) "1" else "0").append('\t')
                 names.declared
                     .map(table::nameOf)
@@ -178,18 +187,34 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
 
     private fun readState(file: File): Map<String, FileNames>? {
         if (!file.isFile) return null
-        val lines = runCatching { file.readLines() }.getOrNull() ?: return null
-        if (lines.firstOrNull() != FORMAT) return null
-        return lines.drop(1).filter { it.isNotEmpty() }.associate { line ->
-            val cols = line.split('\t')
-            cols[0] to
-                FileNames(
-                    declared = table.idsOf(cols.getOrElse(2) { "" }),
-                    mentioned = table.idsOf(cols.getOrElse(3) { "" }),
-                    usesOperators = cols.getOrElse(1) { "0" } == "1",
-                    fingerprint = cols.getOrElse(4) { "" },
-                )
+        val result = HashMap<String, FileNames>(4096)
+        try {
+            file.bufferedReader().use { reader ->
+                if (reader.readLine() != FORMAT) return null
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    if (line.isEmpty()) continue
+                    // path \t 演算子 \t 宣言する名前 \t 書いている名前 \t 指紋（名前に `\t` は入らない）
+                    val c1 = line.indexOf('\t')
+                    val c2 = line.indexOf('\t', c1 + 1)
+                    val c3 = line.indexOf('\t', c2 + 1)
+                    val c4 = line.indexOf('\t', c3 + 1)
+                    if (c1 < 0 || c2 < 0 || c3 < 0) return null
+                    val fingerprintEnd = if (c4 < 0) line.length else c4
+                    result[line.substring(0, c1)] =
+                        FileNames(
+                            declared = table.idsOf(line, c2 + 1, c3),
+                            mentioned = table.idsOf(line, c3 + 1, fingerprintEnd),
+                            usesOperators = line.substring(c1 + 1, c2) == "1",
+                            fingerprint = line.substring(fingerprintEnd).removePrefix("\t"),
+                            line = line.substring(c1 + 1),
+                        )
+                }
+            }
+        } catch (e: java.io.IOException) {
+            return null
         }
+        return result
     }
 
     /** 識別子の文字列と番号の対応。文字列は 1 つだけ持つ。書き込むのは [load] の後の 1 本のスレッドだけで、読むのはその完了を待ったあと。 */
@@ -202,14 +227,27 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
 
         fun nameOf(id: Int): String = names[id]
 
-        /** `,` 区切りの名前を、重複を除いた昇順の番号の配列にする。 */
-        fun idsOf(joined: String): IntArray =
-            joined
-                .split(',')
-                .filter { it.isNotEmpty() }
-                .map(::idOf)
-                .toIntArray()
-                .sortedDistinct()
+        /** `,` 区切りの名前（[text] の [from] 以上 [to] 未満）を、重複を除いた昇順の番号の配列にする。 */
+        fun idsOf(
+            text: String,
+            from: Int,
+            to: Int,
+        ): IntArray {
+            if (from >= to) return IntArray(0)
+            var found = IntArray(32)
+            var count = 0
+            var start = from
+            while (start <= to) {
+                var end = text.indexOf(',', start)
+                if (end < 0 || end > to) end = to
+                if (end > start) {
+                    if (count == found.size) found = found.copyOf(count * 2)
+                    found[count++] = idOf(text.substring(start, end))
+                }
+                start = end + 1
+            }
+            return found.sortedDistinct(count)
+        }
     }
 
     /** 1 ファイルが宣言する名前・書いている名前（どちらも [NameTable] の番号を、昇順・重複なしで並べたもの）。 */
@@ -219,6 +257,8 @@ internal class BridgeNameReferenceParticipant : IncrementalParticipant {
         val usesOperators: Boolean,
         /** ソースの内容の指紋。前回と同じなら名前を抽出し直さない。 */
         val fingerprint: String,
+        /** 前回の状態ファイルから読んだ行（path の後ろ）。そのまま書き戻すための記憶。今回の入力から抽出し直したものは null。 */
+        val line: String? = null,
     ) {
         fun mentions(name: Int): Boolean = java.util.Arrays.binarySearch(mentioned, name) >= 0
 

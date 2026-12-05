@@ -82,9 +82,13 @@ internal class UnitRun(
     /** 実行単位の処理を始めた時刻（観察ログ用。[System.nanoTime]）。 */
     private var startedNanos = 0L
 
+    /** 実行単位の処理を始めたときの、このスレッドの CPU 時間（ナノ秒。観察ログ用）。壁時計はランナーの負荷でぶれるので、手元の比較にはこちらを使う。 */
+    private var startedCpuNanos = 0L
+
     fun run(): EngineResult {
         val started = System.nanoTime()
         startedNanos = started
+        startedCpuNanos = currentThreadCpuNanos()
         outputs.prepare()
         val env =
             try {
@@ -253,7 +257,8 @@ internal class UnitRun(
             Diagnostic.Severity.Info,
             "analysisCodeGen[${unit.name}]: elapsedMs=${(now - startedNanos) / 1_000_000} openMs=$environmentOpenMillis " +
                 "processorsMs=${(processorsReadyNanos - startedNanos) / 1_000_000 - environmentOpenMillis} " +
-                "roundsMs=${(roundsDoneNanos - processorsReadyNanos) / 1_000_000} commitMs=${(now - roundsDoneNanos) / 1_000_000} rounds=$rounds",
+                "roundsMs=${(roundsDoneNanos - processorsReadyNanos) / 1_000_000} commitMs=${(now - roundsDoneNanos) / 1_000_000} " +
+                "rounds=$rounds cpuMs=${(currentThreadCpuNanos() - startedCpuNanos) / 1_000_000}",
             null,
         )
         return result(success = true, generated = generated)
@@ -493,6 +498,11 @@ internal class UnitRun(
     ) = EngineResult(success, rounds, diagnostics.diagnostics, generated)
 
     private fun resolve(path: String): File = File(path).let { if (it.isAbsolute) it else File(rootDir, path) }
+
+    private fun currentThreadCpuNanos(): Long =
+        java.lang.management.ManagementFactory
+            .getThreadMXBean()
+            .let { if (it.isCurrentThreadCpuTimeSupported) it.currentThreadCpuTime else 0L }
 
     companion object {
         const val RESERVED_PREFIX: String = "analysisCodeGen."

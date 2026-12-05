@@ -24,8 +24,14 @@ internal class DeclarationConflicts(
     private val env: AnalysisEnvironment,
     private val diagnostics: DiagnosticCollector,
 ) {
-    /** ファイルごとの宣言（PSI の同一性で引く）。ラウンドをまたいで、変わっていないファイルは同じ PSI なので 1 度しかたどらない。 */
-    private val declarationsCache = java.util.IdentityHashMap<KtFile, List<Pair<String, KtDeclaration>>>()
+    /**
+     * 解析環境にあるファイルの宣言（FQN → 宣言）。ラウンドをまたいで持ち、増えたファイルの分だけ足す（ADR-145）。
+     * 生成物の宣言は入れない（次のラウンドでは、解析環境のファイルとして入ってくるため。入れると同じ宣言が 2 つになって衝突に見える）。
+     */
+    private val known = linkedMapOf<String, MutableList<KtDeclaration>>()
+
+    /** [known] に入れた解析環境のファイル（PSI の同一性で引く）。 */
+    private val indexed = java.util.IdentityHashMap<KtFile, Boolean>()
 
     /** [existing]（解析環境にあるファイル）に対して [entries] の衝突を調べ、error を出す。1 つでも衝突したら true。 */
     fun report(
@@ -33,19 +39,25 @@ internal class DeclarationConflicts(
         entries: List<OutputTransaction.Entry>,
     ): Boolean {
         if (entries.isEmpty()) return false
-        val known = linkedMapOf<String, MutableList<KtDeclaration>>()
+        // ⭐️ 全ファイルの宣言を毎回作り直さない。ファイルが消えた・PSI が置き換わったとき（環境の作り直し）だけ、最初から作り直す
+        if (existing.count { indexed.containsKey(it) } != indexed.size) {
+            known.clear()
+            indexed.clear()
+        }
         existing.forEach { file ->
-            declarationsCache.getOrPut(file) { file.typeLikeDeclarations() }.forEach { (fqName, d) ->
-                known.getOrPut(fqName) { mutableListOf() } +=
-                    d
+            if (indexed.put(file, true) == null) {
+                file.typeLikeDeclarations().forEach { (fqName, d) -> known.getOrPut(fqName) { mutableListOf() } += d }
             }
         }
+        // この呼び出しで見つけた生成物の宣言（同じ呼び出しの中の別の生成物との衝突を見る）
+        val generated = linkedMapOf<String, MutableList<KtDeclaration>>()
         var conflict = false
         val psiFactory = KtPsiFactory(env.project, markGenerated = false)
         for (entry in entries) {
             val file = psiFactory.createFile(entry.relativePath.substringAfterLast('/'), entry.content.toString(Charsets.UTF_8))
             for ((fqName, declaration) in file.typeLikeDeclarations()) {
-                val clash = known[fqName].orEmpty().firstOrNull { !it.isExpectActualPair(declaration) }
+                val clash =
+                    (known[fqName].orEmpty() + generated[fqName].orEmpty()).firstOrNull { !it.isExpectActualPair(declaration) }
                 if (clash != null) {
                     conflict = true
                     // 生成物の 1 行目（多くの Processor は自分の名前を書く）も出す。Processor 名だけでは、どの生成かが分からないことがある
@@ -64,7 +76,7 @@ internal class DeclarationConflicts(
                         clash as PsiElement,
                     )
                 } else {
-                    known.getOrPut(fqName) { mutableListOf() } += declaration
+                    generated.getOrPut(fqName) { mutableListOf() } += declaration
                 }
             }
         }

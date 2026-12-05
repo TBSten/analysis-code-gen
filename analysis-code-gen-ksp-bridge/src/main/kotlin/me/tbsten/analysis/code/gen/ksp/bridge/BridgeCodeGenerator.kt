@@ -11,10 +11,14 @@ import com.intellij.psi.PsiFile
 import me.tbsten.analysis.code.gen.engine.spi.DuplicatePolicy
 import me.tbsten.analysis.code.gen.engine.spi.OutputKind
 import me.tbsten.analysis.code.gen.engine.spi.OutputSink
+import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.KSFileImpl
+import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.KSFileJavaImpl
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.OutputStream
+import java.util.Collections
+import java.util.IdentityHashMap
 import com.google.devtools.ksp.processing.Dependencies as KspDependencies
 import me.tbsten.analysis.code.gen.processor.Dependencies as EngineDependencies
 
@@ -28,8 +32,25 @@ import me.tbsten.analysis.code.gen.processor.Dependencies as EngineDependencies
 internal class BridgeCodeGenerator : CodeGenerator {
     private var sink: OutputSink? = null
 
-    /** KSFile のパス → PSI。KSP の Dependencies をエンジンの Dependencies に写すのに使う。 */
-    private var filesByPath: Map<String, PsiFile> = emptyMap()
+    /** このラウンド（または finish）の頭のソース。 */
+    private var files: List<PsiFile> = emptyList()
+
+    /**
+     * KSFile のパス → PSI。KSP の Dependencies をエンジンの Dependencies に写すのに使う。
+     * ⭐️ KSFile から PSI を直接引けない（[psiOf] の最後の手段）ときだけ、初めて使うときに作る（ラウンドごとに全ファイルのパスを求めない。ADR-145）
+     */
+    private var filesByPathCache: Map<String, PsiFile>? = null
+    private val filesByPath: Map<String, PsiFile>
+        get() = filesByPathCache ?: files.associateBy { it.pathKey() }.also { filesByPathCache = it }
+
+    /** このラウンドのソースを同一性で引く集合（[psiOf] で、直接引いた PSI が今のものか確かめる）。 */
+    private val currentFiles: Set<PsiFile>
+        get() =
+            currentFilesCache ?: Collections.newSetFromMap(IdentityHashMap<PsiFile, Boolean>()).also { set ->
+                set.addAll(files)
+                currentFilesCache = set
+            }
+    private var currentFilesCache: Set<PsiFile>? = null
 
     private val opened = hashSetOf<String>()
 
@@ -53,7 +74,9 @@ internal class BridgeCodeGenerator : CodeGenerator {
         files: List<PsiFile>,
     ) {
         sink = output
-        filesByPath = files.associateBy { it.pathKey() }
+        this.files = files
+        filesByPathCache = null
+        currentFilesCache = null
         openedThisRound.clear()
         writtenThisRound.clear()
         rewritable.clear()
@@ -210,7 +233,20 @@ internal class BridgeCodeGenerator : CodeGenerator {
         return if (aggregating) EngineDependencies.aggregating(files) else EngineDependencies.isolating(files)
     }
 
-    private fun psiOf(file: KSFile): PsiFile? = filesByPath[file.filePath]
+    /**
+     * KSFile から PSI を引く。
+     * ⭐️ 直接引けた PSI は、このラウンドのソースに入っているときだけ使う（前のラウンドの KSFile は、値が無効か、古い PSI を指すため）
+     */
+    private fun psiOf(file: KSFile): PsiFile? {
+        val direct =
+            when (file) {
+                is KSFileImpl -> runCatching { file.ktFileSymbol.psi as? PsiFile }.getOrNull()
+                is KSFileJavaImpl -> file.psi
+                else -> null
+            }
+        if (direct != null && direct in currentFiles) return direct
+        return filesByPath[file.filePath]
+    }
 
     private companion object {
         fun pathOf(
