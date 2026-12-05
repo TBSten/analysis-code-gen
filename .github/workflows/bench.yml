@@ -6,6 +6,9 @@
 # - 落ちたら issue（ラベル bench-regression）。open は 1 つだけ、続けて落ちたらコメント、回復したら閉じる
 name: Bench
 
+# ⭐️ 絞り込み（tags あり）の dispatch は表示名に「絞り込み」を入れる。gate が数えないようにするため（ADR-146）
+run-name: ${{ github.event.inputs.tags && format('Bench（絞り込み: {0}）', github.event.inputs.tags) || 'Bench' }}
+
 on:
   # schedule は default branch（main）のファイルだけが効く。動かないときは .github/CI.md「schedule が動かないとき」
   schedule:
@@ -52,7 +55,7 @@ jobs:
       - id: gate
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/ci/schedule_gate.py --workflow bench.yml --hours 20
+        run: python3 scripts/ci/schedule_gate.py --workflow bench.yml --hours 20 --ignore-title 絞り込み
 
   bench:
     needs: gate
