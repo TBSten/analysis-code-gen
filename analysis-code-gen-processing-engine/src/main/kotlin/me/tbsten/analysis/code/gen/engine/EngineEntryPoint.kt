@@ -54,6 +54,10 @@ public object EngineEntryPoint {
      */
     private fun keepEnvironment(): Boolean = false // EXPERIMENT
 
+    // EXPERIMENT: 持ち越しの代わりに 31MB の固定の塊を持つ（ピークが持ち越しの量にどれだけ比例するかを見る。マージしない）
+    @Suppress("unused")
+    private val ballast: List<ByteArray> = List(496) { ByteArray(64 * 1024) }
+
     private fun format(d: Diagnostic): String =
         buildString {
             d.processorName?.let { append("[").append(it).append("] ") }
