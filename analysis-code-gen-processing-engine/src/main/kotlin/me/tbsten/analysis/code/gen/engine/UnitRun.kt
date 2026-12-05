@@ -76,7 +76,15 @@ internal class UnitRun(
     /** [processors] のうち KSP の Provider から作ったもの（Bridge。ADR-077）。 */
     private val kspProcessors: MutableSet<EngineProcessor> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
 
+    /** 解析環境を開くのにかかった時間（ミリ秒。観察ログ用）。 */
+    private var environmentOpenMillis = 0L
+
+    /** 実行単位の処理を始めた時刻（観察ログ用。[System.nanoTime]）。 */
+    private var startedNanos = 0L
+
     fun run(): EngineResult {
+        val started = System.nanoTime()
+        startedNanos = started
         outputs.prepare()
         val env =
             try {
@@ -85,15 +93,17 @@ internal class UnitRun(
                 diagnostics.exception(null, "解析環境の作成", t)
                 return fail()
             }
+        environmentOpenMillis = (System.nanoTime() - started) / 1_000_000
         return try {
-            env.use {
-                try {
-                    runWith(it).also { result -> if (!result.success) it.invalidate() }
-                } catch (t: Throwable) {
-                    it.invalidate()
-                    throw t
+            env
+                .use {
+                    try {
+                        runWith(it).also { result -> if (!result.success) it.invalidate() }
+                    } catch (t: Throwable) {
+                        it.invalidate()
+                        throw t
+                    }
                 }
-            }
         } catch (t: Throwable) {
             // エンジン自身の不具合。Processor の例外は個別に捕まえているので、ここに来るのは想定外のもの
             diagnostics.exception(null, "analysisCodeGen のエンジン", t)
@@ -119,11 +129,16 @@ internal class UnitRun(
 
     private fun runWith(env: AnalysisEnvironment): EngineResult {
         // ⭐️ ADR-039 の書式（観察ログ）。ビルドをまたいで解析環境を使い回せたか（ADR-140）
-        diagnostics.report(Diagnostic.Severity.Info, "analysisCodeGen[${unit.name}]: environment=${env.sessionOrigin}", null)
+        diagnostics.report(
+            Diagnostic.Severity.Info,
+            "analysisCodeGen[${unit.name}]: environment=${env.sessionOrigin} openMs=$environmentOpenMillis",
+            null,
+        )
         val ownerModule = ModuleId(owner)
         val access = AnalysisAccessImpl(env, ownerModule, hasPlatformDependents(owner))
         createProcessors(access)
         if (diagnostics.hasErrors) return fail()
+        val processorsReadyNanos = System.nanoTime()
         val ordered = orderProcessors(processors.toList())
         val decision = incremental.decide(processors.toList(), outputs, forceFull)
         val firstRound = prepareIncremental(decision)
@@ -205,6 +220,7 @@ internal class UnitRun(
 
         reportUnresolvedDeferred(env, pending)
         if (diagnostics.hasErrors) return fail()
+        val roundsDoneNanos = System.nanoTime()
 
         for (processor in ordered) {
             try {
@@ -231,6 +247,15 @@ internal class UnitRun(
                 // 出力を入れ替えたあと、journal を消す前に増分キャッシュを書く（ADR-014。途中で止まれば journal が残り、次回は全件処理）
                 incremental.save(incremental.nextState(decision, outputs.records(), outputs))
             }
+        // ⭐️ ADR-039 の書式（観察ログ）。どこに時間がかかったか（環境を開く・Processor を作る・ラウンド・出力の確定）
+        val now = System.nanoTime()
+        diagnostics.report(
+            Diagnostic.Severity.Info,
+            "analysisCodeGen[${unit.name}]: elapsedMs=${(now - startedNanos) / 1_000_000} openMs=$environmentOpenMillis " +
+                "processorsMs=${(processorsReadyNanos - startedNanos) / 1_000_000 - environmentOpenMillis} " +
+                "roundsMs=${(roundsDoneNanos - processorsReadyNanos) / 1_000_000} commitMs=${(now - roundsDoneNanos) / 1_000_000} rounds=$rounds",
+            null,
+        )
         return result(success = true, generated = generated)
     }
 

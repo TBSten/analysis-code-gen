@@ -286,7 +286,12 @@ internal fun traceEnvironmentReuse(
     runner: GradleRunner,
 ) {
     val output = runner.withArguments(runner.arguments + "--info").build().output
-    val lines = output.lines().filter { "engineClassLoader=" in it || "environment=" in it }.map { it.substringAfter("analysisCodeGen[") }
+    val lines =
+        output
+            .lines()
+            .filter {
+                "engineClassLoader=" in it || "environment=" in it || "elapsedMs=" in it || "plan=" in it
+            }.map { it.substringAfter("analysisCodeGen[") }
     val file = repoRoot.resolve("build/acg/bench/environment.txt")
     file.parentFile.mkdirs()
     file.appendText("## $label\n" + lines.joinToString("\n") + "\n")

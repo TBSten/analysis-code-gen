@@ -9,7 +9,7 @@
 
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/standalone/IncrementalKotlinPackageProviderFactory.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: ktlint で整形。パッケージ名を変更し internal にした。ビルドをまたいで保つための巻き戻し（truncate、ADR-140）を足した
+// Modifications: ktlint で整形。パッケージ名を変更し internal にした。ビルドをまたいで保つための巻き戻し（truncate、ADR-140）とソースの provider の作り直し（replaceSources、ADR-143）を足した
 package me.tbsten.analysis.code.gen.analysis
 
 import com.intellij.openapi.Disposable
@@ -31,6 +31,9 @@ internal class IncrementalKotlinPackageProviderFactory(
 ) : KotlinPackageProviderFactory, Disposable {
     private val staticFactories: MutableList<KotlinStandalonePackageProviderFactory> = mutableListOf()
 
+    /** 先頭にあるライブラリの provider の数（0 か 1）。ソースの provider を作り直すとき、これより後ろを捨てる。 */
+    private var libraryFactories = 0
+
     init {
         // Binary library roots (KLIBs/JARs) are static and known at session creation time.
         // We create a dedicated factory for them once so they are indexed upfront.
@@ -43,6 +46,7 @@ internal class IncrementalKotlinPackageProviderFactory(
                 )
             Disposer.register(this, libFactory)
             staticFactories.add(libFactory)
+            libraryFactories = 1
         }
     }
 
@@ -66,6 +70,15 @@ internal class IncrementalKotlinPackageProviderFactory(
             )
         Disposer.register(this, staticFactory)
         staticFactories.add(staticFactory)
+    }
+
+    /**
+     * ソースの provider を [files]（いまあるソースのすべて）で作り直す。ライブラリの provider は残す。
+     * 変更・削除でパッケージが無くなることがあるので、足すだけでなく作り直す（ADR-143）。
+     */
+    fun replaceSources(files: Collection<KtFile>) {
+        truncate(libraryFactories)
+        update(files)
     }
 
     /** いまの provider の数（ラウンドの生成物を巻き戻す基準に使う）。 */

@@ -18,7 +18,8 @@ import java.nio.file.Path
  * - 追加だけの変更は、セッションを保ったまま content scope と provider に足し、ソースのキャッシュを捨てる（ADR-010、KSP2 と同じ）
  * - 変更・削除を含むとき、または [rebuildOnEveryChange] のときは、セッションを作り直して、これまでに足したファイルを入れ直す。
  *   既存ファイルの PSI を差し替える手段が KSP2 の手順に無いため（エンジンの 1 回の実行では生成物の追加しか起きない）
- * - [sessionCache] があれば、実行単位の入力が前回と同じ間は、セッションをビルドをまたいで使い回す（ADR-140）
+ * - [sessionCache] があれば、実行単位の入力が前回と同じ間は、セッションをビルドをまたいで使い回す（ADR-140）。
+ *   Kotlin のソースだけが少し変わったときは、作り直さず環境の中で更新する（ADR-143）
  */
 internal class StandaloneAnalysisEnvironment(
     private val model: ProjectModel,
@@ -113,15 +114,29 @@ internal class StandaloneAnalysisEnvironment(
         }
     }
 
-    /** 保ったセッションがあれば使い、無ければ作る。ソースが変わった古いセッションは、新しいものを作ったあとに閉じる（ADR-140）。 */
+    /**
+     * 保ったセッションがあれば使い、無ければ作る。ソースの Kotlin だけが変わっていたら、作り直さず環境の中で更新する（ADR-143）。
+     * 更新できなかった・古いセッションは、新しいものを作ったあとに閉じる（ADR-140）。
+     */
     private fun openSession(): AaSession {
         val lookup = sessionCache?.acquire(cacheKey!!, cacheSnapshot!!)
         lookup?.let { sessionOrigin = it.reason }
-        lookup?.session?.let { return it }
+        val stale = lookup?.stale?.toMutableList() ?: mutableListOf()
         try {
+            lookup?.session?.let { kept ->
+                if (lookup.pending.isEmpty()) return kept
+                val updated = runCatching { kept.updateSources(lookup.pending) }
+                if (updated.getOrNull() == true) {
+                    sessionOrigin = "updated (${lookup.pending.size} files)"
+                    return kept
+                }
+                // 更新できなかった（途中で失敗した環境は壊れている）。閉じて作り直す
+                stale += kept
+                sessionOrigin = "created (環境の中で更新できなかった${updated.exceptionOrNull()?.let { ": ${it.javaClass.simpleName}" }.orEmpty()})"
+            }
             return AaSession.create(model, unitName)
         } finally {
-            lookup?.stale?.forEach { runCatching { it.close() } }
+            stale.forEach { runCatching { it.close() } }
         }
     }
 

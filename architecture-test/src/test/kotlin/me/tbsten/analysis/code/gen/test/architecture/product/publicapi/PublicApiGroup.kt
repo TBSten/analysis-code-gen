@@ -59,6 +59,10 @@ fun DeclarationContainerScope.publicApiGroup() = "PublicApi".group {
             allow(anythingElse)
         }
     }
+    "GradlePluginEnginePreloadList".role {
+        summary = "エンジンの ClassLoader が cold start で先読みするクラス名の一覧（1 行 1 クラス。ADR-144、scripts/preload で作る）"
+        layout { "analysis-code-gen-gradle-plugin/src/main/resources/me/tbsten/analysis/code/gen/gradle" / "engine-preload-classes.txt".file() }
+    }
     "KspBridgeApi".role {
         summary = "Hybrid Processor の公開 API（実験的。ADR-017）"
         layout { mainKotlin("analysis-code-gen-ksp-bridge-api", "ksp/hybrid") / "*".ktFile() }
