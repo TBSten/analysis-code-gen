@@ -30,6 +30,18 @@ def role(args: str) -> str:
     return "java-other"
 
 
+def anon_mb(pid: str) -> str:
+    """RSS のうち匿名メモリ（ヒープ・Metaspace・malloc）の MB。残りはファイルの mmap（jar など）で、足りなければ OS が捨てられる。"""
+    try:
+        with open(f"/proc/{pid}/status", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("RssAnon:"):
+                    return f"{int(line.split()[1]) // 1024}MB"
+    except OSError:
+        pass
+    return "?"
+
+
 def meminfo() -> dict[str, int]:
     out = {}
     with open("/proc/meminfo", encoding="utf-8") as f:
@@ -57,7 +69,7 @@ def sample() -> str:
         rss = int(parts[2]) // 1024
         totals.setdefault(r, []).append(rss)
         if len(top) < 5:
-            top.append(f"  {rss:6d}MB pid={parts[0]} age={parts[1]}s {r}")
+            top.append(f"  {rss:6d}MB pid={parts[0]} age={parts[1]}s {r} anon={anon_mb(parts[0])}")
     roles = " ".join(f"{k}={sum(v)}MB/{len(v)}" for k, v in sorted(totals.items()))
     return "\n".join([head, f"  java: {roles}", *top])
 
