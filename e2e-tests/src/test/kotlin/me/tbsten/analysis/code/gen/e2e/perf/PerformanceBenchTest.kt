@@ -83,7 +83,7 @@ private fun incrementalSide(
             }
             if (traceOperations) {
                 // ⭐️ Gradle 側の固定費の内訳（ADR-147）。変更を当てた 1 回を K・B どちらも残す。比の判定には使わない
-                repeat(6) {
+                repeat(3) {
                     apply()
                     traceGradleOperations("$label apply/$engine", benchRunner(projectDir, engine, task))
                     revert()
