@@ -16,6 +16,16 @@ import me.tbsten.analysis.code.gen.testfoundation.BenchSpec
 // 5.24 メモリ（MEM）のうち種別 B のもの。ヒープは初期化スクリプトの acgHeap が daemon の中で測る（ADR-037）
 // Worker の既定（ClassLoader 分離）では Processor と AA は daemon の中で動くので、daemon のヒープで見られる
 
+// 手元の調査用: /tmp/acg-mem03-dump-dir というファイルがあるとき、その 1 行目のディレクトリに内訳の回の hprof を書く（CI では付けない）。
+// 環境変数は構成キャッシュに焼かれてテストへ届かないので、ファイルで渡す
+private fun dumpArguments(engine: SampleEngine): List<String> =
+    java.io
+        .File("/tmp/acg-mem03-dump-dir")
+        .takeIf { it.isFile }
+        ?.readText()
+        ?.trim()
+        ?.let { listOf("-Pacg.heap.dump=$it/mem03-${engine.name}.hprof") } ?: emptyList()
+
 class MemoryBenchTest : BenchSpec({
     case("MEM-02", "同じ Gradle daemon で 20 回続けてビルドしても、ヒープが増え続けない") {
         val dir = copyFixtureDir("jvm")
@@ -48,7 +58,12 @@ class MemoryBenchTest : BenchSpec({
                 }
             val best = runs.minBy { it.first }
             val runner = benchRunner(dir, engine, "clean", "acgHeapReset", "acgCodegen", "acgHeap")
-            val detail = runner.withArguments(runner.arguments + "-Pacg.heap.histogram=true").build().heapHistogram()
+            val detail =
+                runner
+                    .withArguments(
+                        runner.arguments + "-Pacg.heap.histogram=true" + dumpArguments(engine),
+                    ).build()
+                    .heapHistogram()
             val report = repoRoot.resolve("build/acg/bench")
             report.mkdirs()
             val peaks = runs.map { it.first }

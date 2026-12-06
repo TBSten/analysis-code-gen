@@ -116,6 +116,13 @@ jobs:
               cat build/acg/bench/gradle-ops.txt
               echo '```'
             fi
+            for f in build/acg/bench/mem03-*.txt; do
+              [ -f "$f" ] || continue
+              echo "### $f（MEM-03 の peak / used。ADR-148・153）"
+              echo '```'
+              head -2 "$f"
+              echo '```'
+            done
             for f in e2e-tests/build/acg/pending-runs/*.tsv; do
               [ -f "$f" ] || continue
               echo "### $f"

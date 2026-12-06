@@ -2,6 +2,7 @@
 
 package me.tbsten.analysis.code.gen.enginetests.ana
 
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import me.tbsten.analysis.code.gen.analysis.AnalysisEnvironment
@@ -66,8 +67,39 @@ private fun AnalysisEnvironment.addBase(content: String) {
     applyChanges(SourceChangeSet(MAIN, mapOf(GENERATED to content), emptyMap(), emptySet()))
 }
 
+/** stdlib の `kotlin.collections` のトップレベル関数 `listOf` の数と、[className] の上位型（ライブラリの宣言の写しを使う）。 */
+private fun AnalysisEnvironment.libraryFacts(className: String): Pair<Int, String?> =
+    analyze(sourceModule(MAIN)) {
+        findTopLevelCallables(FqName("kotlin.collections"), Name.identifier("listOf")).count() to
+            (findClass(cid(className)) as KaClassSymbol)
+                .superTypes
+                .filterIsInstance<KaClassType>()
+                .map { it.classId.asFqNameString() }
+                .firstOrNull { it != "kotlin.Any" }
+    }
+
 class PersistentAnalysisEnvironmentTest : IntegrationSpec({
     afterTest { StandaloneAnalysisEnvironmentFactory.clearPersistentSessions() }
+
+    "持ち越すとき手放すライブラリの宣言の写しは、次に要れば作り直されて、同じ結果になる（ADR-153）" {
+        val project = EngineProject()
+        project.kotlin(
+            "a/User.kt",
+            "package a\nclass User : Base(), Comparable<User> {\n    val names: List<String> = listOf(\"x\")\n    override fun compareTo(other: User) = names.size - other.names.size\n}",
+        )
+        project.kotlin("a/Base.kt", "package a\nopen class Base")
+        val factory = StandaloneAnalysisEnvironmentFactory.persistent()
+        val first = factory.create(project.model(), "main").use { it.libraryFacts("a.User") }
+        first.first shouldBeGreaterThan 0
+        first.second shouldBe "a.Base"
+        // 閉じるたびに、持ち越す前に手放される。2 回目・3 回目も同じ（同じセッションを使い回す）
+        repeat(2) {
+            factory.create(project.model(), "main").use { env ->
+                env.sessionOrigin shouldBe "reused"
+                env.libraryFacts("a.User") shouldBe first
+            }
+        }
+    }
 
     "入力が同じなら次の環境で同じセッションを使い、前のビルドの生成物は見えない" {
         val project = EngineProject()
