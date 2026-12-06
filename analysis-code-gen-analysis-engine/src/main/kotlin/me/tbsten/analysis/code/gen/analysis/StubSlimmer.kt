@@ -69,9 +69,7 @@ internal class StubSlimmer {
      * - `Document`: `SingleRootFileViewProvider` が `SoftReference` で持つ（System.gc() では消えない）ので、参照を消す。要れば本文から作り直される
      * - 仮想ファイルの親の連鎖: `getParent()` が呼ばれるたびにファイルごとに別の連鎖（パスの深さぶん）を遅延生成して持つ。`_parent` を空にすれば要るとき `File` から作り直される
      */
-    private fun releaseFileState(
-        impl: PsiFileImpl,
-    ) {
+    private fun releaseFileState(impl: PsiFileImpl) {
         runCatching {
             val provider = impl.viewProvider
             val document = viewProviderDocumentField?.get(provider) as? java.lang.ref.Reference<*>
