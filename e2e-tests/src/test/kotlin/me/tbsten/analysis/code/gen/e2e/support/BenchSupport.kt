@@ -80,6 +80,18 @@ private val INIT_SCRIPT =
                         arrayOf("[Ljava.lang.String;"),
                     ) as String
                     text.lines().take(60).forEach { println("ACG_HISTO " + it) }
+                    // ClassLoader ごとのクラス数（B の方が使用量が多いとき、どのローダーが持っているか見る。MEM-03）。クラスが多い順の上位だけ
+                    val loaders = java.lang.management.ManagementFactory.getPlatformMBeanServer().invoke(
+                        javax.management.ObjectName("com.sun.management:type=DiagnosticCommand"),
+                        "vmClassloaderStats",
+                        arrayOf<Any>(arrayOf<String>()),
+                        arrayOf("[Ljava.lang.String;"),
+                    ) as String
+                    loaders.lines()
+                        .filter { it.trim().split(Regex("\\s+")).size >= 5 }
+                        .sortedByDescending { it.trim().split(Regex("\\s+")).let { c -> c.getOrNull(c.size - 3)?.toLongOrNull() ?: 0L } }
+                        .take(25)
+                        .forEach { println("ACG_LOADERS " + it) }
                 }
             }
         }
@@ -355,7 +367,7 @@ internal fun BuildResult.gcSummary(): String = output.lines().lastOrNull { it.st
 internal fun BuildResult.heapHistogram(): String =
     output
         .lines()
-        .filter { it.startsWith("ACG_HISTO ") }
+        .filter { it.startsWith("ACG_HISTO ") || it.startsWith("ACG_LOADERS ") }
         .joinToString("\n") { it.removePrefix("ACG_HISTO ") }
 
 /**
