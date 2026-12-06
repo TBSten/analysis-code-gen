@@ -3,6 +3,7 @@
 package me.tbsten.analysis.code.gen.analysis
 
 import com.intellij.psi.PsiElement
+import com.intellij.psi.SingleRootFileViewProvider
 import com.intellij.psi.impl.source.PsiFileImpl
 import com.intellij.psi.stubs.StubBase
 import com.intellij.util.io.StringRef
@@ -47,6 +48,7 @@ internal class StubSlimmer {
         first: Boolean,
     ) {
         val impl = file as? PsiFileImpl ?: return
+        releaseFileState(impl)
         val tree = impl.greenStubTree ?: return
         // ⭐️ AST を読み込んだファイルは、スタブの PSI を作り直すと AST に結び付かない（notBoundInExistingAst）ので PSI は外さない
         val clearPsi = impl.treeElement == null
@@ -59,6 +61,25 @@ internal class StubSlimmer {
                 }
             }
             if (first) canonicalizeNames(stub)
+        }
+    }
+
+    /**
+     * ファイルごとの付随物のうち、要れば作り直されるものを手放す（MEM-03、ADR-155）。
+     * - `Document`: `SingleRootFileViewProvider` が `SoftReference` で持つ（System.gc() では消えない）ので、参照を消す。要れば本文から作り直される
+     * - 仮想ファイルの親の連鎖: `getParent()` が呼ばれるたびにファイルごとに別の連鎖（パスの深さぶん）を遅延生成して持つ。`_parent` を空にすれば要るとき `File` から作り直される
+     */
+    private fun releaseFileState(
+        impl: PsiFileImpl,
+    ) {
+        runCatching {
+            val provider = impl.viewProvider
+            val document = viewProviderDocumentField?.get(provider) as? java.lang.ref.Reference<*>
+            document?.clear()
+        }
+        runCatching {
+            val virtualFile = impl.viewProvider.virtualFile
+            if (virtualFile.javaClass == localVirtualFileClass) localParentField?.set(virtualFile, null)
         }
     }
 
@@ -81,6 +102,15 @@ internal class StubSlimmer {
 
     private companion object {
         val myPsiField: Field? = runCatching { StubBase::class.java.getDeclaredField("myPsi").apply { isAccessible = true } }.getOrNull()
+
+        val viewProviderDocumentField: Field? =
+            runCatching { SingleRootFileViewProvider::class.java.getDeclaredField("myDocument").apply { isAccessible = true } }.getOrNull()
+
+        /** Kotlin コンパイラの仮想ファイル（`KotlinLocalFileSystem`）。親は `_parent` に遅延で持つ。 */
+        val localVirtualFileClass: Class<*>? =
+            runCatching { Class.forName("org.jetbrains.kotlin.cli.common.localfs.KotlinLocalVirtualFile") }.getOrNull()
+        val localParentField: Field? =
+            runCatching { localVirtualFileClass?.getDeclaredField("_parent")?.apply { isAccessible = true } }.getOrNull()
 
         /** スタブの実装クラスごとの、名前の文字列を持つフィールド（`StringRef`・`StringRef[]`・`String`。最初の StubBase より下だけ）。 */
         val fieldsByClass = HashMap<Class<*>, List<Field>>()

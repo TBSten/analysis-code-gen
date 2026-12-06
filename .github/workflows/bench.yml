@@ -120,7 +120,7 @@ jobs:
               [ -f "$f" ] || continue
               echo "### $f（MEM-03 の peak / used。ADR-148・153）"
               echo '```'
-              head -2 "$f"
+              head -48 "$f"
               echo '```'
             done
             for f in e2e-tests/build/acg/pending-runs/*.tsv; do
