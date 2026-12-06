@@ -196,6 +196,8 @@ internal class SessionCache(
             return
         }
         KotlinCoreProjectEnvironmentManager.releaseOpenFiles()
+        // ⭐️ 持ち越す量を減らす（失敗しても使い回しに影響しない）
+        runCatching { session.shrinkForIdle() }
         val overflow = mutableListOf<AaSession>()
         synchronized(lock) {
             // 同じ鍵が先に返されていたら、新しいほうを残す

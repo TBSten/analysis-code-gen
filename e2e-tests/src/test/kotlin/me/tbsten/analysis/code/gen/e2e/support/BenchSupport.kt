@@ -35,6 +35,8 @@ private val INIT_SCRIPT =
         }
         // ヒープの計測（MEM-02・03）。acgHeapReset → 生成 → acgHeap の順に流す
         val histogram = providers.gradleProperty("acg.heap.histogram").isPresent
+        // -Pacg.heap.dump=<ファイル>: GC 後に hprof を書く（手元で持ち越しの内訳を調べる用。CI では付けない）
+        val dumpFile = providers.gradleProperty("acg.heap.dump").orNull
         val reset = tasks.register("acgHeapReset") {
             doLast {
                 java.lang.management.ManagementFactory.getMemoryPoolMXBeans().forEach { it.resetPeakUsage() }
@@ -60,6 +62,15 @@ private val INIT_SCRIPT =
                 val used = pools.sumOf { it.usage.used }
                 val peak = pools.sumOf { it.peakUsage.used }
                 println("ACG_HEAP used=" + used + " peak=" + peak)
+                if (dumpFile != null) {
+                    val bean = java.lang.management.ManagementFactory.newPlatformMXBeanProxy(
+                        java.lang.management.ManagementFactory.getPlatformMBeanServer(),
+                        "com.sun.management:type=HotSpotDiagnostic",
+                        com.sun.management.HotSpotDiagnosticMXBean::class.java,
+                    )
+                    java.io.File(dumpFile).delete()
+                    bean.dumpHeap(dumpFile, true)
+                }
                 // 保持しているものの内訳（生きているオブジェクトのクラスごとの大きさ。上位だけ）。MEM-03 で B が何を持ち越しているか見るため
                 if (histogram) {
                     val text = java.lang.management.ManagementFactory.getPlatformMBeanServer().invoke(

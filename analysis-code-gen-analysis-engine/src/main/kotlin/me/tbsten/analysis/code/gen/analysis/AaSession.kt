@@ -17,7 +17,7 @@
 
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/KotlinSymbolProcessing.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: ktlint で整形。ビルドをまたいで保つための巻き戻し（resetToBase、ADR-140）を足した。AA 環境の構築（createAASession・registerProjectServices）、全ファイルの準備（prepareAllKSFiles）、生成物の差分反映（prepareNewKSFiles・dropCaches）だけを取り出した。KSPConfig の代わりに ProjectModel から SourceSet ごとの KaSourceModule と dependsOn を組む（ADR-009）。KS* の生成・ラウンドループ・増分は除いた（processing-engine 側）。AA 2.4 で要る KotlinPackageProviderMerger の登録を足した。寿命 Token を常にアクセスできるもの（KSP2）から analyze の中に限るもの（AnalysisScopeLifetimeToken）に替えた（ADR-081）。
+// Modifications: ktlint で整形。ビルドをまたいで保つための巻き戻し（resetToBase、ADR-140）を足した。AA 環境の構築（createAASession・registerProjectServices）、全ファイルの準備（prepareAllKSFiles）、生成物の差分反映（prepareNewKSFiles・dropCaches）だけを取り出した。KSPConfig の代わりに ProjectModel から SourceSet ごとの KaSourceModule と dependsOn を組む（ADR-009）。KS* の生成・ラウンドループ・増分は除いた（processing-engine 側）。AA 2.4 で要る KotlinPackageProviderMerger の登録を足した。寿命 Token を常にアクセスできるもの（KSP2）から analyze の中に限るもの（AnalysisScopeLifetimeToken）に替えた（ADR-081）。持ち越す前に派生物を手放す shrinkForIdle（StubSlimmer・LibraryStateTrimmer）を足した（ADR-153）。
 @file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER", "UnstableApiUsage")
 
 package me.tbsten.analysis.code.gen.analysis
@@ -138,6 +138,7 @@ internal class AaSession private constructor(
         sourceModules.mapValues { (_, m) -> m.psiRoots.filterIsInstance<PsiJavaFile>().toMutableList() }
 
     private var closed = false
+    private val slimmer = StubSlimmer()
 
     /** [addFiles] で足したファイル 1 回ぶん（巻き戻すときに外す）。 */
     private class Added(
@@ -194,6 +195,17 @@ internal class AaSession private constructor(
         }
         dropCaches()
         return true
+    }
+
+    /**
+     * アイドルで持ち越す前に、使い回しに要らないか、作り直しが安くて大きい分を手放す（MEM-03、ADR-153）。[resetToBase] のあとに呼ぶ。
+     * 手放すのは派生物だけ（PSI の同一性・文字列の複製・Document・ライブラリの宣言の ProtoBuf の写し）で、次に要れば自動で作り直される。
+     * IntelliJ・AA の内部のフィールドに触るので、見つからない版では何もしない（メモリが減らないだけで、解析結果は変わらない）。
+     */
+    fun shrinkForIdle() {
+        check(!closed) { "閉じたセッションは縮められない" }
+        slimmer.slim(kotlinFiles.values.flatten())
+        LibraryStateTrimmer.trim(project)
     }
 
     /** 環境の中でソースを更新した回数。増えるほど provider が重なるので、上限を超えたら作り直す（ADR-143）。 */
