@@ -32,7 +32,7 @@ env:
   MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
 
 jobs:
-  # schedule が遅れて起きたとき、代わりの起動（Claude の定期タスクの workflow_dispatch）と 2 度流さない（ADR-059）。40 分以内に起きていれば飛ばす
+  # schedule が遅れて起きたとき、代わりの起動（pbt-hourly-ticker.yml・Claude の定期タスクの workflow_dispatch）と 2 度流さない（ADR-059・152）。54 分以内に起きていれば飛ばす
   gate:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -48,7 +48,8 @@ jobs:
       - id: gate
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/ci/schedule_gate.py --workflow pbt-hourly.yml --hours 0.67
+        # ticker（pbt-hourly-ticker.yml、ADR-152）が毎時 :30 に起こすので、:17 の schedule は 47 分前の dispatch も「済んだ」に数える
+        run: python3 scripts/ci/schedule_gate.py --workflow pbt-hourly.yml --hours 0.9
 
   pbt:
     needs: gate

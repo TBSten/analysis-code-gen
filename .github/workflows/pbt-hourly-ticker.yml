@@ -1,0 +1,34 @@
+# 毎時 PBT を毎時 :30（UTC）に自分で起こす ticker（ADR-152）。
+# GitHub の schedule は間引かれて毎時 PBT が 1 日 3〜4 回しか動かず、残りは Claude の定期タスク（JST 03〜08 時は止まる）の dispatch に頼っていた。
+# この workflow は job が 5 時間ずっと生きて毎時 :30 に pbt-hourly.yml を dispatch し、終わるとき次の自分を dispatch する（連鎖）。
+# 途切れたときは schedule（毎時 :50。間引かれても 1 回起きれば足りる）と手動の dispatch で再開する。再開した ticker は始めに穴埋めの確認をする
+name: PBT hourly ticker
+
+on:
+  schedule:
+    - cron: "50 * * * *"
+  workflow_dispatch:
+
+# ticker は 1 つだけ生かす。後から来たもの（連鎖の次・schedule）は待ち、前のが終わると始まる
+concurrency:
+  group: pbt-hourly-ticker
+  cancel-in-progress: false
+
+permissions:
+  # pbt-hourly.yml と自分自身を dispatch する
+  actions: write
+  contents: read
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    # script は 5 時間で終わる。上限 6 時間の手前で止める保険
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/ci
+      - name: Tick every hour at :30 UTC
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/pbt_ticker.py --workflow pbt-hourly.yml --ticker pbt-hourly-ticker.yml --hours 5

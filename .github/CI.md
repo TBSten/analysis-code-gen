@@ -57,6 +57,8 @@ Agent の環境からはリポジトリ設定を変えられないため、て�
 
 2026-11 時点では GitHub の schedule が不安定なため、Claude の定期タスク「定期実行の代わりの起動」（毎時 :40 JST、03〜08 時を除く）が足りない実行を `workflow_dispatch` で起こしている（ADR-059）。毎時 PBT は直近 60 分に実行が無ければ、Nightly・kspt は 02 時台、fixtures は月曜 02 時台、Kotlin upstream は 09 時台に起こす。schedule が遅れて後から起きた実行は、最初の `gate` job（`scripts/ci/schedule_gate.py`）が中身を飛ばす。schedule が 3 日続けて期待回数どおりに動いたら（`run_history.py summary` で確かめる）、定期タスクを止めてよい。
 
+**毎時 PBT だけは ticker が回す（ADR-152）**: 定期タスクは JST 03〜08 時に止まるので、毎時 PBT の 24 時間の回数（進捗レポートの基準は 20 回以上）が足りなくなった。`pbt-hourly-ticker.yml` の job が 5 時間生きて毎時 :30 UTC に `pbt-hourly.yml` を dispatch し、終わるとき次の ticker を dispatch する（連鎖）。直近 45 分に実行があれば飛ばすので、schedule・定期タスクと 2 度流さない。連鎖が切れたら毎時 :50 の schedule か `gh workflow run pbt-hourly-ticker.yml` で再開する。
+
 1. `gh api 'repos/tbsten/analysis-code-gen/actions/runs?event=schedule' --jq .total_count` で schedule の run を数える
 2. 0 件なら、まず `workflow_dispatch` で手動起動して中身が動くか確かめる
 3. 中身が動くのに schedule だけ起きないときは、GitHub 側の schedule 登録の問題。Actions 画面で対象のワークフローを Disable → Enable するか、cron のあるファイルを触る PR を main に入れて登録し直す
