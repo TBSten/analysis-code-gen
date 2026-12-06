@@ -2,6 +2,11 @@
 # テスト結果（JUnit XML）をケースごとの結果 JSON にして progress-data branch の runs/<種類>/ に積む。
 # Bench・Nightly は、CI では走らせないケース（種別 B・OS 別）の結果をレポートが数えるために積む（ADR-123）。
 # 2 時間ごとの進捗レポート更新は `git fetch origin progress-data` してから scripts/progress/progress_report.py report を呼ぶ
+#
+# 起動は 2 通り（ADR-154）:
+# - workflow_run: 上の workflow が main で終わったとき。ただし GITHUB_TOKEN で dispatch した実行（pbt-hourly-ticker）の完了は workflow_run を起こさない（GitHub の仕様）
+# - workflow_dispatch: pbt-hourly.yml の最後の job `record` が、自分の実行を積むために呼ぶ（dispatch だけは GITHUB_TOKEN からでも新しい実行を起こせる）。取りこぼした実行を手で積むときも同じ
+# 両方が同じ実行を積まないよう、実行 ID が積み済みなら飛ばす
 name: Progress data
 
 on:
@@ -9,10 +14,31 @@ on:
     workflows: [CI, Nightly, PBT hourly, Bench]
     types: [completed]
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "積む実行の ID"
+        required: true
+      kind:
+        description: "実行の種類（ci / nightly / pbt / bench）"
+        required: true
+      sha:
+        description: "実行の head sha"
+        required: true
+      event:
+        description: "実行の event（schedule / workflow_dispatch など）"
+        required: true
+      conclusion:
+        description: "実行の結果（success / failure）"
+        required: true
+      finished_at:
+        description: "実行が終わった時刻（ISO 8601、UTC）"
+        required: true
 
-# 積む順がぶつからないよう 1 本ずつ
+# 実行ごとに別の group にする。同じ group だと、待ちが 2 つ以上になったとき古い方が cancelled になり、その実行の記録が失われた
+# （2026-12-05 18:12 の毎時 PBT）。同時の push は下の再試行（pull --rebase）で受ける。同じ実行を 2 度積む呼び出しだけが順に並ぶ
 concurrency:
-  group: progress-data
+  group: progress-data-${{ inputs.run_id || github.event.workflow_run.id }}
   cancel-in-progress: false
 
 permissions:
@@ -21,9 +47,16 @@ permissions:
 
 jobs:
   record:
-    if: github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.conclusion != 'skipped'
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.conclusion != 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # 積む実行の情報。workflow_run では event の中身、workflow_dispatch では入力から取る
+      RUN: ${{ inputs.run_id || github.event.workflow_run.id }}
+      SHA: ${{ inputs.sha || github.event.workflow_run.head_sha }}
+      EVENT: ${{ inputs.event || github.event.workflow_run.event }}
+      CONCLUSION: ${{ inputs.conclusion || github.event.workflow_run.conclusion }}
+      FINISHED: ${{ inputs.finished_at || github.event.workflow_run.updated_at }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,7 +67,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # schedule_gate（ADR-059）で中身を飛ばした実行は、gate 以外の job がすべて skipped になる。結果が無いので積まない
-          ran=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}/jobs?per_page=100" \
+          ran=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN/jobs?per_page=100" \
             --jq '[.jobs[] | select(.name != "gate" and .conclusion != "skipped")] | length')
           echo "ran=$ran" >> "$GITHUB_OUTPUT"
       - name: 実行の種類を決める
@@ -42,7 +75,12 @@ jobs:
         id: kind
         env:
           WF_PATH: ${{ github.event.workflow_run.path }}
+          INPUT_KIND: ${{ inputs.kind }}
         run: |
+          if [ -n "$INPUT_KIND" ]; then
+            echo "kind=$INPUT_KIND" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           case "$(basename "$WF_PATH")" in
             ci.yml) echo "kind=ci" >> "$GITHUB_OUTPUT" ;;
             pbt-hourly.yml) echo "kind=pbt" >> "$GITHUB_OUTPUT" ;;
@@ -54,18 +92,13 @@ jobs:
         if: steps.gate.outputs.ran != '0'
         uses: actions/download-artifact@v4
         with:
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ env.RUN }}
           github-token: ${{ github.token }}
           path: results
         continue-on-error: true # 結果を上げずに落ちた実行も「全部失敗」として記録する
       - name: ケースごとの結果にまとめる
         if: steps.gate.outputs.ran != '0'
         env:
-          RUN: ${{ github.event.workflow_run.id }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
-          EVENT: ${{ github.event.workflow_run.event }}
-          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          FINISHED: ${{ github.event.workflow_run.updated_at }}
           KIND: ${{ steps.kind.outputs.kind }}
         run: |
           mkdir -p results
@@ -85,6 +118,11 @@ jobs:
             git init -b progress-data data && git -C data remote add origin "$url"
             printf '# progress-data\n\n進捗レポートの材料（ADR-032）。CI が自動で積む。手で直さない。\n' > data/README.md
           fi
+          # 同じ実行が積み済みなら飛ばす（pbt-hourly の record job と workflow_run の両方が起きる実行がある。ADR-154）
+          if compgen -G "data/runs/*/*-$RUN.json" > /dev/null; then
+            echo "実行 $RUN は積み済み。飛ばす"
+            exit 0
+          fi
           cp -r record/runs data/
           # 30 日より古い記録は消す（レポートが使うのは直近 3 回と 24 時間だけ）
           # （clone すると mtime がそろうので、ファイル名の日時で判断する）
@@ -97,8 +135,8 @@ jobs:
           EOF
           cd data
           git add -A
-          git commit -q -m "記録: ${{ steps.kind.outputs.kind }} ${{ github.event.workflow_run.id }}"
-          for i in 1 2 3 4; do
+          git commit -q -m "記録: ${{ steps.kind.outputs.kind }} $RUN"
+          for i in 1 2 3 4 5 6; do
             git push origin progress-data && exit 0
             sleep $((i * 5))
             git pull --rebase -q origin progress-data || true
