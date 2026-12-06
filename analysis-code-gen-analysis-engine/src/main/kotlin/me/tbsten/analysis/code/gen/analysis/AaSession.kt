@@ -199,7 +199,7 @@ internal class AaSession private constructor(
 
     /**
      * アイドルで持ち越す前に、使い回しに要らないか、作り直しが安くて大きい分を手放す（MEM-03、ADR-153）。[resetToBase] のあとに呼ぶ。
-     * 手放すのは派生物だけ（PSI の同一性・文字列の複製・Document・ライブラリの宣言の ProtoBuf の写し）で、次に要れば自動で作り直される。
+     * 手放すのは派生物だけ（PSI の同一性（AST を読み込んでいないファイルだけ）・文字列の複製・ライブラリの宣言の ProtoBuf の写し）で、次に要れば自動で作り直される。
      * IntelliJ・AA の内部のフィールドに触るので、見つからない版では何もしない（メモリが減らないだけで、解析結果は変わらない）。
      */
     fun shrinkForIdle() {

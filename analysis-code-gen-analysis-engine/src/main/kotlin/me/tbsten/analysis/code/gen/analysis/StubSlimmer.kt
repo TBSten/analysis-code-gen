@@ -2,8 +2,6 @@
 
 package me.tbsten.analysis.code.gen.analysis
 
-import com.intellij.openapi.fileEditor.impl.FileDocumentManagerBase
-import com.intellij.psi.AbstractFileViewProvider
 import com.intellij.psi.PsiElement
 import com.intellij.psi.impl.source.PsiFileImpl
 import com.intellij.psi.stubs.StubBase
@@ -12,7 +10,6 @@ import org.jetbrains.kotlin.psi.KtClassBody
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtScript
-import java.lang.ref.Reference
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
 import java.util.IdentityHashMap
@@ -25,10 +22,9 @@ import java.util.IdentityHashMap
  *
  * 1. 宣言（クラス・関数・プロパティ・型エイリアスなど）以外の PSI（型参照・名前参照・修飾子リストなど）への強い参照を外す
  * 2. スタブが持つ名前の文字列（`StringRef`・`String`）を、同じ値のあいだで 1 つにまとめる（`Int`・`String`・`id` のような名前は何千回も出る）
- * 3. 要るときに作り直される `Document`（ソースの文章の写し）を手放す
  *
- * いずれも見た目の動作を変えない（1 は PSI の同一性だけ変わるが、巻き戻し・更新のあとは前の PSI を誰も持たない）。
- * IntelliJ の内部のフィールドに触るので、見つからない版では何もしない。1 つのセッションに 1 つ作り、ファイルごとに 1 度だけ処理する。
+ * いずれも見た目の動作を変えない。1 は PSI の同一性が変わるので、AST を読み込んだファイル（PSI を AST に結び付けて使っている）では行わない。
+ * IntelliJ の内部のフィールドに触るので、見つからない版では何もしない。1 つのセッションに 1 つ作る。
  */
 internal class StubSlimmer {
     private val done = IdentityHashMap<KtFile, Boolean>()
@@ -36,7 +32,7 @@ internal class StubSlimmer {
     private val strings = HashMap<String, String>()
 
     /**
-     * [files] を小さくする。PSI と `Document` はビルドのたびに作り直されるので毎回外し、名前の文字列は最初の 1 度だけまとめる
+     * [files] を小さくする。PSI はビルドのたびに作り直されるので毎回外し、名前の文字列は最初の 1 度だけまとめる
      * （文字列は作り直されない）。
      */
     fun slim(files: Collection<KtFile>) {
@@ -50,17 +46,17 @@ internal class StubSlimmer {
         file: KtFile,
         first: Boolean,
     ) {
-        (file.viewProvider as? AbstractFileViewProvider)?.let { provider ->
-            documentField?.let { (it.get(provider) as? Reference<*>)?.clear() }
-        }
-        // ⭐️ Document は VirtualFile の UserData にも強く持たれる（FileDocumentManager が登録する）。要るときは作り直される
-        file.virtualFile?.putUserData(FileDocumentManagerBase.HARD_REF_TO_DOCUMENT_KEY, null)
-        val tree = (file as? PsiFileImpl)?.greenStubTree ?: return
+        val impl = file as? PsiFileImpl ?: return
+        val tree = impl.greenStubTree ?: return
+        // ⭐️ AST を読み込んだファイルは、スタブの PSI を作り直すと AST に結び付かない（notBoundInExistingAst）ので PSI は外さない
+        val clearPsi = impl.treeElement == null
         for (stub in tree.plainList) {
             if (stub !is StubBase<*>) continue
-            val psi: PsiElement? = stub.cachedPsi
-            if (psi != null && psi !is KtNamedDeclaration && psi !is KtClassBody && psi !is KtFile && psi !is KtScript) {
-                myPsiField?.set(stub, null)
+            if (clearPsi) {
+                val psi: PsiElement? = stub.cachedPsi
+                if (psi != null && psi !is KtNamedDeclaration && psi !is KtClassBody && psi !is KtFile && psi !is KtScript) {
+                    myPsiField?.set(stub, null)
+                }
             }
             if (first) canonicalizeNames(stub)
         }
@@ -85,8 +81,6 @@ internal class StubSlimmer {
 
     private companion object {
         val myPsiField: Field? = runCatching { StubBase::class.java.getDeclaredField("myPsi").apply { isAccessible = true } }.getOrNull()
-        val documentField: Field? =
-            runCatching { AbstractFileViewProvider::class.java.getDeclaredField("myDocument").apply { isAccessible = true } }.getOrNull()
 
         /** スタブの実装クラスごとの、名前の文字列を持つフィールド（`StringRef`・`StringRef[]`・`String`。最初の StubBase より下だけ）。 */
         val fieldsByClass = HashMap<Class<*>, List<Field>>()
