@@ -18,6 +18,8 @@
 
 CI・Nightly・毎時 PBT の main での実行結果は `progress-data.yml`（ACG-30、ADR-032）が集めて `progress-data` branch に push する。ワークフローの `name:` を変えるときは `progress-data.yml` の `workflows:` も合わせる。
 
+ticker（`pbt-hourly-ticker.yml`）が GITHUB_TOKEN で dispatch した毎時 PBT は、終わっても `workflow_run` を起こさない（GitHub の仕様）。そのため `pbt-hourly.yml` の最後の job `record` が、結果を入れて `progress-data.yml` を dispatch して積む（ADR-154）。同じ実行を `workflow_run` も積もうとしたら、積み済みなので飛ばす。取りこぼした実行は `gh api -X POST repos/<repo>/actions/workflows/progress-data.yml/dispatches -f ref=main -f 'inputs[run_id]=…' -f 'inputs[kind]=pbt' -f 'inputs[sha]=…' -f 'inputs[event]=…' -f 'inputs[conclusion]=success' -f 'inputs[finished_at]=…'` で手で積める。
+
 issue は同じラベルで 1 つだけ開き、続けて落ちたらコメントを足す。回復したら自動で閉じる。毎朝 09:00 の振り返りはこの issue を見る。
 
 ## テストに渡す値

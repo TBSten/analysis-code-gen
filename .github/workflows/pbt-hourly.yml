@@ -369,3 +369,35 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/ci/report_issue.sh close xd-hourly-failure "毎時の三者差分が回復した（${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}）"
+
+  # この実行の結果を進捗レポートの材料（progress-data branch）に積む（ADR-154）。
+  # progress-data.yml は workflow_run で起きるが、GITHUB_TOKEN で dispatch された実行（pbt-hourly-ticker）の完了は workflow_run を起こさない。
+  # ticker 稼働後の毎時 PBT が 1 件も積まれず、進捗の「PBT 24 時間」の回数が減り続けた。dispatch だけは GITHUB_TOKEN からでも新しい実行を起こせるので、
+  # pbt・xd の後に progress-data.yml を dispatch する。schedule・手動 dispatch の実行は workflow_run も起きるが、積み済みの実行は progress-data.yml が飛ばす
+  record:
+    needs: [gate, pbt, xd]
+    # gate が飛ばした実行（pbt・xd が skipped）と cancelled は積まない。main の実行だけ積む（progress-data.yml は main の定義で動く）
+    if: >-
+      always() && github.ref == 'refs/heads/main' && needs.gate.outputs.skip != 'true'
+      && needs.pbt.result != 'skipped' && needs.pbt.result != 'cancelled'
+      && needs.xd.result != 'skipped' && needs.xd.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: progress-data.yml を dispatch する
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.pbt.result == 'success' && needs.xd.result == 'success' && 'success' || 'failure' }}
+        run: |
+          # 実行は record job が動いている間まだ終わっていないので、結果と時刻は入力で渡す
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/progress-data.yml/dispatches" \
+            -f ref=main \
+            -f "inputs[run_id]=${{ github.run_id }}" \
+            -f "inputs[kind]=pbt" \
+            -f "inputs[sha]=${{ github.sha }}" \
+            -f "inputs[event]=${{ github.event_name }}" \
+            -f "inputs[conclusion]=$RESULT" \
+            -f "inputs[finished_at]=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
