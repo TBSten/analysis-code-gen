@@ -92,7 +92,7 @@ DEF-04,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.def.DeferredLifet
 DEF-05,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.def.DeferredLifetimeIntegrationTest
 LIF-01,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.def.DeferredLifetimeIntegrationTest
 LIF-02,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.def.DeferredLifetimeIntegrationTest
-LIF-03,I,M2,pending,ADR-081,1,me.tbsten.analysis.code.gen.enginetests.def.DeferredLifetimeIntegrationTest
+LIF-03,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.def.DeferredLifetimeIntegrationTest
 TRM-01,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.trm.TerminationIntegrationTest
 TRM-02,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.trm.TerminationIntegrationTest
 TRM-03,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.trm.TerminationIntegrationTest
