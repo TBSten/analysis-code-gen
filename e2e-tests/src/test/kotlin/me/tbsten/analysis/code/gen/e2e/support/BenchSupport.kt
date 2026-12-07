@@ -164,6 +164,7 @@ internal fun measurePaired(
     baseline: BenchSide,
     warmup: Int = WARMUP_RUNS,
     runs: Int = MEASURED_RUNS,
+    blockRuns: Int = 1,
 ): Pair<Timing, Timing> {
     fun timed(side: BenchSide): Long {
         val start = System.nanoTime()
@@ -180,13 +181,33 @@ internal fun measurePaired(
             }
             val subjectSamples = mutableListOf<Long>()
             val baselineSamples = mutableListOf<Long>()
-            repeat(runs) { i ->
-                if (i % 2 == 0) {
-                    baselineSamples += timed(baseline)
-                    subjectSamples += timed(subject)
-                } else {
-                    subjectSamples += timed(subject)
-                    baselineSamples += timed(baseline)
+            if (blockRuns <= 1) {
+                repeat(runs) { i ->
+                    if (i % 2 == 0) {
+                        baselineSamples += timed(baseline)
+                        subjectSamples += timed(subject)
+                    } else {
+                        subjectSamples += timed(subject)
+                        baselineSamples += timed(baseline)
+                    }
+                }
+            } else {
+                // ⭐️ ブロック計測（ADR-160）: 片側を [blockRuns] 回続けて流してから、もう片側に移る。移った直後の 1 回は流すだけで数えない
+                fun block(
+                    side: BenchSide,
+                    into: MutableList<Long>,
+                ) {
+                    side.run()
+                    repeat(blockRuns) { into += timed(side) }
+                }
+                repeat((runs + blockRuns - 1) / blockRuns) { round ->
+                    if (round % 2 == 0) {
+                        block(baseline, baselineSamples)
+                        block(subject, subjectSamples)
+                    } else {
+                        block(subject, subjectSamples)
+                        block(baseline, baselineSamples)
+                    }
                 }
             }
             Timing(subject.label, subjectSamples) to Timing(baseline.label, baselineSamples)
@@ -332,6 +353,10 @@ internal fun recordBench(
     baseline: Timing,
     ratio: Double,
 ) {
+    // ⭐️ 回ごとの値を samples.txt に残す（比が外れたとき、中央値だけでは一部の回の外れか全体のずれか見分けられない。ADR-160）
+    repoRoot.resolve("build/acg/bench/samples.txt").apply { parentFile.mkdirs() }.appendText(
+        "$caseId ${subject.label}=${subject.samplesMillis} ${baseline.label}=${baseline.samplesMillis}\n",
+    )
     val file = repoRoot.resolve("build/acg/bench/results.tsv")
     file.parentFile.mkdirs()
     if (!file.exists()) file.writeText("case\tsubject\tbaseline\tsubjectMedianMs\tbaselineMedianMs\tratio\n")
