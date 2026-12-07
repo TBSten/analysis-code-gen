@@ -14,6 +14,8 @@ import com.intellij.util.io.AbstractStringEnumerator
 import org.jetbrains.kotlin.psi.KtFile
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.lang.ref.Reference
 import java.lang.reflect.Field
 import java.lang.reflect.Method
@@ -33,7 +35,6 @@ import java.util.IdentityHashMap
  * [restore] は、戻せなかったとき例外を投げる（環境は壊れているので、呼び出し側が閉じて作り直す）。1 つのセッションに 1 つ作る。
  */
 internal class StubCompactor {
-    private val table = StubStringTable()
     private val saved = IdentityHashMap<KtFile, ByteArray>()
 
     /** 木を手放した（[restore] で戻す必要がある）ファイル。 */
@@ -89,14 +90,38 @@ internal class StubCompactor {
         released.remove(file)
     }
 
+    /**
+     * `[文字列の数][文字列（長さ + UTF-8）…][スタブ木]`。名前の文字列の表はファイルごとに持つ
+     * （全ファイルで 1 つの表にすると、名前ごとに `String` と表の節が残って約 2MB になる。バイト列に直書きすれば約 0.1MB）。
+     */
     private fun serialize(root: PsiFileStub<*>): ByteArray {
-        val buffer = ByteArrayOutputStream()
-        StubOutputStream(buffer, table).use { write(root, it) }
-        return buffer.toByteArray()
+        val table = StubStringTable()
+        val body = ByteArrayOutputStream()
+        StubOutputStream(body, table).use { write(root, it) }
+        val out = ByteArrayOutputStream(body.size() + 16 * table.values.size + 8)
+        DataOutputStream(out).use { data ->
+            data.writeInt(table.values.size)
+            for (value in table.values) {
+                val encoded = value.toByteArray(Charsets.UTF_8)
+                data.writeInt(encoded.size)
+                data.write(encoded)
+            }
+            body.writeTo(data)
+        }
+        return out.toByteArray()
     }
 
-    private fun deserialize(bytes: ByteArray): PsiFileStub<*> =
-        StubInputStream(ByteArrayInputStream(bytes), table).use { read(it, null) } as PsiFileStub<*>
+    private fun deserialize(bytes: ByteArray): PsiFileStub<*> {
+        val input = ByteArrayInputStream(bytes)
+        val data = DataInputStream(input)
+        val values =
+            List(data.readInt()) {
+                val encoded = ByteArray(data.readInt())
+                data.readFully(encoded)
+                String(encoded, Charsets.UTF_8)
+            }
+        return StubInputStream(input, StubStringTable(values)).use { read(it, null) } as PsiFileStub<*>
+    }
 
     private fun write(
         stub: StubElement<*>,
@@ -160,10 +185,18 @@ internal class StubCompactor {
     }
 }
 
-/** スタブの名前の文字列を番号にする、メモリの中だけの表（`StubOutputStream` / `StubInputStream` が要る）。 */
-private class StubStringTable : AbstractStringEnumerator {
+/** スタブの名前の文字列を番号にする、メモリの中だけの表（`StubOutputStream` / `StubInputStream` が要る）。1 ファイルの直列化ごとに作る。 */
+private class StubStringTable(
+    initial: List<String> = emptyList(),
+) : AbstractStringEnumerator {
     private val ids = HashMap<String, Int>()
-    private val values = ArrayList<String>()
+
+    /** 番号 1 から順の文字列。 */
+    val values = ArrayList<String>(initial)
+
+    init {
+        initial.forEachIndexed { i, v -> ids.putIfAbsent(v, i + 1) }
+    }
 
     override fun enumerate(value: String?): Int =
         if (value == null) {
