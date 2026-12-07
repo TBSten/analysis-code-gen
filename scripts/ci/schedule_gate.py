@@ -9,7 +9,7 @@ schedule が遅れて後から起きたときに同じ中身を 2 度流さな�
 schedule 以外の event（PR・push・dispatch）では常に skip=false。cancelled の実行は「済んだ」に数えない。
 --ignore-title を付けると、実行の表示名（run-name）がその正規表現に合うものも「済んだ」に数えない。
 bench.yml は絞り込み（tags あり）の dispatch の表示名に「絞り込み」を入れ、一部のケースしか流さなかった実行が毎日の全件の Bench を
-飛ばさないようにする（ADR-146）。
+飛ばさないようにする（ADR-146）。保留ケースを流さない dispatch（run_pending=false）の表示名は「保留なし」で、同じく数えない（ADR-157）。
 """
 
 from __future__ import annotations
