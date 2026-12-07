@@ -49,7 +49,8 @@ internal class StubSlimmer {
     ) {
         val impl = file as? PsiFileImpl ?: return
         releaseFileState(impl)
-        val tree = impl.greenStubTree ?: return
+        // ⭐️ greenStubTree は木が無いと作り直してしまうので、いまある木だけを見る
+        val tree = impl.derefStub() ?: return
         // ⭐️ AST を読み込んだファイルは、スタブの PSI を作り直すと AST に結び付かない（notBoundInExistingAst）ので PSI は外さない
         val clearPsi = impl.treeElement == null
         for (stub in tree.plainList) {

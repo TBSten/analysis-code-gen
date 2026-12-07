@@ -54,6 +54,15 @@ class GateTest(unittest.TestCase):
         ]
         self.assertEqual(g.should_skip(runs, 9, NOW, 0.5, "絞り込み")["id"], 8)
 
+    def test_no_pending_dispatch_does_not_count(self):
+        # ⭐️ 保留ケースを流さない全件 dispatch は「済んだ」に数えない（ADR-157）
+        runs = [
+            run(9, "schedule", "2026-11-28T00:59:00Z"),
+            run(8, "workflow_dispatch", "2026-11-28T00:40:00Z", "success", "Bench（保留なし）"),
+        ]
+        self.assertIsNone(g.should_skip(runs, 9, NOW, 0.5, "絞り込み|保留なし"))
+        self.assertEqual(g.should_skip(runs, 9, NOW, 0.5, "絞り込み")["id"], 8)
+
 
 if __name__ == "__main__":
     unittest.main()
