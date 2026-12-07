@@ -1,6 +1,6 @@
 # analysis-code-gen
 
-Kotlin Analysis API を直接使うコード生成基盤（KSP2 の代替を目指す）。現在は P1（検証・設計・テストケース整備）で、実装はまだ入っていない。
+Kotlin Analysis API を直接使うコード生成基盤（KSP2 の代替を目指す）。Native Processor と KSP Bridge は動いていて、テストケースのほぼすべてが通っている（件数は進捗レポートが出す）。Maven Central への公開はまだしていない。
 
 ## モジュール
 
