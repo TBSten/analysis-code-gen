@@ -155,7 +155,7 @@ public suspend fun <A> acgCheckExhaustive(
     if (settings.only != null && settings.only != name) return PbtRunSummary(name, true, emptyList(), emptyMap())
     val targets =
         when {
-            settings.mode == PbtMode.SCHEDULED -> values.filter { Shards.of(id(it)) == settings.shard }
+            settings.mode == PbtMode.SCHEDULED -> values.filter { Shards.of(id(it)) in settings.shards }
             else -> values.sortedBy(id).take(prSample)
         }
     val counter = LabelCounter()
@@ -165,7 +165,7 @@ public suspend fun <A> acgCheckExhaustive(
         try {
             property(v)
         } catch (e: Throwable) {
-            throw AssertionError("網羅層「$name」がパターン ${id(v)} で失敗した（区画 ${settings.shard}）\n${e.message}", e)
+            throw AssertionError("網羅層「$name」がパターン ${id(v)} で失敗した（区画 ${settings.shards.sorted().joinToString(",")}）\n${e.message}", e)
         }
     }
     val elapsed = System.nanoTime() - start

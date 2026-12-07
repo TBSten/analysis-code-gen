@@ -73,4 +73,18 @@ class IterationPlannerTest : FreeSpec({
         val s = PbtSettings.fromEnvironment { k -> if (k == "acg.pbt.runStartEpochMs") "${5 * 3_600_000L + 1}" else null }
         s.shard shouldBe 5
     }
+
+    "extraShards は shard のほかに網羅層が回す区画（重複・範囲外は整える）" {
+        val s =
+            PbtSettings.fromEnvironment { k ->
+                when (k) {
+                    "acg.pbt.shard" -> "5"
+                    "acg.pbt.extraShards" -> "5, 14,38,x"
+                    else -> null
+                }
+            }
+        s.extraShards shouldBe setOf(14)
+        s.shards shouldBe setOf(5, 14)
+        PbtSettings.fromEnvironment { null }.shards.size shouldBe 1
+    }
 })

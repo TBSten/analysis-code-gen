@@ -83,6 +83,43 @@ class XdIncrementalPbtTest : PbtSpec({
     }
 })
 
+/** 網羅の記録のディレクトリ名: `<UTC の yyyyMMddHH>-s<区画>[.<区画>]`（記録した時刻と、その回が回した区画。ADR-158）。 */
+private val RECORD_NAME = Regex("""(\d{10})-s\d{2}(?:\.\d{2})*""")
+
+/** XD-11 が「その版の一巡で出る」と求める網羅のラベルすべて（パターン・オプション値・オプション値の組・Processor のペア）。 */
+internal fun expectedCoverageLabels(): Set<String> =
+    buildSet {
+        catalog.usable.forEach { add(CoverageLabels.pattern(it.id)) }
+        ProcessorId.entries.forEach { id ->
+            val specs = OptionTable.of(id)
+            specs.forEach { s -> s.values.forEach { v -> add(CoverageLabels.option(s.name, v)) } }
+            for (i in specs.indices) {
+                for (j in i + 1 until specs.size) {
+                    for (a in specs[i].values) {
+                        for (b in specs[j].values) {
+                            add(
+                                CoverageLabels.optionPair(
+                                    specs[i].name to a,
+                                    specs[j].name to b,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        ProcessorSet.singlesAndOrderedPairs().filter { it.order.size == 2 }.forEach { add(CoverageLabels.processorPair(it)) }
+    }
+
+/** 決定的な網羅層（XD-04・06・07）が、区画をすべて回したときに出すラベルすべて。ランダム層（XD-02）が出すものは数えない。 */
+private fun exhaustiveLayerLabels(): Set<String> =
+    buildSet {
+        fun addAll(id: String) = id.split(' ').filter { it.isNotBlank() }.forEach(::add)
+        (singleProcessorInputs() + beyondPairsInputs()).forEach { (set, p) -> addAll(coverageId(set, p)) }
+        pairInputs().forEach { (set, p) -> addAll(pairCoverageId(set, p)) }
+        optionInputs().forEach { (set, p, o) -> addAll(coverageId(set, p, o)) }
+    }
+
 class XdCoverageTest : UnitSpec({
     case(
         "XD-11",
@@ -92,8 +129,9 @@ class XdCoverageTest : UnitSpec({
         hourly = true,
     ) {
         // 毎時のワークフロー（pbt-hourly.yml）は acgCheckAll / acgCheckExhaustive が書いた網羅の記録（build/pbt/coverage/*.tsv）を
-        // .pbt-state/coverage/<Kotlin の版>/<UTC の yyyyMMddHH>/ に写して持ち回る。網羅率は版ごとに独立に数える（ADR-055）。
-        // 区画と版の割り当てを 1 日ずつずらすので、版の数 × 24 時間で「全版 × 全区画」が一巡する。
+        // .pbt-state/coverage/<Kotlin の版>/<UTC の yyyyMMddHH>-s<区画>/ に写して持ち回る（名前の時刻 = 記録した時刻。ADR-158）。
+        // 網羅率は版ごとに独立に数える（ADR-055）。区画は記録の無い組・いちばん古い組から選ぶので、
+        // 版の数 × 24 時間の窓の中に全版 × 全区画の記録がそろう。
         // 1 行の先頭の欄は空白区切りで複数のラベルを持てる（XD-04・06・07 の網羅層の ID）
         val versions =
             repoRoot
@@ -110,34 +148,12 @@ class XdCoverageTest : UnitSpec({
                 .resolve(".pbt-state/coverage/$version")
                 .listFiles()
                 .orEmpty()
-                .filter { it.isDirectory && it.name in window }
+                .filter { it.isDirectory && RECORD_NAME.matchEntire(it.name)?.groupValues?.get(1) in window }
                 .flatMap { dir -> dir.listFiles().orEmpty().filter { it.extension == "tsv" } }
                 .flatMap { f -> f.readLines().filter { it.isNotBlank() }.flatMap { it.substringBefore('\t').split(' ') } }
                 .toSet()
 
-        val expected =
-            buildSet {
-                catalog.usable.forEach { add(CoverageLabels.pattern(it.id)) }
-                ProcessorId.entries.forEach { id ->
-                    val specs = OptionTable.of(id)
-                    specs.forEach { s -> s.values.forEach { v -> add(CoverageLabels.option(s.name, v)) } }
-                    for (i in specs.indices) {
-                        for (j in i + 1 until specs.size) {
-                            for (a in specs[i].values) {
-                                for (b in specs[j].values) {
-                                    add(
-                                        CoverageLabels.optionPair(
-                                            specs[i].name to a,
-                                            specs[j].name to b,
-                                        ),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                ProcessorSet.singlesAndOrderedPairs().filter { it.order.size == 2 }.forEach { add(CoverageLabels.processorPair(it)) }
-            }
+        val expected = expectedCoverageLabels()
         // 全ペアの表が本当にすべての組を覆う形になっている（網羅の基準そのものの確認）
         ProcessorId.entries.forEach { id -> Pairwise.cover(OptionTable.of(id).map { it.values.size }).isNotEmpty() shouldBe true }
 
@@ -145,6 +161,15 @@ class XdCoverageTest : UnitSpec({
         val report = missing.entries.joinToString("\n") { (v, m) -> "$v: ${m.size} 件（先頭 10 件）\n" + m.take(10).joinToString("\n") }
         withClue("その版の一巡で一度も出ていないもの:\n$report") {
             missing.keys.shouldBeEmpty()
+        }
+    }
+
+    // ID の無い補助テスト（進捗に数えない）。記録の無い PR の CI でも、「網羅層の区画をすべて回せば XD-11 の期待がそろう」ことを入力の一覧だけで確かめる。
+    // 一巡を待っても通らない配線（網羅層に載らないラベルがある）を、毎時の run の前に見つけるため（ADR-158）
+    "網羅層（XD-04・06・07）の入力が、XD-11 の期待するラベルをすべて含む" {
+        val missing = (expectedCoverageLabels() - exhaustiveLayerLabels()).sorted()
+        withClue("網羅層が出さないラベル（${missing.size} 件、先頭 10 件）:\n${missing.take(10).joinToString("\n")}") {
+            missing.shouldBeEmpty()
         }
     }
 })
