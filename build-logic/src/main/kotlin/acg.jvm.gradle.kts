@@ -55,7 +55,7 @@ tasks.withType<Test>().configureEach {
 
 // PBT の設定（ACG-40、ADR-022）を Gradle の -Pacg.pbt.* からテスト JVM に渡す。
 // 置き場の既定: タイミング = <root>/.pbt-state（毎時のワークフローが actions/cache で持ち回る）、記録 = <module>/build/pbt
-val pbtKeys = listOf("mode", "seed", "iterations", "only", "budgetMinutes", "hardLimitMinutes", "runStartEpochMs", "shard")
+val pbtKeys = listOf("mode", "seed", "iterations", "only", "budgetMinutes", "hardLimitMinutes", "runStartEpochMs", "shard", "extraShards")
 val pbtProps = pbtKeys.associateWith { providers.gradleProperty("acg.pbt.$it") }
 val pbtStateDir = providers.gradleProperty("acg.pbt.stateDir").orElse(rootDir.resolve(".pbt-state").absolutePath)
 val pbtReportDir = layout.buildDirectory.dir("pbt").map { it.asFile.absolutePath }

@@ -49,14 +49,65 @@ import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
 private const val BACKGROUND_ONLY_PROJECTS = 3
 
 /** 単体の Processor と、それに合うパターン（背景コード以外）の組すべて。 */
-private fun singleProcessorInputs(): List<Pair<ProcessorSet, CatalogPattern>> =
+internal fun singleProcessorInputs(): List<Pair<ProcessorSet, CatalogPattern>> =
     ProcessorId.entries.flatMap { id ->
         val set = ProcessorSet(listOf(id))
         catalog.usable.filter { !it.background && it.fits(set) }.map { set to it }
     }
 
+/**
+ * 単体・ペアの網羅層（[singleProcessorInputs]・XD-06）に載らないパターンの入力（ADR-158）。
+ * - 背景コード（`PROCESSORS: *`）: どの Processor にも混ぜるので、Processor 1 つずつと組にして単独で流す。
+ *   ランダム層（XD-02）は verified の背景コードだけを確率で混ぜるので、candidate の背景コード（Android・テストの SourceSet・expect/actual）は
+ *   ここでしか流れない
+ * - 3 個以上の Processor を使うパターン（KOI-O-0013）: 単体にもペアにも合わず、ランダム層の組は 2 個までなので、そのパターンの組で流す
+ */
+internal fun beyondPairsInputs(): List<Pair<ProcessorSet, CatalogPattern>> {
+    val backgrounds =
+        catalog.usable.filter { it.background }.flatMap { p -> ProcessorId.entries.map { ProcessorSet(listOf(it)) to p } }
+    val wide = catalog.usable.filter { !it.background && it.processors.size > 2 }.map { p -> ProcessorSet(p.processors.toList()) to p }
+    return backgrounds + wide
+}
+
+/** XD-06 の入力: 30 通りの順序付きペア × そのペアに合うパターン 1 つずつ。専用のパターンが無いペアは背景コード */
+internal fun pairInputs(): List<Pair<ProcessorSet, UserProject>> =
+    ProcessorSet.singlesAndOrderedPairs().filter { it.order.size == 2 }.flatMap { set ->
+        userProjectEdgecases(set, catalog.usable)
+            .ifEmpty {
+                catalog.usable
+                    .filter { it.background }
+                    .take(BACKGROUND_ONLY_PROJECTS)
+                    .map { UserProject.of(it) }
+            }.map { set to it }
+    }
+
+/** XD-06 の網羅の記録の ID。 */
+internal fun pairCoverageId(
+    set: ProcessorSet,
+    project: UserProject,
+): String = (project.ids.map(CoverageLabels::pattern) + CoverageLabels.processorPair(set)).joinToString(" ")
+
+/** XD-07 の入力: Processor ごとの全オプション値と全ペア（Pairwise の行）× そのオプションに合うパターン 3 つまで。 */
+internal fun optionInputs(): List<Triple<ProcessorSet, CatalogPattern, Map<String, String>>> =
+    ProcessorId.entries.flatMap { id ->
+        val set = ProcessorSet(listOf(id))
+        val specs = OptionTable.of(id)
+        // 専用のパターンが無い Processor（kotlin-inject・dagger・room）は、K で通ると分かっている背景コードでオプション値を回す。
+        // XD-06 の「背景コードだけのペア」と同じ扱い。値を渡して K / B が一致することは見るが、そのオプションが効く入力は無い（ADR-158）
+        val patterns =
+            catalog.usable.filter { !it.background && it.fits(set) }.take(3).ifEmpty {
+                catalog.verified.filter { it.background }.take(BACKGROUND_ONLY_PROJECTS)
+            }
+        // 全ペアを覆う表（Pairwise）は全値も覆う。値が 1 つのオプションしか無い Processor は既定値の 1 行
+        val rows =
+            Pairwise.cover(specs.map { it.values.size }).map { row ->
+                specs.mapIndexed { i, s -> s.name to s.values[row[i]] }.toMap()
+            }
+        rows.flatMap { options -> patterns.map { Triple(set, it, options) } }
+    }
+
 /** B（と、組に必須の移植版があれば N）で比べ、必須の観点が一致する。比べられなかったら落とす。 */
-private fun DiffResult.shouldMatch(
+internal fun DiffResult.shouldMatch(
     set: ProcessorSet,
     requireNative: Boolean = set.requiresNative(),
 ) {
@@ -116,7 +167,9 @@ class DifferentialDiffTest : DiffSpec({
         "Processor 単体 × カタログの全パターンで、K と B の生成コード・リソースが正規化後に一致する",
     ) {
         val h = harness(bridge = ComparisonPolicy.forBridge(DiffMilestone.M2), withNative = false)
-        acgCheckExhaustive("XD-04 単体 × 全パターンで K と B が一致", singleProcessorInputs(), id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
+        // ⭐️ 単体の全パターンに加え、単体・ペアに載らないパターン（背景コード・3 個の Processor）も流す（ADR-158）
+        val inputs = singleProcessorInputs() + beyondPairsInputs()
+        acgCheckExhaustive("XD-04 単体 × 全パターンで K と B が一致", inputs, id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
             h.run(p.toDiffInput(set)).shouldMatch(set, requireNative = false)
         }
     }
@@ -129,23 +182,9 @@ class DifferentialDiffTest : DiffSpec({
         // 30 通りの順序付きペア × そのペアに合うパターン 1 つずつ（userProjectEdgecases）。
         // カタログに専用のパターンが無いペア（kotlin-inject・dagger・room どうし。専用パターンは未収録）は、
         // どの Processor の組にも合う背景コードだけで比べる。ペアを黙って落とさず、30 通りすべてを比べる
-        val inputs =
-            ProcessorSet.singlesAndOrderedPairs().filter { it.order.size == 2 }.flatMap { set ->
-                userProjectEdgecases(set, catalog.usable)
-                    .ifEmpty {
-                        catalog.usable
-                            .filter { it.background }
-                            .take(BACKGROUND_ONLY_PROJECTS)
-                            .map { UserProject.of(it) }
-                    }.map { set to it }
-            }
+        val inputs = pairInputs()
         inputs.map { it.first }.distinct().size shouldBe 30
-        acgCheckExhaustive("XD-06 全ペアで K / B / N が一致", inputs, id = { (set, p) ->
-            (
-                p.ids.map(CoverageLabels::pattern) +
-                    CoverageLabels.processorPair(set)
-            ).joinToString(" ")
-        }) { (set, project) ->
+        acgCheckExhaustive("XD-06 全ペアで K / B / N が一致", inputs, id = { (set, p) -> pairCoverageId(set, p) }) { (set, project) ->
             h.run(project.toDiffInput(set)).shouldMatch(set)
         }
     }
@@ -164,18 +203,7 @@ class DifferentialDiffTest : DiffSpec({
         "Processor ごとの全オプション値と、オプション値の全ペアで、K / B / N の出力が一致する",
     ) {
         val h = harness()
-        val inputs =
-            ProcessorId.entries.flatMap { id ->
-                val set = ProcessorSet(listOf(id))
-                val specs = OptionTable.of(id)
-                val patterns = catalog.usable.filter { !it.background && it.fits(set) }.take(3)
-                // 全ペアを覆う表（Pairwise）は全値も覆う。値が 1 つのオプションしか無い Processor は既定値の 1 行
-                val rows =
-                    Pairwise.cover(specs.map { it.values.size }).map { row ->
-                        specs.mapIndexed { i, s -> s.name to s.values[row[i]] }.toMap()
-                    }
-                rows.flatMap { options -> patterns.map { Triple(set, it, options) } }
-            }
+        val inputs = optionInputs()
         acgCheckExhaustive("XD-07 全オプション値と全ペアで K / B / N が一致", inputs, id = { (set, p, o) -> coverageId(set, p, o) }) { (set, p, options) ->
             h.run(p.toDiffInput(set, options)).shouldMatch(set)
         }
@@ -290,7 +318,7 @@ class DifferentialDiffTest : DiffSpec({
  * 網羅層の 1 件の ID。空白区切りで網羅のラベル（CoverageLabels）を並べる。acgCheckExhaustive はこの ID を網羅の記録に書くので、
  * XD-11 が空白で分けて「パターン・オプション値・オプション値の組・Processor のペア」を数えられる
  */
-private fun coverageId(
+internal fun coverageId(
     set: ProcessorSet,
     p: CatalogPattern,
     options: Map<String, String> = emptyMap(),

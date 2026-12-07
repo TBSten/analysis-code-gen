@@ -29,6 +29,7 @@ import com.intellij.mock.MockProject
 import com.intellij.openapi.roots.PackageIndex
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiTreeChangeAdapter
@@ -196,6 +197,8 @@ internal class AaSession private constructor(
                 val kotlin = kotlinFiles.getValue(a.module)
                 kotlin.removeAll { f -> a.ktFiles.any { it === f } }
                 javaFiles.getValue(a.module).removeAll { f -> a.javaFiles.any { it === f } }
+                // ⭐️ 巻き戻した生成物の PSI を Processor が持ち続けても、使われたとき原因が分かる例外にする（LIF-03）
+                StaleFileTombstone.bury(a.ktFiles + a.javaFiles, StaleFileTombstone.Reason.FileReplaced)
                 // ⭐️ 次のビルドで同じパスに別の中身が書かれても読み直せるよう、PSI の記憶を外す
                 a.virtualFiles.forEach { fileManager.setViewProvider(it, null) }
             }
@@ -285,6 +288,8 @@ internal class AaSession private constructor(
                     (sourceModules.getValue(change.module).contentScope as IncrementalGlobalSearchScope).removeAll(listOf(old.virtualFile))
                     kotlinFiles.getValue(change.module).removeAll { it === old }
                     compactor.forget(old)
+                    // ⭐️ 環境から外した古い KtFile は、project が生きていても黙って解析されないよう墓標にする（LIF-03）
+                    StaleFileTombstone.bury(listOf(old), StaleFileTombstone.Reason.FileReplaced)
                     // ⭐️ 同じパスに別の中身が書かれても読み直せるよう、PSI の記憶を外す（resetToBase と同じ）
                     fileManager.setViewProvider(old.virtualFile, null)
                     dropped += change.key()
@@ -362,7 +367,13 @@ internal class AaSession private constructor(
     fun close() {
         if (closed) return
         closed = true
-        KotlinCoreProjectEnvironmentManager.close(lease)
+        val files: List<PsiFile> = kotlinFiles.values.flatten() + javaFiles.values.flatten()
+        try {
+            KotlinCoreProjectEnvironmentManager.close(lease)
+        } finally {
+            // ⭐️ 閉じた環境の KtFile を次のビルドで使うと、ファイル名つきの例外になる（LIF-03）
+            StaleFileTombstone.bury(files, StaleFileTombstone.Reason.EnvironmentClosed)
+        }
     }
 
     private fun declarationFactory() =

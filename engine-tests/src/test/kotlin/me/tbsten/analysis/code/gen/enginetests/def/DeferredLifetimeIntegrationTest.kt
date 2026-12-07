@@ -9,9 +9,6 @@ import me.tbsten.analysis.code.gen.processor.AnalysisCodegenProcessorProvider
 import me.tbsten.analysis.code.gen.processor.AnalysisCodegenRoundContext
 import me.tbsten.analysis.code.gen.processor.Dependencies
 import me.tbsten.analysis.code.gen.testfoundation.IntegrationSpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
-import me.tbsten.analysis.code.gen.testfoundation.PendingReason
 import me.tbsten.analysis.code.gen.testing.TestEngine
 import me.tbsten.analysis.code.gen.testing.runCodegenScenario
 import org.jetbrains.kotlin.analysis.api.analyze
@@ -245,12 +242,7 @@ class DeferredLifetimeIntegrationTest : IntegrationSpec({
         caught!!::class.java.name shouldContain "Lifetime"
     }
 
-    // ⭐️ M2 では保留のまま。理由と後回しの決定は ADR-081「保留のまま残したケース」（てべすてん承認 2026-11-28）
-    case(
-        "LIF-03",
-        "Processor が持ち続けた古い KtFile / PSI への無効化後のアクセスが検出される",
-        pending = PendingCase(Milestone.M2, PendingReason.Adr(81)),
-    ) {
+    case("LIF-03", "Processor が持ち続けた古い KtFile / PSI への無効化後のアクセスが検出される") {
         // static に持った KtFile を、ファイルを書き換えた次のビルド（増分）で使う
         val results =
             runCodegenScenario(TestEngine.AnalysisCodegen) {
