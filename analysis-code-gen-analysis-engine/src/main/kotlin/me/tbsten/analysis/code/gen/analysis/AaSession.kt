@@ -139,6 +139,13 @@ internal class AaSession private constructor(
 
     private var closed = false
     private val slimmer = StubSlimmer()
+    private val compactor = StubCompactor()
+
+    /** スタブ木を直列化して手放し、宣言の索引からソースの分を外している間は true（[restoreAfterIdle] で戻す。ADR-156）。 */
+    private var stubsCompacted = false
+
+    /** 組み込み型だけの provider の数（宣言の索引でソースの分だけを外し・足し直す境目）。 */
+    private var builtinDeclarationProviders = 0
 
     /** [addFiles] で足したファイル 1 回ぶん（巻き戻すときに外す）。 */
     private class Added(
@@ -161,6 +168,9 @@ internal class AaSession private constructor(
 
     private fun prepareAllFiles() {
         val ktFiles = kotlinFiles.values.flatten()
+        // ⭐️ 組み込み型の索引はソースと別の provider にする。ソースの索引だけを外して作り直せるように（ADR-156）
+        declarationFactory().update(emptyList())
+        builtinDeclarationProviders = declarationFactory().size
         declarationFactory().update(ktFiles)
         packageFactory().update(ktFiles)
         javaFileManager?.initialize(sourceModules.values.toList() + libraryModules, javaFiles.values.flatten().toSet())
@@ -204,8 +214,38 @@ internal class AaSession private constructor(
      */
     fun shrinkForIdle() {
         check(!closed) { "閉じたセッションは縮められない" }
-        slimmer.slim(kotlinFiles.values.flatten())
+        val files = kotlinFiles.values.flatten()
+        compactStubs(files)
+        slimmer.slim(files)
         LibraryStateTrimmer.trim(project)
+    }
+
+    /**
+     * ソースのスタブ木を直列化して手放し、宣言の索引（スタブの PSI を強く持つ）からソースの分を外す（ADR-156）。
+     * 手放せたファイルがあるときだけ索引を外す。次に使うとき [restoreAfterIdle] で、全ファイルから索引を作り直す。
+     */
+    private fun compactStubs(files: List<KtFile>) {
+        val n = compactor.compact(files)
+        if (n == 0) return
+        // ⭐️ 木を手放した時点で印を付ける。以降のどこで失敗しても、次に借りるとき戻す（戻せなければ作り直す）
+        stubsCompacted = true
+        IntelliJManager.maybeRunInWriteAction { declarationFactory().truncate(builtinDeclarationProviders) }
+    }
+
+    /**
+     * [shrinkForIdle] で手放したスタブ木を戻し、宣言の索引を作り直す。持ち越したセッションを借りたら、[updateSources] や使う前に呼ぶ（ADR-156）。
+     * 手放していなければ何もしない。例外になったら環境は壊れているので、呼び出し側が閉じて作り直す。
+     */
+    fun restoreAfterIdle() {
+        check(!closed) { "閉じたセッションは戻せない" }
+        if (!stubsCompacted) return
+        val files = kotlinFiles.values.flatten()
+        IntelliJManager.maybeRunInWriteAction {
+            compactor.restore(files)
+            declarationFactory().update(files)
+            baseDeclarationProviders = declarationFactory().size
+        }
+        stubsCompacted = false
     }
 
     /** 環境の中でソースを更新した回数。増えるほど provider が重なるので、上限を超えたら作り直す（ADR-143）。 */
@@ -244,6 +284,7 @@ internal class AaSession private constructor(
                     val old = existing.getValue(change.module).getValue(change.key())
                     (sourceModules.getValue(change.module).contentScope as IncrementalGlobalSearchScope).removeAll(listOf(old.virtualFile))
                     kotlinFiles.getValue(change.module).removeAll { it === old }
+                    compactor.forget(old)
                     // ⭐️ 同じパスに別の中身が書かれても読み直せるよう、PSI の記憶を外す（resetToBase と同じ）
                     fileManager.setViewProvider(old.virtualFile, null)
                     dropped += change.key()
