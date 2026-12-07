@@ -115,6 +115,23 @@ internal fun Expect.toExpectation(): Expectation =
         Expect.ERROR, Expect.COMPILE_ERROR -> Expectation.Invalid
     }
 
+/**
+ * オプション表（`pbt/options.tsv`）の値を、Processor に渡す値にする。
+ * - `(unset)`: そのオプションを渡さない（Room の `room.schemaLocation` の既定）
+ * - `room.schemaLocation` の値: 相対パスをそのまま渡すと、テストの作業ディレクトリにスキーマが書かれてしまう。値ごとに決まった一時ディレクトリにする
+ *   （同じ値は同じパスなので K 結果キャッシュの鍵が安定する）
+ */
+internal fun resolveOptions(options: Map<String, String>): Map<String, String> =
+    options
+        .filterValues { it != "(unset)" }
+        .mapValues { (k, v) ->
+            if (k == "room.schemaLocation") {
+                File(System.getProperty("java.io.tmpdir"), "acg-room-schemas/$v").apply { mkdirs() }.absolutePath
+            } else {
+                v
+            }
+        }
+
 /** カタログの入力を差分の入力にする。パターンのファイルは SourceSet main に置く。 */
 internal fun UserProject.toDiffInput(
     set: ProcessorSet,
@@ -125,7 +142,7 @@ internal fun UserProject.toDiffInput(
         name = name,
         sources = patterns.flatMap { p -> catalog.sources(p).map { (path, content) -> DiffSource(path, content) } },
         processors = set.order.map(::realProcessor),
-        options = options,
+        options = resolveOptions(options),
         expectation = expect.toExpectation(),
         classpath = set.order.flatMap(::catalogRuntimeClasspath).distinct(),
     )
@@ -148,7 +165,7 @@ internal fun ProjectSpec.toDiffInput(
                 DiffSource(path.substringAfter("src/main/kotlin/").substringAfter("src/main/java/"), content)
             },
         processors = set.order.map(::realProcessor),
-        options = options,
+        options = resolveOptions(options),
         expectation = Expectation.Valid,
         classpath = set.order.flatMap(::catalogRuntimeClasspath).distinct(),
     )
@@ -156,18 +173,25 @@ internal fun ProjectSpec.toDiffInput(
 /**
  * 比べる強さを指定したハーネス。K は K 結果キャッシュ付き（ADR-023）。
  * [withNative] が false なら N を動かさない（K と B だけを比べるケース。N の結果で落ちたり、時間を使ったりしない）。
+ * [gradle] が true なら、複数 SourceSet・Android の入力（[needsGradle]）は Gradle フィクスチャで K と B をビルドして比べる（CB-3、ADR-162）。
+ * N は同じプロセス内だけなので、その入力では動かさない（Unavailable。N を必須にするケースは、その入力を [shouldMatch] の requireNative = false で比べる）。
  */
 internal fun harness(
     bridge: ComparisonPolicy = ComparisonPolicy.forBridge(),
     native: ComparisonPolicy = ComparisonPolicy.forNative(),
     withNative: Boolean = true,
+    gradle: Boolean = false,
 ): DifferentialHarness =
     DifferentialHarness(
         runners =
             listOfNotNull(
-                KspReferenceRunner(FileKResultStore.default()),
-                BridgeRunner(),
-                NativeRunner().takeIf { withNative },
+                KspReferenceRunner(
+                    FileKResultStore.default(),
+                ).let { if (gradle) RoutingRunner(it, GradleDiffRunner(EngineKind.K)) else it },
+                BridgeRunner().let { if (gradle) RoutingRunner(it, GradleDiffRunner(EngineKind.B)) else it },
+                NativeRunner()
+                    .takeIf { withNative }
+                    ?.let { if (gradle) RoutingRunner(it, UnavailableRunner(EngineKind.N, "Gradle で流す入力は N を動かさない（同じプロセス内だけ）")) else it },
             ),
         policies = mapOf(EngineKind.B to bridge, EngineKind.N to native),
     )

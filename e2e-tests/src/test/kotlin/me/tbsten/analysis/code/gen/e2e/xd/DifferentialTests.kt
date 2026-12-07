@@ -22,6 +22,7 @@ import me.tbsten.analysis.code.gen.differential.Expectation
 import me.tbsten.analysis.code.gen.e2e.support.CoverageLabels
 import me.tbsten.analysis.code.gen.e2e.support.catalog
 import me.tbsten.analysis.code.gen.e2e.support.harness
+import me.tbsten.analysis.code.gen.e2e.support.needsGradle
 import me.tbsten.analysis.code.gen.e2e.support.requiresNative
 import me.tbsten.analysis.code.gen.e2e.support.toDiffInput
 import me.tbsten.analysis.code.gen.pbt.catalog.CatalogPattern
@@ -92,8 +93,8 @@ internal fun optionInputs(): List<Triple<ProcessorSet, CatalogPattern, Map<Strin
     ProcessorId.entries.flatMap { id ->
         val set = ProcessorSet(listOf(id))
         val specs = OptionTable.of(id)
-        // 専用のパターンが無い Processor（kotlin-inject・dagger・room）は、K で通ると分かっている背景コードでオプション値を回す。
-        // XD-06 の「背景コードだけのペア」と同じ扱い。値を渡して K / B が一致することは見るが、そのオプションが効く入力は無い（ADR-158）
+        // kotlin-inject・dagger・room はオプション値が効く専用のパターンを持つ（CB-2、ADR-162）。それでも専用のパターンが見つからない
+        // Processor（将来の追加）は、K で通ると分かっている背景コードで回す。値を渡して K / B が一致することだけは見る（ADR-158）
         val patterns =
             catalog.usable.filter { !it.background && it.fits(set) }.take(3).ifEmpty {
                 catalog.verified.filter { it.background }.take(BACKGROUND_ONLY_PROJECTS)
@@ -166,10 +167,21 @@ class DifferentialDiffTest : DiffSpec({
         "XD-04",
         "Processor 単体 × カタログの全パターンで、K と B の生成コード・リソースが正規化後に一致する",
     ) {
-        val h = harness(bridge = ComparisonPolicy.forBridge(DiffMilestone.M2), withNative = false)
+        val h = harness(bridge = ComparisonPolicy.forBridge(DiffMilestone.M2), withNative = false, gradle = true)
         // ⭐️ 単体の全パターンに加え、単体・ペアに載らないパターン（背景コード・3 個の Processor）も流す（ADR-158）
         val inputs = singleProcessorInputs() + beyondPairsInputs()
-        acgCheckExhaustive("XD-04 単体 × 全パターンで K と B が一致", inputs, id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
+        // ⭐️ 複数 SourceSet・Android の入力は、同じプロセス内では SourceSet が 1 つになってしまうので Gradle で K と B をビルドして比べる（ADR-162）
+        val (gradleInputs, inProcessInputs) = inputs.partition { (set, p) -> p.toDiffInput(set).needsGradle() }
+        acgCheckExhaustive("XD-04 単体 × 全パターンで K と B が一致", inProcessInputs, id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
+            h.run(p.toDiffInput(set)).shouldMatch(set, requireNative = false)
+        }
+        // 1 件に Gradle のビルドを 2 回（K・B）使うので、PR の標本は 1 件にする。毎時は区画ぶんすべて流す
+        acgCheckExhaustive(
+            "XD-04 複数 SourceSet・Android を Gradle のビルドで比べて K と B が一致",
+            gradleInputs,
+            id = { (set, p) -> coverageId(set, p) },
+            prSample = 1,
+        ) { (set, p) ->
             h.run(p.toDiffInput(set)).shouldMatch(set, requireNative = false)
         }
     }
@@ -202,10 +214,22 @@ class DifferentialDiffTest : DiffSpec({
         "XD-07",
         "Processor ごとの全オプション値と、オプション値の全ペアで、K / B / N の出力が一致する",
     ) {
-        val h = harness()
+        val h = harness(gradle = true)
         val inputs = optionInputs()
-        acgCheckExhaustive("XD-07 全オプション値と全ペアで K / B / N が一致", inputs, id = { (set, p, o) -> coverageId(set, p, o) }) { (set, p, options) ->
+        // ⭐️ 複数 SourceSet・Android のパターン（Room の KMP など）は Gradle のビルドで K と B を比べる。N は同じプロセス内だけなので比べない（ADR-162）
+        val (gradleInputs, inProcessInputs) = inputs.partition { (set, p, o) -> p.toDiffInput(set, o).needsGradle() }
+        acgCheckExhaustive("XD-07 全オプション値と全ペアで K / B / N が一致", inProcessInputs, id = { (set, p, o) ->
+            coverageId(set, p, o)
+        }) { (set, p, options) ->
             h.run(p.toDiffInput(set, options)).shouldMatch(set)
+        }
+        acgCheckExhaustive(
+            "XD-07 複数 SourceSet のパターンを Gradle のビルドで比べて K と B が一致",
+            gradleInputs,
+            id = { (set, p, o) -> coverageId(set, p, o) },
+            prSample = 1,
+        ) { (set, p, options) ->
+            h.run(p.toDiffInput(set, options)).shouldMatch(set, requireNative = false)
         }
     }
 

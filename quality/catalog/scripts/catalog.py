@@ -33,7 +33,7 @@ PATTERNS = ROOT / "patterns"
 ID_MAP = ROOT / "id-map.tsv"
 SHARDS = 24
 
-PROC_PREFIX = {"common": "CMN", "cream": "CRM", "moshi": "MSH", "koin": "KOI"}
+PROC_PREFIX = {"common": "CMN", "cream": "CRM", "moshi": "MSH", "koin": "KOI", "kotlin-inject": "KIN", "dagger": "DAG", "room": "ROM"}
 # PROCESSORS に書ける名前（"*" は背景コード）。XD-01（ACG-40）も同じ一覧で検査する
 KNOWN_PROCESSORS = {"*", "cream", "moshi", "koin", "kotlin-inject", "dagger", "room"}
 SRC_LETTER = {"test": "T", "real": "R", "own": "O"}
@@ -91,7 +91,7 @@ class Pattern:
         return {"T": "test", "R": "real", "O": "own"}[self.id.split("-")[1]]
 
     @property
-    def owner(self) -> str:         # common / cream / moshi / koin
+    def owner(self) -> str:         # common / cream / moshi / koin / kotlin-inject / dagger / room
         pre = self.id.split("-")[0]
         return {v: k for k, v in PROC_PREFIX.items()}[pre]
 
@@ -863,7 +863,7 @@ def build(write: bool = True):
         seen[p.id] = p.path
         if p.path and p.path.stem != p.id:
             errors.append(f"{p.path}: ファイル名と PATTERN が違います")
-        if not re.match(r"^(CMN|CRM|MSH|KOI)-[TRO]-\d{4}$", p.id):
+        if not re.match(r"^(CMN|CRM|MSH|KOI|KIN|DAG|ROM)-[TRO]-\d{4}$", p.id):
             errors.append(f"{p.path}: ID の形が違います: {p.id}")
         for pr in p.processors:
             if pr not in KNOWN_PROCESSORS:
@@ -932,7 +932,7 @@ def render_third_party(pats) -> str:
 
 def render_coverage(pats, dims, cov, cov_ids, gaps, cov_verified) -> str:
     by = Counter((p.owner, p.source) for p in pats)
-    owners = ["common", "cream", "moshi", "koin"]
+    owners = ["common", "cream", "moshi", "koin", "kotlin-inject", "dagger", "room"]
     L = ["---", "title: 入力パターンカタログの網羅表", "project: analysisCodeGen",
          "status: 自動生成（quality/catalog/scripts/catalog.py index）。手で編集しない", "---", "",
          "# 入力パターンカタログの網羅表", "",

@@ -138,7 +138,6 @@ class RealProcessorArtifacts(
 fun v(id: String) = processorVersions.getValue(id)
 
 // koin-core は koin-ksp-compiler 2.3.1 の pom の版（fixtures の acg.fixture-settings と同じ）。
-// カタログにまだパターンが無い KIN・DAG・ROM も、XD-02 の Processor の組（Arb.processorSet）に入るので KSP 版の jar だけ渡す
 val realProcessorArtifacts: Map<String, RealProcessorArtifacts> =
     mapOf(
         "CRM" to
@@ -156,9 +155,22 @@ val realProcessorArtifacts: Map<String, RealProcessorArtifacts> =
                 listOf("io.insert-koin:koin-ksp-compiler:${v("KOI")}"),
                 listOf("io.insert-koin:koin-annotations:${v("KOI")}", "io.insert-koin:koin-core:4.1.0"),
             ),
-        "KIN" to RealProcessorArtifacts(listOf("me.tatarka.inject:kotlin-inject-compiler-ksp:${v("KIN")}")),
-        "DAG" to RealProcessorArtifacts(listOf("com.google.dagger:dagger-compiler:${v("DAG")}")),
-        "ROM" to RealProcessorArtifacts(listOf("androidx.room:room-compiler:${v("ROM")}")),
+        // KIN・DAG・ROM の専用パターン（CB-2、ADR-162）がコンパイルに使う実行時ライブラリ。javax.inject は kotlin-inject の enableJavaxAnnotations 用
+        "KIN" to
+            RealProcessorArtifacts(
+                listOf("me.tatarka.inject:kotlin-inject-compiler-ksp:${v("KIN")}"),
+                listOf("me.tatarka.inject:kotlin-inject-runtime-kmp:${v("KIN")}", "javax.inject:javax.inject:1"),
+            ),
+        "DAG" to
+            RealProcessorArtifacts(
+                listOf("com.google.dagger:dagger-compiler:${v("DAG")}"),
+                listOf("com.google.dagger:dagger:${v("DAG")}"),
+            ),
+        "ROM" to
+            RealProcessorArtifacts(
+                listOf("androidx.room:room-compiler:${v("ROM")}"),
+                listOf("androidx.room:room-runtime:${v("ROM")}"),
+            ),
     )
 
 /** JVM の実行時の属性（KMP のライブラリから JVM の variant を選ぶため）を testRuntimeClasspath から写した、解決専用の構成。 */
