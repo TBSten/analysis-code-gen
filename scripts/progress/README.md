@@ -37,6 +37,7 @@ python3 scripts/progress/progress_report.py report \
 - `prevDeliverables`（前回の成果物ごとの `c` / `p`）を `auto.json` に持たせる。進捗 Artifact が品質レベルのバーに薄く重ねて、前回との差を見せる。マイルストーンの予定や算出式には触れない
 - `prevMilestones`（前回のマイルストーンごとの `passed` / `total`）も持たせる。進捗 Artifact が通過数の右に前回との差分を出す。予定の値は持たない
 - 成果物ごとに `detail`（点数の元の値）も持たせる。`correct` は M1/M2/M3 の通過数・状態別の件数・上限の理由、`perf` はベンチマークの件数・KSP2 比・0 点の理由。進捗 Artifact が各行を開いたときに出す。算出式（`correctness()` / `performance()`）は変えない
+- `designCoverage`（設計書の章ごとの通過数 `areas` と、合格ラインの外の任意ケース `outsideDenominator`）も持たせる。対応は `DESIGN_AREAS`（成果物とは別の切り方で、点数・合格ラインには関わらない。自己テストが漏れを落とす）。進捗 Artifact が「設計書の章ごとの達成」に出す（てべすてん、2026-12-07）
 - 数字がおかしいときは `auto.json` を手で直さず、このコマンドを直す
 - **マイルストーンの予定（グラフの薄い帯）は人の指示なしに変えない**（てべすてん、2026-11-26）。`milestones` の `start` / `guide` / `p50` / `p80`、`phases` の `start` / `end`、`goOffset`、`projectStart` が対象。コマンドは前回の値を引き継ぐだけで、Agent も `--prev` に渡す前に書き換えない。変えたいときは notes.json の `scheduleProposals` に相談を書く（`{"target":"P1","field":"start","from":4,"to":2.05,"reason":"…","since":"11/26 03:30","ifNot":"…"}`、数値で書けないときは field/from/to の代わりに `change`。詳細は `pm/progress-report-format.md`）。マイルストーンの下に相談として出るので、てべすてん が認めたら `--prev` の値を直す
 

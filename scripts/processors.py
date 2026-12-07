@@ -19,7 +19,7 @@ SHA = r"[0-9a-f]{40}"
 SOURCE_RE = re.compile(rf"^(github:[\w.-]+/[\w.-]+@{SHA}|maven-sources:[\w.-]+:[\w.-]+:[\w.-]+)$")
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(?:-[\w.]+)?$")
 MIN_PROJECTS = 3  # 源 ② は Processor ごとに 3〜5 個（pbt-differential-design 2.2）
-NO_PROJECT_OK = {"CRM"}  # 外部の利用プロジェクトが無い（ADR-019）
+NO_PROJECT_OK = {"CRM", "RMT"}  # CRM は外部の利用プロジェクトが無い（ADR-019）。RMT は 3.x を使う実プロジェクトがまだ少ない（ADR-161）
 
 
 def load() -> dict:

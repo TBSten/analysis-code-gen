@@ -66,13 +66,44 @@ DELIVERABLES: list[tuple[str, list[str]]] = [
 ]
 
 
+# 設計書の章 → ケース ID の対応。「設計のどこまでが通ったか」を見せる表示用で、点数・合格ラインには関わらない。
+# 成果物（DELIVERABLES）とは別の切り方（章ごと）。一覧にケースの区分が増えたら、ここにも足す（自己テストが漏れを落とす）
+DESIGN_AREAS: list[tuple[str, str, list[str]]] = [
+    ("7.2", "Native Processor API と AA 解析", [r"API", r"ANA"]),
+    ("6・7.3", "Gradle DSL・KGP / AGP 統合・CLI", [r"GRD", r"GCC", r"CLI"]),
+    ("5", "KMP（SourceSet First）", [r"KMP", r"BKMP"]),
+    ("8", "解析環境の維持・無効化・メモリ", [r"CCH", r"MOD", r"MEM"]),
+    ("9", "マルチラウンド・Deferred・停止", [r"RND", r"DEF", r"LIF", r"TRM", r"DET"]),
+    ("10", "増分処理・不要な生成物の削除・回復", [r"INC", r"OUT", r"FAIL"]),
+    ("11", "KSP Bridge・Hybrid・互換", [r"BRG", r"BINC", r"BIN", r"MIX", r"HYB", r"LIC", r"KSPT-[A-Za-z0-9_]+"]),
+    ("13", "性能", [r"PERF"]),
+    ("14", "Kotlin / AA のバージョン互換", [r"VER"]),
+    ("15", "テスト基盤・PBT・三者差分", [r"TST", r"PBT", r"XD"]),
+    ("15.3", "実用 Processor の E2E", [r"RW-[A-Z]+-[A-Z]*\d+"]),
+    ("-", "ドキュメントサイト", [r"DOC"]),
+]
+
+
+def _match(patterns: list[str], case_id: str) -> bool:
+    for p in patterns:
+        # 区分だけの書き方（"API"）は "API-数字…" に当てる
+        rx = p if "-" in p or "\\" in p else p + r"-[A-Z0-9]+[a-z]?"
+        if re.fullmatch(rx, case_id):
+            return True
+    return False
+
+
 def deliverable_of(case_id: str) -> str | None:
     for name, patterns in DELIVERABLES:
-        for p in patterns:
-            # 区分だけの書き方（"API"）は "API-数字…" に当てる
-            rx = p if "-" in p or "\\" in p else p + r"-[A-Z0-9]+[a-z]?"
-            if re.fullmatch(rx, case_id):
-                return name
+        if _match(patterns, case_id):
+            return name
+    return None
+
+
+def design_area_of(case_id: str) -> str | None:
+    for chapter, _, patterns in DESIGN_AREAS:
+        if _match(patterns, case_id):
+            return chapter
     return None
 
 
@@ -472,6 +503,20 @@ def build_report(
         "backToPending": sorted(prev_enabled - enabled_now),
     }
 
+    # 設計書の章ごとの通過数（表示用）。数えるのは合格ラインの中のケースだけ。
+    # 合格ラインの外（任意）は、分母に入らない未実装として別に並べる
+    design = []
+    for chapter, name, _ in DESIGN_AREAS:
+        mine = [c for c in counted if design_area_of(c.id) == chapter]
+        design.append({
+            "chapter": chapter,
+            "name": name,
+            "passed": sum(c.id in passed for c in mine),
+            "total": len(mine),
+            "open": sorted(c.id for c in mine if c.id not in passed),
+        })
+    outside = [{"id": c.id, "state": state[c.id]} for c in cases if c.milestone == "任意"]
+
     threads = threads if threads is not None else prev.get("threads", [])
     hours = round(sum(t.get("hours", 0) for t in threads), 1)
     avg_c = round(sum(d["c"] for d in deliverables) / len(deliverables), 1) if deliverables else 0.0
@@ -527,6 +572,7 @@ def build_report(
         history=hist,
         threads=threads,
         cases=case_block,
+        designCoverage={"areas": design, "outsideDenominator": outside},
         pbt=pbt,
         streak={"passedFlat": flat},
         generatedBy="scripts/progress/progress_report.py",

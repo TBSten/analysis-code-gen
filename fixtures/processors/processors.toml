@@ -82,7 +82,20 @@ license = "Apache-2.0"
 bridge = "required"
 native = "none"
 kmp = true
-notes = "Google Maven が要る。Room 3（androidx.room3）は候補置き場 CB-1"
+notes = "Google Maven が要る。Room 3（androidx.room3）は別の Processor RMT（ADR-161）"
+
+[[processor]]
+id = "RMT"
+name = "Room 3"
+artifacts = ["androidx.room3:room3-compiler"]
+version = "3.0.3"
+source = "maven-sources:androidx.room3:room3-compiler:3.0.3"
+tag = ""
+license = "Apache-2.0"
+bridge = "required"
+native = "none"
+kmp = true
+notes = "Room 2.x（ROM）の後継。KSP 専用（kapt なし）・JS / Wasm も対象。Google Maven が要る。CB-1 を取り込んだもの（ADR-161）。実プロジェクトが少なく、源 ② は 1 個だけ"
 
 # ---- 入力カタログの源 ②: 実プロジェクト（Apache-2.0 / MIT、2026-11-26 の HEAD） ----
 
@@ -162,7 +175,7 @@ uses = ["KIN", "DAG"]
 repo = "joreilly/BikeShare"
 commit = "4d3dc57b573944a38efb2200a6033f0b7283b64a"
 license = "Apache-2.0"
-uses = ["KIN"]
+uses = ["KIN", "RMT"]
 
 [[project]]
 repo = "r0adkll/kimchi"
