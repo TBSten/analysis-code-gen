@@ -203,7 +203,7 @@ class RealWorldE2ETest : E2ESpec({
         generated.any { "hilt_aggregated_deps" in it } shouldBe true
     }
 
-    case("RW-DAG-N1", "Dagger / Hilt（Native）: 書き直し版が元と同じ DI の実行時テストを通る", pending = PendingCase(Milestone.Optional)) {
+    case("RW-DAG-N1", "Dagger / Hilt（Native）: 書き直し版が元と同じ DI の実行時テストを通る") {
         RealWorldSample.open("DAG", "jvm").shouldPassSameTestsAs(SampleEngine.Native)
     }
 })
