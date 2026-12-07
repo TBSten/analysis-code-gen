@@ -12,6 +12,7 @@
 | KIN | kotlin-inject | 0.9.0 | 必須 | 任意 | ○ |
 | DAG | Dagger / Hilt | 2.60.1 | 必須 | 任意 | × |
 | ROM | Room | 2.8.5 | 必須 | なし | ○ |
+| RMT | Room 3（`androidx.room3`） | 3.0.3 | 必須 | なし | ○ |
 
 ID はテストケース ID（`RW-CRM-B1` など）と入力カタログのパターン ID（`KOI-R-007` など）の接頭辞と同じ。
 
@@ -27,4 +28,5 @@ ID はテストケース ID（`RW-CRM-B1` など）と入力カタログのパ�
 
 - **Moshi 1.15.2** は KSP2 の既知の不具合（#1870・#1874）を含む。K が失敗する入力は、B も同じように失敗することを確かめる（XD-08）。「わざと誤った入力」とは別に記録する
 - **Koin の KSP 版** は上流で非推奨（Koin Compiler Plugin へ移行）。固定版のまま比べ続ける
+- **Room 3（RMT）** は合格ラインの外（M は「任意」、ADR-161）。ROM（Room 2）とは別の Processor で、KSP 専用・出力は Kotlin だけ。源 ② は実プロジェクトがまだ少なく 1 個（BikeShare）で、3 個の下限を免除している
 - **Dagger / Room** は XProcessing 経由で KSP API をほぼ全域使う。Bridge の未実装 API はここで最初に見つかりやすい

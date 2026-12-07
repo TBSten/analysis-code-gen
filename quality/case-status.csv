@@ -209,6 +209,8 @@ RW-CMB-03,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
 RW-ROM-B1,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
 RW-ROM-B2,D,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldDiffTest
 RW-ROM-B3,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
+RW-RMT-B1,E,任意,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
+RW-RMT-B2,D,任意,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldDiffTest
 RW-DAG-B1,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
 RW-DAG-B2,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
 RW-DAG-B3,D,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldDiffTest

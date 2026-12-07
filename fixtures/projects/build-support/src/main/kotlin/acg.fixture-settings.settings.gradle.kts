@@ -164,6 +164,7 @@ dependencyResolutionManagement {
             version("kotlinInject", processorVersion("KIN"))
             version("dagger", processorVersion("DAG"))
             version("room", processorVersion("ROM"))
+            version("room3", processorVersion("RMT"))
             library("cream-runtime", "me.tbsten.cream", "cream-runtime").versionRef("cream")
             library("cream-ksp", "me.tbsten.cream", "cream-ksp").versionRef("cream")
             library("cream-native", "me.tbsten.analysis.code.gen", "real-world-ports-cream").versionRef("acg")
@@ -188,6 +189,9 @@ dependencyResolutionManagement {
             plugin("hilt", "com.google.dagger.hilt.android").versionRef("dagger")
             library("room-runtime", "androidx.room", "room-runtime").versionRef("room")
             library("room-compiler", "androidx.room", "room-compiler").versionRef("room")
+            // Room 3（RW-RMT、ADR-161）。group は androidx.room3、artifact は room3-*。KSP 専用
+            library("room3-runtime", "androidx.room3", "room3-runtime").versionRef("room3")
+            library("room3-compiler", "androidx.room3", "room3-compiler").versionRef("room3")
             // KMP の Room（RW-ROM-B3）。JVM では同梱の SQLite ドライバーを使い、DAO は suspend なのでコルーチンも要る
             library("sqlite-bundled", "androidx.sqlite", "sqlite-bundled").version("2.6.2")
             library("coroutines-core", "org.jetbrains.kotlinx", "kotlinx-coroutines-core").version("1.10.2")
