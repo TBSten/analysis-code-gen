@@ -237,7 +237,7 @@ MEM-01,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.mem.MemoryIntegra
 MEM-02,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.mem.MemoryBenchTest
 MEM-03,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.mem.MemoryBenchTest
 MEM-04,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.mem.MemoryIntegrationTest
-PERF-01,B,M2,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
+PERF-01,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
 PERF-02,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
 PERF-03,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
 PERF-04,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest

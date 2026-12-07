@@ -21,8 +21,6 @@ import me.tbsten.analysis.code.gen.e2e.support.stopDaemons
 import me.tbsten.analysis.code.gen.e2e.support.traceEnvironmentReuse
 import me.tbsten.analysis.code.gen.e2e.support.traceGradleOperations
 import me.tbsten.analysis.code.gen.testfoundation.BenchSpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import java.io.File
 import java.nio.file.Files
 
@@ -113,7 +111,7 @@ private class PerEngine(private val make: () -> File) {
 }
 
 class PerformanceBenchTest : BenchSpec({
-    case("PERF-01", "Cold start（プロセス・ClassLoader・AA 環境の初期化）が KSP2 以下", pending = PendingCase(Milestone.M2)) {
+    case("PERF-01", "Cold start（プロセス・ClassLoader・AA 環境の初期化）が KSP2 以下") {
         val dirs = PerEngine { copyFixtureDir("jvm") }
         bridgeShouldNotBeSlowerThanKsp2("PERF-01") { engine ->
             // 毎回 daemon を止めてから流す。依存のキャッシュは残るので、差はプロセスと初期化の時間になる
