@@ -65,6 +65,7 @@ include(
     // 実用 Processor の Native 書き直し版（ACG-66、ADR-037・071）
     ":real-world-ports:cream",
     ":real-world-ports:koin",
+    ":real-world-ports:kotlin-inject",
     ":real-world-ports:moshi",
 )
 

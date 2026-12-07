@@ -18,6 +18,8 @@ kotlinpoet = "2.2.0"
 moshi-kotlinpoet = "1.13.2"
 moshi = "1.15.2"
 moshi-asm = "9.3"
+# kotlin-inject 0.9.0 が使う KotlinPoet（real-world-ports/kotlin-inject。上流の生成層を写したので同じ版に揃える。ADR-163）
+kotlininject-kotlinpoet = "2.0.0"
 # フィクスチャ（fixtures/projects/*）だけが使う Android Gradle Plugin（ADR-027）
 agp = "9.0.0"
 katachi = "0.4.0"
@@ -61,6 +63,7 @@ classgraph = { module = "io.github.classgraph:classgraph", version.ref = "classg
 moshi-kotlinpoet = { module = "com.squareup:kotlinpoet", version.ref = "moshi-kotlinpoet" }
 moshi-runtime = { module = "com.squareup.moshi:moshi", version.ref = "moshi" }
 moshi-asm = { module = "org.ow2.asm:asm", version.ref = "moshi-asm" }
+kotlininject-kotlinpoet = { module = "com.squareup:kotlinpoet", version.ref = "kotlininject-kotlinpoet" }
 kotlinpoet-ksp = { module = "com.squareup:kotlinpoet-ksp", version.ref = "kotlinpoet" }
 
 kotlin-serialization-plugin = { module = "org.jetbrains.kotlin:kotlin-serialization", version.ref = "kotlin" }

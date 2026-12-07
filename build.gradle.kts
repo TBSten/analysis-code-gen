@@ -36,6 +36,7 @@ tasks.register("publishFixtureDeps") {
             ":test-processors:native",
             ":real-world-ports:cream",
             ":real-world-ports:koin",
+            ":real-world-ports:kotlin-inject",
             ":real-world-ports:moshi",
         )
             .filter { findProject(it) != null }

@@ -196,8 +196,8 @@ RW-KIN-B1,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
 RW-KIN-B2,D,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldDiffTest
 RW-KIN-B3,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldUpstreamSuiteE2ETest
 RW-KIN-B4,D,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldDiffTest
-RW-KIN-N1,E,任意,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
-RW-KIN-N2,E,任意,pending,NotImplemented,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
+RW-KIN-N1,E,任意,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
+RW-KIN-N2,E,任意,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
 RW-KOI-B1,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
 RW-KOI-B2,D,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldDiffTest
 RW-KOI-B3,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldUpstreamSuiteE2ETest

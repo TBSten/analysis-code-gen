@@ -87,11 +87,11 @@ class RealWorldE2ETest : E2ESpec({
         sample.generated(SampleEngine.Bridge).keys.any { it.substringAfterLast('/').startsWith("Inject") } shouldBe true
     }
 
-    case("RW-KIN-N1", "kotlin-inject（Native）: 書き直し版が元と同じ DI の実行時テストを通る", pending = PendingCase(Milestone.Optional)) {
+    case("RW-KIN-N1", "kotlin-inject（Native）: 書き直し版が元と同じ DI の実行時テストを通る") {
         RealWorldSample.open("KIN", "jvm").shouldPassSameTestsAs(SampleEngine.Native)
     }
 
-    case("RW-KIN-N2", "kotlin-inject（Native）: KMP でモジュールをまたぐ DI グラフを生成できる", pending = PendingCase(Milestone.Optional)) {
+    case("RW-KIN-N2", "kotlin-inject（Native）: KMP でモジュールをまたぐ DI グラフを生成できる") {
         // kmp-multi サンプル: :core（commonMain に @Inject の型）と :app（@Component が :core の型を使う）
         val sample = RealWorldSample.open("KIN", "kmp-multi")
         sample.shouldPassRuntimeTests(SampleEngine.Native, module = "app", testTask = "jvmTest")

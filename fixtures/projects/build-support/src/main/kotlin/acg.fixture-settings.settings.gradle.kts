@@ -176,6 +176,7 @@ dependencyResolutionManagement {
             library("koin-compiler", "io.insert-koin", "koin-ksp-compiler").versionRef("koin")
             // koin-ksp-compiler 2.3.1 の pom が依存する koin-core の版。Processor ではないので processors.toml には持たない
             library("koin-core", "io.insert-koin", "koin-core").version("4.1.0")
+            library("kotlinInject-native", "me.tbsten.analysis.code.gen", "real-world-ports-kotlin-inject").versionRef("acg")
             library("kotlinInject-runtime", "me.tatarka.inject", "kotlin-inject-runtime").versionRef("kotlinInject")
             // KMP では @KmpComponentCreate を持つ kotlin-inject-runtime-kmp を使う（RW-KIN-B4）
             library("kotlinInject-runtimeKmp", "me.tatarka.inject", "kotlin-inject-runtime-kmp").versionRef("kotlinInject")
