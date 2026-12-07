@@ -27,6 +27,7 @@ private val INJECT = ClassId.fromString("javax/inject/Inject")
 private val SCOPE = ClassId.fromString("javax/inject/Scope")
 private val MODULE = ClassId.fromString("dagger/Module")
 private val PROVIDES = ClassId.fromString("dagger/Provides")
+private val BINDS = ClassId.fromString("dagger/Binds")
 private val COMPONENT = ClassId.fromString("dagger/Component")
 private val COMPONENT_FACTORY = ClassId.fromString("dagger/Component.Factory")
 private val BINDS_INSTANCE = ClassId.fromString("dagger/BindsInstance")
@@ -35,6 +36,7 @@ private val BINDS_INSTANCE = ClassId.fromString("dagger/BindsInstance")
 internal class Registry {
     val injectClasses = LinkedHashMap<String, InjectClass>()
     val provides = ArrayList<ProvidesMethod>()
+    val binds = ArrayList<BindsMethod>()
     val components = ArrayList<ComponentModel>()
 
     /** すでに Factory を作った束縛の出力名。 */
@@ -96,8 +98,25 @@ internal class DaggerResolver(
         name: ClassName,
         registry: Registry,
     ) {
-        for (function in psi.body?.declarations.orEmpty().filterIsInstance<KtNamedFunction>()) {
+        for (function in psi.body
+            ?.declarations
+            .orEmpty()
+            .filterIsInstance<KtNamedFunction>()) {
             val fn = function.symbol
+            if (fn.annotations.contains(BINDS)) {
+                if (function.valueParameters.size != 1) {
+                    log.error("@Binds methods must have exactly one parameter", function)
+                    continue
+                }
+                if (hasScope(fn)) {
+                    unsupported("スコープ付きの @Binds", function)
+                    continue
+                }
+                val impl = param(function.valueParameters.single()) ?: continue
+                val returns = javaType(fn.returnType, function) ?: continue
+                registry.binds += BindsMethod(name, function.name!!, impl, returns, file)
+                continue
+            }
             if (!fn.annotations.contains(PROVIDES)) continue
             if (symbol.classKind != KaClassKind.OBJECT) {
                 unsupported("@Module がオブジェクトでないクラス（インスタンスのモジュール）", function)
@@ -176,7 +195,12 @@ internal class DaggerResolver(
         psi: KtClassOrObject,
         symbol: KaNamedClassSymbol,
     ): Creator? {
-        val functions = psi.body?.declarations.orEmpty().filterIsInstance<KtNamedFunction>().filter { it.bodyExpression == null }
+        val functions =
+            psi.body
+                ?.declarations
+                .orEmpty()
+                .filterIsInstance<KtNamedFunction>()
+                .filter { it.bodyExpression == null }
         val create = functions.singleOrNull()
         if (create == null) {
             log.error("@Component.Factory types must have exactly one abstract method", psi)

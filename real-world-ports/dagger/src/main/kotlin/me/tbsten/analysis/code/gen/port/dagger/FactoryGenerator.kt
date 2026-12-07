@@ -77,7 +77,11 @@ internal object FactoryGenerator {
                         .addStatement("return new \$T(\$L)", type, inject.params.joinToString(", ") { it.name })
                         .build(),
             )
-        return JavaFile.builder(name.packageName(), create).skipJavaLangImports(true).build().toGenerated()
+        return JavaFile
+            .builder(name.packageName(), create)
+            .skipJavaLangImports(true)
+            .build()
+            .toGenerated()
     }
 
     fun forProvides(method: ProvidesMethod): GeneratedJava {
@@ -103,7 +107,11 @@ internal object FactoryGenerator {
                 getCall = { args -> "${method.name}($args)" },
                 staticMethod = staticMethod,
             )
-        return JavaFile.builder(name.packageName(), spec).skipJavaLangImports(true).build().toGenerated()
+        return JavaFile
+            .builder(name.packageName(), spec)
+            .skipJavaLangImports(true)
+            .build()
+            .toGenerated()
     }
 
     private fun body(
@@ -130,14 +138,17 @@ internal object FactoryGenerator {
         for ((param, field) in providerFields) {
             builder.addField(FieldSpec.builder(providerOf(param.type), field, Modifier.PRIVATE, Modifier.FINAL).build())
         }
-        builder.addMethod(
-            MethodSpec
-                .constructorBuilder()
-                .addModifiers(Modifier.PRIVATE)
-                .apply { providerFields.forEach { (param, field) -> addParameter(providerOf(param.type), field) } }
-                .apply { providerFields.forEach { (_, field) -> addStatement("this.\$N = \$N", field, field) } }
-                .build(),
-        )
+        // 依存が無い Factory は、インスタンスを 1 つだけ持つ（コンストラクタを持たず、create は InstanceHolder を返す）
+        if (providerFields.isNotEmpty()) {
+            builder.addMethod(
+                MethodSpec
+                    .constructorBuilder()
+                    .addModifiers(Modifier.PRIVATE)
+                    .apply { providerFields.forEach { (param, field) -> addParameter(providerOf(param.type), field) } }
+                    .apply { providerFields.forEach { (_, field) -> addStatement("this.\$N = \$N", field, field) } }
+                    .build(),
+            )
+        }
         builder.addMethod(
             MethodSpec
                 .methodBuilder("get")
@@ -153,10 +164,28 @@ internal object FactoryGenerator {
                 .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
                 .returns(factory)
                 .apply { providerFields.forEach { (param, field) -> addParameter(providerOf(param.type), field) } }
-                .addStatement("return new \$T(\$L)", factory, providerFields.joinToString(", ") { it.second })
-                .build(),
+                .apply {
+                    if (providerFields.isEmpty()) {
+                        addStatement("return \$N.INSTANCE", "InstanceHolder")
+                    } else {
+                        addStatement("return new \$T(\$L)", factory, providerFields.joinToString(", ") { it.second })
+                    }
+                }.build(),
         )
         builder.addMethod(staticMethod)
+        if (providerFields.isEmpty()) {
+            builder.addType(
+                TypeSpec
+                    .classBuilder("InstanceHolder")
+                    .addModifiers(Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)
+                    .addField(
+                        FieldSpec
+                            .builder(factory, "INSTANCE", Modifier.STATIC, Modifier.FINAL)
+                            .initializer("new \$T()", factory)
+                            .build(),
+                    ).build(),
+            )
+        }
         return builder.build()
     }
 

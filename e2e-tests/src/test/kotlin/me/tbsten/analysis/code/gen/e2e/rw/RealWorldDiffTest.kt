@@ -7,8 +7,6 @@ import me.tbsten.analysis.code.gen.e2e.support.SampleEngine
 import me.tbsten.analysis.code.gen.e2e.support.publicAbi
 import me.tbsten.analysis.code.gen.testfoundation.CaseOs
 import me.tbsten.analysis.code.gen.testfoundation.DiffSpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import io.kotest.matchers.collections.shouldNotBeEmpty as shouldNotBeEmptyList
 
 // 5.20 実用 Processor の E2E（RW）のうち種別 D（KSP2 との差分）のもの。固定サンプルでの一致を見る。ランダムな入力での一致は XD-*

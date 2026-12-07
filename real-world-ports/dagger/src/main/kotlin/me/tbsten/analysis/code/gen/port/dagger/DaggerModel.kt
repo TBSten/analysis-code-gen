@@ -36,6 +36,15 @@ internal class ProvidesMethod(
     val file: KtFile,
 )
 
+/** `@Binds` の抽象メソッド（[impl] を [returns] として使えるようにする別名）。コードは生成しない。 */
+internal class BindsMethod(
+    val module: ClassName,
+    val name: String,
+    val impl: Param,
+    val returns: TypeName,
+    val file: KtFile,
+)
+
 /** コンポーネントの provision メソッド（Kotlin のプロパティなら getter）。 */
 internal class EntryPoint(
     val javaName: String,

@@ -38,11 +38,6 @@ internal class DaggerNativeProcessor(
         val iterator = pending.iterator()
         while (iterator.hasNext()) {
             val component = iterator.next()
-            if (component.creator == null) {
-                logger.error("[Native] Dagger の Native 版が扱えない宣言: @Component.Factory の無いコンポーネント（ADR-164）", component.psi)
-                iterator.remove()
-                continue
-            }
             when (val result = DaggerGraph.resolve(component, registry)) {
                 is GraphResult.Ok -> {
                     val files = LinkedHashSet<KtFile>()
@@ -51,9 +46,12 @@ internal class DaggerNativeProcessor(
                         when (binding) {
                             is Binding.Inject -> files += binding.injectClass.file
                             is Binding.Provides -> files += binding.method.file
-                            is Binding.Instance -> Unit
+                            is Binding.Instance, is Binding.Binds -> Unit
                         }
                     }
+                    // モジュールに書いたメソッドは、使われていなくても束縛の候補なので、依存に含める
+                    registry.provides.filter { it.module in component.modules }.forEach { files += it.file }
+                    registry.binds.filter { it.module in component.modules }.forEach { files += it.file }
                     write(context, ComponentGenerator.generate(component, result.graph), Dependencies.aggregating(files))
                     iterator.remove()
                     pendingMessages.remove(component)

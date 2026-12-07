@@ -1,0 +1,6 @@
+upstream_path,size_bytes,upstream_copyright,target_module,strategy,phase,status,target_paths,notes
+java/dagger/internal/codegen/writing/FactoryGenerator.java,0,The Dagger Authors,real-world-ports/dagger,reference,P3,not-ported,,@Inject・@Provides ごとの Factory の形（フィールド・create・newInstance・注釈）。real-world-ports/dagger/.../port/dagger/FactoryGenerator.kt
+java/dagger/internal/codegen/writing/ComponentImplementation.java,0,The Dagger Authors,real-world-ports/dagger,reference,P3,not-ported,,コンポーネントの実装クラスの構成（Provider のフィールド・initialize・provision メソッド）。real-world-ports/dagger/.../port/dagger/ComponentGenerator.kt
+java/dagger/internal/codegen/writing/ComponentCreatorImplementationFactory.java,0,The Dagger Authors,real-world-ports/dagger,reference,P3,not-ported,,@Component.Factory の実装（create で実装クラスを作る）。real-world-ports/dagger/.../port/dagger/ComponentGenerator.kt
+java/dagger/internal/codegen/binding/BindingGraphFactory.java,0,The Dagger Authors,real-world-ports/dagger,reference,P3,not-ported,,束縛グラフの解決（モジュール・@Inject・@BindsInstance）。real-world-ports/dagger/.../port/dagger/DaggerGraph.kt
+java/dagger/internal/codegen/KspComponentProcessor.java,0,The Dagger Authors,real-world-ports/dagger,reference,P3,not-ported,,処理の流れ。real-world-ports/dagger/.../port/dagger/DaggerNativeProcessor.kt

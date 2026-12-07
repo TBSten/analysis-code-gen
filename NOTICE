@@ -100,3 +100,15 @@ https://github.com/InsertKoinIO/koin-annotations
   metadata, code generators, tag writer and configuration checker, changed to read declarations
   through the Kotlin Analysis API instead of KSP. The adapted files and what changed in each are
   listed in porting/koin/port-map.csv and in the "Ported-From" / "Modifications" header of each file.
+
+------------------------------------------------------------------------
+
+The real-world-ports/dagger module (an internal test module, not published)
+is a rewrite of the Dagger compiler (dagger-compiler) for the
+analysisCodeGen Native API, https://github.com/google/dagger
+  Copyright The Dagger Authors
+  Licensed under the Apache License, Version 2.0.
+  Written with reference to tag dagger-2.60.1 (commit f7a89b6cea7d47167f2d5f9912f61f3fee333d88).
+  No upstream file is copied. The shape, names and formatting of the generated
+  Java follow the upstream code generation layer; the referenced upstream paths
+  are listed in porting/dagger/port-map.csv and in a "参考:" comment in each file.
