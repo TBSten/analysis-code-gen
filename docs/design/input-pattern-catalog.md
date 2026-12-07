@@ -27,7 +27,7 @@ flowchart LR
 | Moshi（MSH） | 135 | 38 | 4 | 177 |
 | Koin（KOI） | 9 | 53 | 14 | 76 |
 
-必須の値 125 個はすべて 1 件以上のパターンで覆った。最新の数字は [coverage.md](../../quality/catalog/coverage.md)。kotlin-inject・Dagger / Hilt・Room は同じ仕組みで後から足す（ID 接頭辞 KIN・DAG・ROM を予約。Room 3 は RMT）。
+必須の値 157 個はすべて 1 件以上のパターンで覆った。最新の数字は [coverage.md](../../quality/catalog/coverage.md)。kotlin-inject・Dagger・Room は、オプションが効く専用パターンを自作（③）で持つ（ID 接頭辞 KIN・DAG・ROM、ADR-162。Room 3 は RMT）。取り込む源（①②）はまだ無い。
 
 ## kotest からの使い方
 

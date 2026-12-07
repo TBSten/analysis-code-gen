@@ -27049,6 +27049,155 @@
    ]
   },
   {
+   "id": "DAG-O-0001",
+   "title": "Component・Module・コンストラクタ注入・@BindsInstance の Factory（fastInit）",
+   "owner": "dagger",
+   "source": "own",
+   "processors": [
+    "dagger"
+   ],
+   "expect": "ok",
+   "expectMessage": "",
+   "options": [
+    {
+     "dagger.fastInit": "enabled"
+    }
+   ],
+   "tags": [
+    "dagger.feature=BindsInstance",
+    "dagger.feature=Component",
+    "dagger.feature=Inject",
+    "dagger.feature=Module",
+    "dagger.feature=Provides",
+    "dagger.feature=Singleton",
+    "dagger.option=dagger.fastInit",
+    "kt.annot=array-arg",
+    "kt.annot=class-literal-arg",
+    "kt.annot=named-arg",
+    "kt.decl=class",
+    "kt.decl=fun-interface",
+    "kt.decl=interface",
+    "kt.decl=object",
+    "kt.layout=single-file",
+    "kt.misc=inheritance",
+    "kt.nest=nested",
+    "kt.outcome=ok",
+    "kt.prop=val",
+    "kt.types=primitive",
+    "kt.types=string",
+    "kt.vis=private",
+    "kt.vis=public-implicit",
+    "proc.combo=single"
+   ],
+   "status": "candidate",
+   "origin": "own",
+   "shard": 20,
+   "path": "patterns/dagger/DAG-O-0001.kt",
+   "files": [
+    "main/com/example/dag/basic/AppComponent.kt"
+   ]
+  },
+  {
+   "id": "DAG-O-0002",
+   "title": "@Binds・@IntoSet・@Named・Lazy / Provider で束ねる（formatGeneratedSource）",
+   "owner": "dagger",
+   "source": "own",
+   "processors": [
+    "dagger"
+   ],
+   "expect": "ok",
+   "expectMessage": "",
+   "options": [
+    {
+     "dagger.formatGeneratedSource": "disabled"
+    }
+   ],
+   "tags": [
+    "dagger.feature=Binds",
+    "dagger.feature=Component",
+    "dagger.feature=Inject",
+    "dagger.feature=IntoSet",
+    "dagger.feature=Lazy-Provider",
+    "dagger.feature=Module",
+    "dagger.feature=Provides",
+    "dagger.feature=Qualifier",
+    "dagger.option=dagger.formatGeneratedSource",
+    "kt.annot=array-arg",
+    "kt.annot=class-literal-arg",
+    "kt.annot=named-arg",
+    "kt.ctor=no-arg",
+    "kt.decl=abstract-class",
+    "kt.decl=class",
+    "kt.decl=companion-object",
+    "kt.decl=interface",
+    "kt.layout=single-file",
+    "kt.misc=inheritance",
+    "kt.outcome=ok",
+    "kt.prop=val",
+    "kt.types=primitive",
+    "kt.types=set",
+    "kt.types=string",
+    "kt.vis=public-implicit",
+    "proc.combo=single"
+   ],
+   "status": "candidate",
+   "origin": "own",
+   "shard": 6,
+   "path": "patterns/dagger/DAG-O-0002.kt",
+   "files": [
+    "main/com/example/dag/binds/BindsComponent.kt"
+   ]
+  },
+  {
+   "id": "DAG-O-0003",
+   "title": "Subcomponent を親から作る（useBindingGraphFix）",
+   "owner": "dagger",
+   "source": "own",
+   "processors": [
+    "dagger"
+   ],
+   "expect": "ok",
+   "expectMessage": "",
+   "options": [
+    {
+     "dagger.useBindingGraphFix": "enabled"
+    }
+   ],
+   "tags": [
+    "dagger.feature=BindsInstance",
+    "dagger.feature=Component",
+    "dagger.feature=Inject",
+    "dagger.feature=Module",
+    "dagger.feature=Singleton",
+    "dagger.feature=Subcomponent",
+    "dagger.option=dagger.useBindingGraphFix",
+    "kt.annot=array-arg",
+    "kt.annot=class-literal-arg",
+    "kt.annot=meta-annotation",
+    "kt.annot=named-arg",
+    "kt.ctor=no-arg",
+    "kt.decl=annotation-class",
+    "kt.decl=class",
+    "kt.decl=interface",
+    "kt.decl=object",
+    "kt.layout=single-file",
+    "kt.misc=inheritance",
+    "kt.nest=nested",
+    "kt.outcome=ok",
+    "kt.prop=val",
+    "kt.types=string",
+    "kt.vis=public-implicit",
+    "proc.combo=single"
+   ],
+   "status": "candidate",
+   "origin": "own",
+   "shard": 0,
+   "path": "patterns/dagger/DAG-O-0003.kt",
+   "files": [
+    "main/com/example/dag/sub/SubComponents.kt"
+   ]
+  },
+  {
    "id": "KOI-O-0001",
    "title": "@Module の無い定義を既定モジュールに集める",
    "owner": "koin",
@@ -30412,6 +30561,174 @@
    ]
   },
   {
+   "id": "KIN-O-0001",
+   "title": "コンポーネントに companion を置き、コンパニオン拡張の生成（generateCompanionExtensions）で作る",
+   "owner": "kotlin-inject",
+   "source": "own",
+   "processors": [
+    "kotlin-inject"
+   ],
+   "expect": "ok",
+   "expectMessage": "",
+   "options": [
+    {
+     "me.tatarka.inject.generateCompanionExtensions": "true"
+    }
+   ],
+   "tags": [
+    "kotlin-inject.feature=Component",
+    "kotlin-inject.feature=Inject",
+    "kotlin-inject.feature=Provides",
+    "kotlin-inject.feature=Scope",
+    "kotlin-inject.feature=companion-component",
+    "kotlin-inject.option=me.tatarka.inject.generateCompanionExtensions",
+    "kt.annot=meta-annotation",
+    "kt.ctor=no-arg",
+    "kt.ctor=primary",
+    "kt.decl=abstract-class",
+    "kt.decl=annotation-class",
+    "kt.decl=class",
+    "kt.decl=companion-object",
+    "kt.decl=fun-interface",
+    "kt.layout=single-file",
+    "kt.misc=inheritance",
+    "kt.outcome=ok",
+    "kt.prop=val",
+    "kt.types=primitive",
+    "kt.types=string",
+    "kt.vis=private",
+    "kt.vis=public-implicit",
+    "proc.combo=single"
+   ],
+   "status": "candidate",
+   "origin": "own",
+   "shard": 2,
+   "path": "patterns/kotlin-inject/KIN-O-0001.kt",
+   "files": [
+    "main/com/example/kin/companion/AppComponent.kt"
+   ]
+  },
+  {
+   "id": "KIN-O-0002",
+   "title": "javax.inject のアノテーションで注入する（enableJavaxAnnotations）",
+   "owner": "kotlin-inject",
+   "source": "own",
+   "processors": [
+    "kotlin-inject"
+   ],
+   "expect": "ok",
+   "expectMessage": "",
+   "options": [
+    {
+     "me.tatarka.inject.enableJavaxAnnotations": "true"
+    }
+   ],
+   "tags": [
+    "kotlin-inject.feature=Component",
+    "kotlin-inject.feature=Inject",
+    "kotlin-inject.feature=Provides",
+    "kotlin-inject.feature=javax-annotations",
+    "kotlin-inject.option=me.tatarka.inject.enableJavaxAnnotations",
+    "kt.ctor=no-arg",
+    "kt.decl=abstract-class",
+    "kt.decl=class",
+    "kt.layout=single-file",
+    "kt.outcome=ok",
+    "kt.prop=val",
+    "kt.types=string",
+    "kt.vis=public-implicit",
+    "proc.combo=single"
+   ],
+   "status": "candidate",
+   "origin": "own",
+   "shard": 8,
+   "path": "patterns/kotlin-inject/KIN-O-0002.kt",
+   "files": [
+    "main/com/example/kin/javax/JavaxComponent.kt"
+   ]
+  },
+  {
+   "id": "KIN-O-0003",
+   "title": "依存グラフを出力する（dumpGraph）",
+   "owner": "kotlin-inject",
+   "source": "own",
+   "processors": [
+    "kotlin-inject"
+   ],
+   "expect": "ok",
+   "expectMessage": "",
+   "options": [
+    {
+     "me.tatarka.inject.dumpGraph": "true"
+    }
+   ],
+   "tags": [
+    "kotlin-inject.feature=Component",
+    "kotlin-inject.feature=Inject",
+    "kotlin-inject.feature=Provides",
+    "kotlin-inject.option=me.tatarka.inject.dumpGraph",
+    "kt.ctor=no-arg",
+    "kt.ctor=primary",
+    "kt.decl=abstract-class",
+    "kt.decl=class",
+    "kt.layout=single-file",
+    "kt.outcome=ok",
+    "kt.prop=val",
+    "kt.types=string",
+    "kt.vis=public-implicit",
+    "proc.combo=single"
+   ],
+   "status": "candidate",
+   "origin": "own",
+   "shard": 14,
+   "path": "patterns/kotlin-inject/KIN-O-0003.kt",
+   "files": [
+    "main/com/example/kin/graph/GraphComponent.kt"
+   ]
+  },
+  {
+   "id": "KIN-O-0004",
+   "title": "親子のコンポーネント・マルチバインディング（IntoSet）・Assisted 注入",
+   "owner": "kotlin-inject",
+   "source": "own",
+   "processors": [
+    "kotlin-inject"
+   ],
+   "expect": "ok",
+   "expectMessage": "",
+   "options": [],
+   "tags": [
+    "kotlin-inject.feature=Assisted",
+    "kotlin-inject.feature=Component",
+    "kotlin-inject.feature=Inject",
+    "kotlin-inject.feature=IntoSet",
+    "kotlin-inject.feature=Provides",
+    "kotlin-inject.feature=parent-component",
+    "kt.ctor=no-arg",
+    "kt.ctor=primary",
+    "kt.decl=abstract-class",
+    "kt.decl=class",
+    "kt.decl=interface",
+    "kt.decl=object-expression",
+    "kt.decl=typealias",
+    "kt.layout=single-file",
+    "kt.outcome=ok",
+    "kt.prop=override",
+    "kt.prop=val",
+    "kt.types=set",
+    "kt.types=string",
+    "kt.vis=public-implicit",
+    "proc.combo=single"
+   ],
+   "status": "candidate",
+   "origin": "own",
+   "shard": 5,
+   "path": "patterns/kotlin-inject/KIN-O-0004.kt",
+   "files": [
+    "main/com/example/kin/nested/NestedComponents.kt"
+   ]
+  },
+  {
    "id": "MSH-O-0001",
    "title": "JsonQualifier を反射で引く従来の生成に戻す（instantiateAnnotations=false）",
    "owner": "moshi",
@@ -30674,7 +30991,13 @@
     "moshi.annotation=Json-name",
     "moshi.annotation=JsonClass",
     "moshi.annotation=ToJson-FromJson",
-    "proc.combo=multi"
+    "proc.combo=multi",
+    "room.feature=Dao",
+    "room.feature=Entity",
+    "room.feature=Insert-Update-Delete",
+    "room.feature=Query",
+    "room.feature=Relation",
+    "room.feature=TypeConverter"
    ],
    "status": "candidate",
    "origin": "real:simpledotorg/simple-android@482bb8c9bcdd/app/src/main/java/org/simple/clinic/user/User.kt",
@@ -36789,6 +37112,175 @@
    "path": "patterns/moshi/MSH-T-0135.kt",
    "files": [
     "MapOfStringToClassCodegen.kt"
+   ]
+  },
+  {
+   "id": "ROM-O-0001",
+   "title": "Entity・Dao・Database を commonMain に置き、JVM 側に補助を置く KMP（schema は書き出さない）",
+   "owner": "room",
+   "source": "own",
+   "processors": [
+    "room"
+   ],
+   "expect": "ok",
+   "expectMessage": "",
+   "options": [
+    {
+     "room.generateKotlin": "true",
+     "room.incremental": "false"
+    }
+   ],
+   "tags": [
+    "kt.annot=array-arg",
+    "kt.annot=class-literal-arg",
+    "kt.annot=named-arg",
+    "kt.ctor=default-arg",
+    "kt.ctor=no-arg",
+    "kt.ctor=primary",
+    "kt.decl=abstract-class",
+    "kt.decl=data-class",
+    "kt.decl=interface",
+    "kt.decl=object",
+    "kt.layout=android",
+    "kt.layout=kmp-common",
+    "kt.layout=kmp-platform",
+    "kt.layout=multi-file",
+    "kt.misc=expect-actual",
+    "kt.misc=inheritance",
+    "kt.misc=suspend",
+    "kt.outcome=ok",
+    "kt.prop=const",
+    "kt.prop=val",
+    "kt.types=list",
+    "kt.types=nullable",
+    "kt.types=primitive",
+    "kt.types=string",
+    "kt.vis=public-implicit",
+    "proc.combo=single",
+    "room.feature=Dao",
+    "room.feature=Database",
+    "room.feature=Entity",
+    "room.feature=Insert-Update-Delete",
+    "room.feature=Query",
+    "room.option=room.generateKotlin",
+    "room.option=room.incremental"
+   ],
+   "status": "candidate",
+   "origin": "own",
+   "shard": 9,
+   "path": "patterns/room/ROM-O-0001.kt",
+   "files": [
+    "shared/commonMain/com/example/rom/basic/Notes.kt",
+    "shared/jvmMain/com/example/rom/basic/JvmNotes.kt"
+   ]
+  },
+  {
+   "id": "ROM-O-0002",
+   "title": "埋め込み・関連（Relation）・TypeConverter・SELECT * の射影を KMP で使う（expandProjection）",
+   "owner": "room",
+   "source": "own",
+   "processors": [
+    "room"
+   ],
+   "expect": "ok",
+   "expectMessage": "",
+   "options": [
+    {
+     "room.expandProjection": "true"
+    }
+   ],
+   "tags": [
+    "kt.annot=array-arg",
+    "kt.annot=class-literal-arg",
+    "kt.annot=named-arg",
+    "kt.ctor=no-arg",
+    "kt.ctor=primary",
+    "kt.decl=abstract-class",
+    "kt.decl=class",
+    "kt.decl=data-class",
+    "kt.decl=interface",
+    "kt.decl=object",
+    "kt.layout=android",
+    "kt.layout=kmp-common",
+    "kt.layout=kmp-platform",
+    "kt.layout=multi-file",
+    "kt.misc=expect-actual",
+    "kt.misc=inheritance",
+    "kt.misc=suspend",
+    "kt.outcome=ok",
+    "kt.prop=const",
+    "kt.prop=val",
+    "kt.types=list",
+    "kt.types=primitive",
+    "kt.types=string",
+    "kt.vis=public-implicit",
+    "proc.combo=single",
+    "room.feature=Dao",
+    "room.feature=Database",
+    "room.feature=Entity",
+    "room.feature=Insert-Update-Delete",
+    "room.feature=Query",
+    "room.feature=Relation",
+    "room.feature=TypeConverter",
+    "room.option=room.expandProjection"
+   ],
+   "status": "candidate",
+   "origin": "own",
+   "shard": 19,
+   "path": "patterns/room/ROM-O-0002.kt",
+   "files": [
+    "shared/commonMain/com/example/rom/relation/Library.kt",
+    "shared/jvmMain/com/example/rom/relation/JvmLibrary.kt"
+   ]
+  },
+  {
+   "id": "ROM-O-0003",
+   "title": "スキーマを書き出す Database を KMP で使う（schemaLocation）",
+   "owner": "room",
+   "source": "own",
+   "processors": [
+    "room"
+   ],
+   "expect": "ok",
+   "expectMessage": "",
+   "options": [],
+   "tags": [
+    "kt.annot=array-arg",
+    "kt.annot=class-literal-arg",
+    "kt.annot=named-arg",
+    "kt.ctor=no-arg",
+    "kt.ctor=primary",
+    "kt.decl=abstract-class",
+    "kt.decl=data-class",
+    "kt.decl=interface",
+    "kt.decl=object",
+    "kt.layout=android",
+    "kt.layout=kmp-common",
+    "kt.layout=kmp-platform",
+    "kt.layout=multi-file",
+    "kt.misc=expect-actual",
+    "kt.misc=inheritance",
+    "kt.misc=suspend",
+    "kt.outcome=ok",
+    "kt.prop=const",
+    "kt.prop=val",
+    "kt.types=primitive",
+    "kt.vis=public-implicit",
+    "proc.combo=single",
+    "room.feature=Dao",
+    "room.feature=Database",
+    "room.feature=Entity",
+    "room.feature=Insert-Update-Delete",
+    "room.feature=Query",
+    "room.option=room.schemaLocation"
+   ],
+   "status": "candidate",
+   "origin": "own",
+   "shard": 13,
+   "path": "patterns/room/ROM-O-0003.kt",
+   "files": [
+    "shared/commonMain/com/example/rom/schema/Tasks.kt",
+    "shared/jvmMain/com/example/rom/schema/JvmTasks.kt"
    ]
   }
  ]

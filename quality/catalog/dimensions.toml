@@ -364,3 +364,87 @@ values = [
   { id = "KOIN_USE_COMPOSE_VIEWMODEL", tag_only = true, required = true },
   { id = "KOIN_EXPORT_DEFINITIONS", tag_only = true },
 ]
+
+# ---------------------------------------------------------------- kotlin-inject（CB-2、ADR-161）
+
+[dim."kotlin-inject.feature"]
+title = "kotlin-inject のアノテーション・機能"
+scope = "kotlin-inject"
+values = [
+  { id = "Component", match = '@Component\b', required = true },
+  { id = "Inject", match = '@Inject\b', required = true },
+  { id = "Provides", match = '@Provides\b', required = true },
+  { id = "Scope", match = '@Scope\b', required = true },
+  { id = "IntoSet", match = '@IntoSet\b|@IntoMap\b' },
+  { id = "Assisted", match = '@Assisted\b' },
+  { id = "Qualifier", match = '@Qualifier\b' },
+  { id = "companion-component", match = '@Component\b[\s\S]*?companion\s+object', required = true },
+  { id = "javax-annotations", match = 'javax\.inject\.', required = true },
+  { id = "parent-component", match = '@Component\s+val\s+\w+\s*:\s*\w+', required = true },
+]
+
+[dim."kotlin-inject.option"]
+title = "kotlin-inject のオプション（既定値以外）"
+scope = "kotlin-inject"
+values = [
+  { id = "me.tatarka.inject.generateCompanionExtensions", tag_only = true, required = true },
+  { id = "me.tatarka.inject.enableJavaxAnnotations", tag_only = true, required = true },
+  { id = "me.tatarka.inject.dumpGraph", tag_only = true, required = true },
+]
+
+# ---------------------------------------------------------------- Dagger
+
+[dim."dagger.feature"]
+title = "Dagger のアノテーション・機能"
+scope = "dagger"
+values = [
+  { id = "Component", match = '@Component\b', required = true },
+  { id = "Module", match = '@Module\b', required = true },
+  { id = "Provides", match = '@Provides\b', required = true },
+  { id = "Binds", match = '@Binds\b', required = true },
+  { id = "Inject", match = '@Inject\b', required = true },
+  { id = "Singleton", match = '@Singleton\b', required = true },
+  { id = "Subcomponent", match = '@Subcomponent\b', required = true },
+  { id = "IntoSet", match = '@IntoSet\b|@IntoMap\b', required = true },
+  { id = "BindsInstance", match = '@BindsInstance\b' },
+  { id = "Qualifier", match = '@Named\b|@Qualifier\b' },
+  { id = "Lazy-Provider", match = '\bLazy<|\bProvider<' },
+]
+
+[dim."dagger.option"]
+title = "Dagger のオプション（既定値以外）"
+scope = "dagger"
+values = [
+  { id = "dagger.fastInit", tag_only = true, required = true },
+  { id = "dagger.formatGeneratedSource", tag_only = true, required = true },
+  { id = "dagger.useBindingGraphFix", tag_only = true, required = true },
+]
+
+# ---------------------------------------------------------------- Room
+
+[dim."room.feature"]
+title = "Room のアノテーション・機能"
+scope = "room"
+values = [
+  { id = "Entity", match = '@Entity\b', required = true },
+  { id = "Dao", match = '@Dao\b', required = true },
+  { id = "Database", match = '@Database\b', required = true },
+  { id = "Query", match = '@Query\b', required = true },
+  { id = "Insert-Update-Delete", match = '@(Insert|Update|Delete|Upsert)\b', required = true },
+  { id = "Relation", match = '@(Relation|Embedded)\b', required = true },
+  { id = "TypeConverter", match = '@TypeConverters?\b', required = true },
+  { id = "View", match = '@DatabaseView\b' },
+  { id = "Fts", match = '@Fts[34]\b' },
+  { id = "AutoMigration", match = 'AutoMigration\b' },
+  { id = "projection", match = 'SELECT\s+[A-Za-z_]+\.\*|@RewriteQueriesToDropUnusedColumns' },
+]
+
+[dim."room.option"]
+title = "Room のオプション（既定値以外）"
+scope = "room"
+values = [
+  { id = "room.incremental", tag_only = true, required = true },
+  { id = "room.generateKotlin", tag_only = true, required = true },
+  { id = "room.expandProjection", tag_only = true, required = true },
+  { id = "room.schemaLocation", tag_only = true, required = true },
+]

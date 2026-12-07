@@ -53,7 +53,7 @@ public data class EmbeddedValueRule(
 ) {
     public companion object {
         /**
-         * 既定の規則。`@Generated(date = "…")`（javax / jakarta）の日時と、Object の識別ハッシュ（`Foo@1a2b3c4d`）、「in 2.96s」の所要時間。
+         * 既定の規則。`@Generated(date = "…")`（javax / jakarta）の日時と、Object の識別ハッシュ（`Foo@1a2b3c4d`・10 進の `Foo@2004588756`）、「in 2.96s」の所要時間。
          * 対象 Processor（ADR-019）で見つけた埋め込み値はこれだけ。見つけたら足し、ADR-023・095 に追記する。
          */
         public val defaults: List<EmbeddedValueRule> =
@@ -70,6 +70,13 @@ public data class EmbeddedValueRule(
                 EmbeddedValueRule(
                     name = "identity-hash",
                     pattern = Regex("""(?<=[\w$>])@(?=[0-9a-f]{0,7}\d)[0-9a-f]{5,8}\b"""),
+                    placeholder = "@<HASH>",
+                ),
+                // `Constructor@2004588756`（kotlin-inject の dumpGraph が出す、`hashCode()` を 10 進で書いた識別ハッシュ）。実行のたびに変わる。
+                // 6 桁以上の数字だけ（`@Inject` のような名前や、`user@example` は対象にしない。ADR-162）
+                EmbeddedValueRule(
+                    name = "identity-hash-decimal",
+                    pattern = Regex("""(?<=[A-Za-z_$>])@\d{6,10}\b"""),
                     placeholder = "@<HASH>",
                 ),
                 // `Koin Configuration Check done in 2.96s` のような「in <所要時間>」。実行のたびに変わる

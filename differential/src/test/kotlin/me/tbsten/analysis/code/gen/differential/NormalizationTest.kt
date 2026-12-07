@@ -145,6 +145,22 @@ class NormalizationTest : UnitSpec({
             ),
         ) shouldBe true
 
+        // kotlin-inject の dumpGraph が出す、10 進の識別ハッシュ（`hashCode()` をそのまま書く。ADR-162）
+        same(
+            output(
+                emptyMap(),
+                listOf(
+                    DiagnosticRecord(DiagnosticRecord.Severity.Warning, "└Constructor@2004588756: com.example.OrderRepository", null, true),
+                ),
+            ),
+            output(
+                emptyMap(),
+                listOf(
+                    DiagnosticRecord(DiagnosticRecord.Severity.Warning, "└Constructor@1031193433: com.example.OrderRepository", null, true),
+                ),
+            ),
+        ) shouldBe true
+
         // Logger の文言に出る所要時間（「in 2.96s」）
         same(
             output(
@@ -189,6 +205,20 @@ class NormalizationTest : UnitSpec({
         ) shouldBe true
 
         // ---- 残す: 本質的な差 ----
+
+        // 10 進の識別ハッシュの規則は、名前の違い・桁の少ない数字・メールアドレスのような @ は消さない
+        same(
+            output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "└Constructor@2004588756: A", null, true))),
+            output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "└Provides@2004588756: A", null, true))),
+        ) shouldBe false
+        same(
+            output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "at Foo@12 in A", null, true))),
+            output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "at Foo@13 in A", null, true))),
+        ) shouldBe false
+        same(
+            output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "mail to 1@example.com", null, true))),
+            output(emptyMap(), listOf(DiagnosticRecord(DiagnosticRecord.Severity.Logging, "mail to 2@example.com", null, true))),
+        ) shouldBe false
 
         // 識別ハッシュ以外の違い（名前・ハッシュに見えない @ の後ろ）は残る
         same(
