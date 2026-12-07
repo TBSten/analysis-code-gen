@@ -1,6 +1,6 @@
 # MEM-03: スタブ木を直列化して持ち越しから外す（計画）
 
-状態: 計画（ADR-155 の続き、2026-12-07 着手前）。目的は MEM-03（ピークヒープ B ≦ K）を毎回通すこと。
+状態: 実装済み（ADR-156）。ADR-155 の続き、2026-12-07。目的は MEM-03（ピークヒープ B ≦ K）を毎回通すこと。
 
 ## 現状
 
@@ -19,3 +19,9 @@
 - PERF-05 の 4 つ（modify / add / delete / dependency）が今より悪化しない。悪化したら戻す
 - MEM-03 の GC 後の使用量が約 10MB 減る
 - `PersistentAnalysisEnvironmentTest`・RW-ALL-I1（`rw-incremental`）が通る（AST を読み込んだファイルの扱いに注意。ADR-153）
+
+## 実装のメモ（ADR-156）
+
+- 実装は `StubCompactor`（直列化・復元）と `AaSession.shrinkForIdle` / `restoreAfterIdle`。借りる側は `StandaloneAnalysisEnvironment.openSession`
+- 木の有無は `greenStubTree` ではなく `derefStub()` で見る（`greenStubTree` は木が無いと AST・ソースから作り直す）
+- 組み込み型の索引は `prepareAllFiles` でソースと別の provider にして、ソースの分だけ外す・作り直す

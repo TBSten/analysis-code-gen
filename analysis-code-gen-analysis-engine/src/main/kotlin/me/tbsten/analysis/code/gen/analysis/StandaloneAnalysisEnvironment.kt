@@ -124,6 +124,13 @@ internal class StandaloneAnalysisEnvironment(
         val stale = lookup?.stale?.toMutableList() ?: mutableListOf()
         try {
             lookup?.session?.let { kept ->
+                // ⭐️ 持ち越すとき手放したスタブ木を戻す（ADR-156）。戻せなかった環境は壊れているので、閉じて作り直す
+                val restored = runCatching { kept.restoreAfterIdle() }
+                if (restored.isFailure) {
+                    stale += kept
+                    sessionOrigin = "created (スタブ木を戻せなかった: ${restored.exceptionOrNull()?.javaClass?.simpleName})"
+                    return@let
+                }
                 if (lookup.pending.isEmpty()) return kept
                 val updated = runCatching { kept.updateSources(lookup.pending) }
                 if (updated.getOrNull() == true) {
