@@ -6,6 +6,7 @@ import me.tbsten.analysis.code.gen.test.architecture.JDK
 import me.tbsten.analysis.code.gen.test.architecture.KOTLIN_STDLIB
 import me.tbsten.analysis.code.gen.test.architecture.mainKotlin
 import me.tbsten.analysis.code.gen.test.architecture.portedFromHeader
+import me.tbsten.analysis.code.gen.test.architecture.testing.realworldport.kotlininject.kotlinInjectPortGroup
 import me.tbsten.katachi.ExperimentalKatachiApi
 import me.tbsten.katachi.dsl.DeclarationContainerScope
 import me.tbsten.katachi.dsl.kotlin.ktFile
@@ -13,6 +14,8 @@ import me.tbsten.katachi.konsist.declarations.ktFileContent
 
 fun DeclarationContainerScope.realWorldPortGroup() = "RealWorldPort".group {
     summary = "実用 Processor（ADR-019）の Native 書き直し版。RW-*-N のケースがサンプルで動かす（ADR-037、ADR-071）"
+
+    kotlinInjectPortGroup()
 
     "RealWorldPortSource".role {
         summary = "上流の KSP 版を読んで AA と processor-api で書き直した Processor（参考にした上流のパスをコメントに書く。写したコードは別の Role）"

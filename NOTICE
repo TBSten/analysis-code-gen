@@ -100,3 +100,18 @@ https://github.com/InsertKoinIO/koin-annotations
   metadata, code generators, tag writer and configuration checker, changed to read declarations
   through the Kotlin Analysis API instead of KSP. The adapted files and what changed in each are
   listed in porting/koin/port-map.csv and in the "Ported-From" / "Modifications" header of each file.
+
+------------------------------------------------------------------------
+
+The real-world-ports/kotlin-inject module (an internal test module, not published)
+is a rewrite of the kotlin-inject KSP compiler for the analysisCodeGen Native API,
+https://github.com/evant/kotlin-inject
+  Copyright kotlin-inject contributors
+  Licensed under the Apache License, Version 2.0.
+  Written with reference to tag v0.9.0 (commit 5314482de3c7a12369daf8384a3a5a3894a72313).
+  The code generation layer (kotlin-inject-compiler/core and ast/core) is copied
+  with only its package name and imports changed, under
+  real-world-ports/kotlin-inject/src/main/kotlin/me/tbsten/analysis/code/gen/port/kotlininject/{core,ast}/;
+  each copied file carries a "Ported-From:" line. The rest (the entry point and
+  the part that reads Kotlin declarations and types) is rewritten for the Analysis
+  API; the referenced upstream paths are listed in porting/kotlin-inject/port-map.csv.

@@ -1,2 +1,2 @@
-// N: kotlin-inject の Native 書き直し版は任意で、まだ無い（RW-KIN-N1）。B は build.bridge.gradle.kts、K は build.ksp.gradle.kts（ADR-037）
-throw GradleException("kotlin-inject の Native 書き直し版はまだ無い（RW-KIN-N1、任意）。-Pacg.fixture.engine=bridge か ksp で動かす")
+// N: kotlin-inject の KMP（iOS を含む）は Native 版では動かさない（RW-KIN-N2 は kmp-multi の JVM + JS）。B は build.bridge.gradle.kts、K は build.ksp.gradle.kts（ADR-037）
+throw GradleException("kotlin-inject の KMP（iOS を含む）は Native 版では動かさない。kmp-multi を使うか、-Pacg.fixture.engine=bridge か ksp で動かす")
