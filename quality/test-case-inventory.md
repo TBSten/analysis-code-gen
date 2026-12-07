@@ -513,6 +513,8 @@ BINC-02・04・05 は M3 から M2 へ前倒しした（ADR-054、G0 項目 3）
 | RW-ROM-B1 | Room（Bridge）: Android サンプルがビルドでき、DAO の instrumented ではない実行時テスト（Robolectric）が通る | E | M2 | F-AND |
 | RW-ROM-B2 | Room（Bridge）: 生成物が KSP2 と一致する | D | M3 | |
 | RW-ROM-B3 | Room（Bridge）: KMP 版 Room のサンプルがビルドできる | E | M3 | |
+| RW-RMT-B1 | Room 3（Bridge）: KMP（JVM）のサンプルがビルドでき、DAO の実行時テストが通る（候補 CB-1 を取り込んだもの、ADR-161） | E | 任意 | Room 3 |
+| RW-RMT-B2 | Room 3（Bridge）: KMP（JVM）のサンプルの生成物が KSP2 と一致する（候補 CB-1、ADR-161） | D | 任意 | Room 3 |
 | RW-DAG-B1 | Dagger（Bridge）: JVM サンプルがビルドでき、DI の実行時テストが通る | E | M2 | |
 | RW-DAG-B2 | Hilt（Bridge）: Android サンプルがビルドでき、複数ラウンド・集約生成を含めて実行時テストが通る | E | M3 | F-AND |
 | RW-DAG-B3 | Dagger / Hilt（Bridge）: 生成物が KSP2 と一致する | D | M3 | |
@@ -851,18 +853,18 @@ KSP2 の AA 実装のテスト（対象リビジョンで固定）を取り込�
 | M2 | 234 | 372 |
 | M3 | 66 | 438 |
 
-ほかに「任意」（余力があれば作る。合格ラインに含めない）が 4 件。
+ほかに「任意」（余力があれば作る。合格ラインに含めない）が 6 件。
 
 | 種別 | 件数 |
 |---|---|
 | U | 16 |
 | I | 70 |
-| E | 137 |
-| D | 195 |
+| E | 138 |
+| D | 196 |
 | P | 11 |
 | B | 13 |
 
-合計 442 件（うち KSPT 165 件）。E2E 系（E / D / P）は 343 件で全体の 77%。
+合計 444 件（うち KSPT 165 件）。E2E 系（E / D / P）は 345 件で全体の 77%。
 
 備考: BRG-07（KSPT）と RW-ALL-P1 は M が分かれるため、最初の M で数えている。
 <!-- summary:end -->

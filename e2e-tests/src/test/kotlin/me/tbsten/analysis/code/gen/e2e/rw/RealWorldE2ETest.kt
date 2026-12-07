@@ -175,6 +175,14 @@ class RealWorldE2ETest : E2ESpec({
         result.output shouldNotContain "e: "
     }
 
+    // ---- Room 3（CB-1、ADR-161。合格ラインの外） ----
+    case("RW-RMT-B1", "Room 3（Bridge）: KMP（JVM）のサンプルがビルドでき、DAO の実行時テストが通る") {
+        val sample = RealWorldSample.open("RMT", "kmp")
+        sample.shouldPassRuntimeTests(SampleEngine.Bridge, testTask = "jvmTest")
+        // Room 3 は @Database ごとに <Database>_Impl を Kotlin で作る
+        sample.generated(SampleEngine.Bridge, "jvmMain").keys.any { it.endsWith("_Impl.kt") } shouldBe true
+    }
+
     // ---- Dagger / Hilt ----
     case("RW-DAG-B1", "Dagger（Bridge）: JVM サンプルがビルドでき、DI の実行時テストが通る") {
         val sample = RealWorldSample.open("DAG", "jvm")

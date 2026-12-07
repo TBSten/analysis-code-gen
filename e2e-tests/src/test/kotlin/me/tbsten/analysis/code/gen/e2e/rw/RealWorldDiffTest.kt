@@ -84,6 +84,10 @@ class RealWorldDiffTest : DiffSpec({
         schemas(SampleEngine.Bridge) shouldBe schemas(SampleEngine.Ksp2)
     }
 
+    case("RW-RMT-B2", "Room 3（Bridge）: KMP（JVM）のサンプルの生成物が KSP2 と一致する") {
+        RealWorldSample.open("RMT", "kmp").generatedShouldMatchKsp2(task = "jvmTest", sourceSets = listOf("jvmMain"))
+    }
+
     case("RW-DAG-B3", "Dagger / Hilt（Bridge）: 生成物が KSP2 と一致する") {
         RealWorldSample.open("DAG", "jvm").generatedShouldMatchKsp2()
         RealWorldSample
