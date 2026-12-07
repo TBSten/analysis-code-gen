@@ -2,8 +2,10 @@
 
 package me.tbsten.analysis.code.gen.enginetests.ana
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import me.tbsten.analysis.code.gen.analysis.AnalysisEnvironment
 import me.tbsten.analysis.code.gen.analysis.ModuleId
@@ -21,6 +23,7 @@ import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.psi.KtClass
 
 // ID の無い補助テスト（ADR-140）。ビルドをまたいで AA のセッションを保つときの、使い回してよい条件と、巻き戻しの正しさ
 
@@ -98,6 +101,34 @@ class PersistentAnalysisEnvironmentTest : IntegrationSpec({
                 env.sessionOrigin shouldBe "reused"
                 env.libraryFacts("a.User") shouldBe first
             }
+        }
+    }
+
+    "保った環境から外れた古い KtFile を解析すると、黙って解析されずファイル名つきの例外になる。外れていないファイルは使える（LIF-03、ADR-159）" {
+        val project = EngineProject()
+        project.kotlin("a/User.kt", "package a\nclass User")
+        project.kotlin("a/Keep.kt", "package a\nclass Keep")
+        val factory = StandaloneAnalysisEnvironmentFactory.persistent()
+        val first = factory.create(project.model(), "main")
+        val oldUser = first.kotlinFiles(MAIN).first { it.name == "User.kt" }
+        val keep = first.kotlinFiles(MAIN).first { it.name == "Keep.kt" }
+        first.addBase("package a\nopen class Base")
+        val generated = first.kotlinFiles(MAIN).first { it.name == "Base.kt" }
+        first.close()
+
+        project.kotlin("a/User.kt", "package a\nclass User { val changed = 1 }")
+        factory.create(project.model(), "main").use { env ->
+            env.sessionOrigin shouldBe "updated (1 files)"
+            // ⭐️ 環境から外した書き換え前の KtFile と、巻き戻した生成物は、project が生きていても使えない
+            val replaced = shouldThrow<IllegalStateException> { analyze(oldUser) { } }
+            replaced.message shouldContain "User.kt"
+            replaced.javaClass.simpleName shouldContain "Invalid"
+            shouldThrow<IllegalStateException> { analyze(generated) { } }.message shouldContain "Base.kt"
+            // 変わっていないファイルは同じ PSI のまま使える
+            env.kotlinFiles(MAIN).first { it.name == "Keep.kt" } shouldBeSameInstanceAs keep
+            analyze(keep) { ((keep.declarations.single() as KtClass).symbol as KaClassSymbol).classId!!.asFqNameString() } shouldBe "a.Keep"
+            env.kotlinFiles(MAIN).first { it.name == "User.kt" }.let { analyze(it) { (it.declarations.single() as KtClass).name } } shouldBe
+                "User"
         }
     }
 
