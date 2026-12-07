@@ -327,6 +327,29 @@ class DeliverableTest(unittest.TestCase):
         self.assertEqual(pr.deliverable_of("INC-14a"), "解析・コード生成エンジン")
 
 
+class DesignAreaTest(unittest.TestCase):
+    def test_every_inventory_case_has_one_design_area(self) -> None:
+        cases = pr.read_cases(pr.REPO / "quality/test-cases.csv", pr.REPO / "quality/case-status.csv")
+        missing = [c.id for c in cases if pr.design_area_of(c.id) is None]
+        self.assertEqual(missing, [], "DESIGN_AREAS に区分を足す")
+
+    def test_design_area_examples(self) -> None:
+        self.assertEqual(pr.design_area_of("BINC-01"), "11")
+        self.assertEqual(pr.design_area_of("BIN-01"), "11")
+        self.assertEqual(pr.design_area_of("KSPT-JavaModifiers"), "11")
+        self.assertEqual(pr.design_area_of("RW-ALL-P1"), "15.3")
+        self.assertEqual(pr.design_area_of("XD-11"), "15")
+
+    def test_report_has_design_coverage_and_optional_cases_outside(self) -> None:
+        cases = [case("API-01"), case("GRD-01"), case("RW-KIN-N1", "任意", "pending")]
+        runs = [run(str(i), {"API-01": "pass", "GRD-01": "pass"}, hours_ago=i) for i in (1, 2, 3)]
+        out = pr.build_report({"milestones": [], "deliverables": []}, cases, runs, NOW, None, [])
+        areas = {a["chapter"]: a for a in out["designCoverage"]["areas"]}
+        self.assertEqual((areas["7.2"]["passed"], areas["7.2"]["total"]), (1, 1))
+        self.assertEqual((areas["15.3"]["passed"], areas["15.3"]["total"]), (0, 0))
+        self.assertEqual(out["designCoverage"]["outsideDenominator"], [{"id": "RW-KIN-N1", "state": "pending"}])
+
+
 class ReportTest(unittest.TestCase):
     PREV = {
         "updated": "11/26 07:07",
