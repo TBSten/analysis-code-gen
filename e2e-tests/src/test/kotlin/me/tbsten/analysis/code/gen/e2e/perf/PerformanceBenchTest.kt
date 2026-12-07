@@ -5,6 +5,7 @@ import io.kotest.matchers.doubles.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import me.tbsten.analysis.code.gen.e2e.support.BenchSide
+import me.tbsten.analysis.code.gen.e2e.support.MEASURED_RUNS
 import me.tbsten.analysis.code.gen.e2e.support.SampleEngine
 import me.tbsten.analysis.code.gen.e2e.support.benchRunner
 import me.tbsten.analysis.code.gen.e2e.support.copyFixtureDir
@@ -35,10 +36,12 @@ import java.nio.file.Files
  */
 private fun bridgeShouldNotBeSlowerThanKsp2(
     caseId: String,
+    runs: Int = MEASURED_RUNS,
+    blockRuns: Int = 1,
     side: (SampleEngine) -> BenchSide,
 ) {
     try {
-        val (b, k) = measurePaired(side(SampleEngine.Bridge), side(SampleEngine.Ksp2))
+        val (b, k) = measurePaired(side(SampleEngine.Bridge), side(SampleEngine.Ksp2), runs = runs, blockRuns = blockRuns)
         shouldNotBeSlowerThan(caseId, b, k)
     } finally {
         stopAllMarkedDaemons()
@@ -252,8 +255,14 @@ class PerformanceBenchTest : BenchSpec({
 
     case("PERF-08", "no-op ビルドのオーバーヘッドが KSP2 以下") {
         val dirs = PerEngine { copyFixtureDir("jvm") }
-        bridgeShouldNotBeSlowerThanKsp2("PERF-08") { engine ->
-            BenchSide("F-JVM no-op/$engine", prepare = { benchRunner(dirs[engine], engine, "clean", "acgCodegen").build() }) {
+        // ⭐️ no-op は 1 回が 100ms 前後で、別の daemon に移った直後の 1 回が約 +120ms 遅い（ADR-160）。ブロックで流して移った直後を数えない
+        bridgeShouldNotBeSlowerThanKsp2("PERF-08", runs = 60, blockRuns = 5) { engine ->
+            BenchSide(
+                "F-JVM no-op/$engine",
+                prepare = { benchRunner(dirs[engine], engine, "clean", "acgCodegen").build() },
+                // 計測のあとで、no-op ビルドの内訳を gradle-ops.txt に残す（B と K のどちらが何に時間を使っているか見る。判定には使わない）
+                finish = { repeat(3) { traceGradleOperations("no-op/$engine #$it", benchRunner(dirs[engine], engine, "acgCodegen")) } },
+            ) {
                 val result = benchRunner(dirs[engine], engine, "acgCodegen").build()
                 // 何も変えていないので、生成タスクは UP-TO-DATE のはず
                 result.output shouldContain "UP-TO-DATE"
