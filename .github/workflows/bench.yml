@@ -6,8 +6,8 @@
 # - 落ちたら issue（ラベル bench-regression）。open は 1 つだけ、続けて落ちたらコメント、回復したら閉じる
 name: Bench
 
-# ⭐️ 絞り込み（tags あり）の dispatch は表示名に「絞り込み」を入れる。gate が数えないようにするため（ADR-146）
-run-name: "${{ github.event.inputs.tags && format('Bench（絞り込み: {0}）', github.event.inputs.tags) || 'Bench' }}"
+# ⭐️ 絞り込み（tags あり）・保留なし（run_pending=false）の dispatch は表示名で区別する。gate が数えないようにするため（ADR-146・157）
+run-name: "${{ github.event.inputs.tags && format('Bench（絞り込み: {0}）', github.event.inputs.tags) || (github.event.inputs.run_pending == 'false' && 'Bench（保留なし）') || 'Bench' }}"
 
 on:
   # schedule は default branch（main）のファイルだけが効く。動かないときは .github/CI.md「schedule が動かないとき」
@@ -22,9 +22,9 @@ on:
         required: false
         default: ''
       run_pending:
-        description: "true なら保留中のケースも流す（保留を外す前の確認。保留ケースの結果は build/acg/pending-runs に出る）"
+        description: "true（既定）なら保留中のケースも流す（保留を外す前の確認。保留ケースの結果は build/acg/pending-runs に出る。失敗しても build は落ちない）。false にすると gate は流し済みに数えない"
         required: false
-        default: "false"
+        default: "true"
 
 env:
   # 全 job の Gradle が repo.maven.apache.org の 429 を避けられるよう、init script（gradle/init/acg-maven-mirror.init.gradle）にミラーを教える（ADR-121・136）
@@ -55,7 +55,7 @@ jobs:
       - id: gate
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/ci/schedule_gate.py --workflow bench.yml --hours 20 --ignore-title 絞り込み
+        run: python3 scripts/ci/schedule_gate.py --workflow bench.yml --hours 20 --ignore-title "絞り込み|保留なし"
 
   bench:
     needs: gate
@@ -87,7 +87,7 @@ jobs:
           LC_ALL: C.UTF-8
           TAGS: ${{ github.event.inputs.tags }}
           # ⭐️ schedule（inputs が空）は保留の B ケース（PERF-01・07）も流す。KSP2 比を毎日残し、進捗レポートの性能の点に数えるため（ADR-128）。
-          # 保留ケースの失敗は build を落とさない。手で起動したときは inputs の値（既定 false）のまま
+          # 保留ケースの失敗は build を落とさない。手で起動したときも既定は true（ADR-157。全件 dispatch が保留ケースを測らず gate だけ通すのを防ぐ）
           RUN_PENDING: ${{ github.event.inputs.run_pending || 'true' }}
         run: |
           rm -f build/acg/bench/results.tsv build/acg/bench/gradle-ops.txt
