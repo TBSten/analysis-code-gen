@@ -2,11 +2,15 @@
 
 package me.tbsten.analysis.code.gen.analysis
 
+import com.intellij.openapi.editor.Document
+import com.intellij.openapi.util.Key
+import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.psi.AbstractFileViewProvider
 import com.intellij.psi.PsiElement
 import com.intellij.psi.impl.source.PsiFileImpl
 import com.intellij.psi.stubs.StubBase
 import com.intellij.util.io.StringRef
+import com.intellij.util.keyFMap.KeyFMap
 import org.jetbrains.kotlin.psi.KtClassBody
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
@@ -67,7 +71,7 @@ internal class StubSlimmer {
 
     /**
      * ファイルごとの付随物のうち、要れば作り直されるものを手放す（MEM-03、ADR-155）。
-     * - `Document`: `AbstractFileViewProvider.myDocument` が `SoftReference` で持つ（System.gc() では消えない）ので、参照を消す。要れば本文から作り直される
+     * - `Document`: `AbstractFileViewProvider.myDocument` が `SoftReference` で持つ（System.gc() では消えない）ので参照を消す。仮想ファイルの UserData（HARD_REF_TO_DOCUMENT_KEY）にも強参照があるので外す。要れば本文から作り直される
      * - 仮想ファイルの親の連鎖: `getParent()` が呼ばれるたびにファイルごとに別の連鎖（パスの深さぶん）を遅延生成して持つ。`_parent` を空にすれば要るとき `File` から作り直される
      */
     private fun releaseFileState(impl: PsiFileImpl) {
@@ -78,7 +82,21 @@ internal class StubSlimmer {
         }
         runCatching {
             val virtualFile = impl.viewProvider.virtualFile
+            dropDocumentUserData(virtualFile)
             if (virtualFile.javaClass == localVirtualFileClass) localParentField?.set(virtualFile, null)
+        }
+    }
+
+    /**
+     * Document は仮想ファイルの UserData にも強参照がある（約 2KB / ファイル）。キーは版や環境で違うので、値が Document（か、それを指す参照）のものを外す。
+     */
+    private fun dropDocumentUserData(virtualFile: com.intellij.openapi.vfs.VirtualFile) {
+        val map = userMapMethod?.invoke(virtualFile) as? KeyFMap ?: return
+        for (key in map.keys) {
+            @Suppress("UNCHECKED_CAST")
+            val value = map.get(key as Key<Any>)
+            val isDocument = value is Document || (value is java.lang.ref.Reference<*> && value.get() is Document)
+            if (isDocument) virtualFile.putUserData(key, null)
         }
     }
 
@@ -104,6 +122,9 @@ internal class StubSlimmer {
 
         val viewProviderDocumentField: Field? =
             runCatching { AbstractFileViewProvider::class.java.getDeclaredField("myDocument").apply { isAccessible = true } }.getOrNull()
+
+        val userMapMethod: java.lang.reflect.Method? =
+            runCatching { UserDataHolderBase::class.java.getDeclaredMethod("getUserMap").apply { isAccessible = true } }.getOrNull()
 
         /** Kotlin コンパイラの仮想ファイル（`KotlinLocalFileSystem`）。親は `_parent` に遅延で持つ。 */
         val localVirtualFileClass: Class<*>? =
