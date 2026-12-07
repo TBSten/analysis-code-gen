@@ -12,6 +12,7 @@ import com.intellij.psi.stubs.StubOutputStream
 import com.intellij.psi.tree.IElementType
 import com.intellij.util.io.AbstractStringEnumerator
 import org.jetbrains.kotlin.psi.KtFile
+import java.io.BufferedInputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -20,6 +21,10 @@ import java.lang.ref.Reference
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.util.IdentityHashMap
+import java.util.zip.Deflater
+import java.util.zip.DeflaterOutputStream
+import java.util.zip.Inflater
+import java.util.zip.InflaterInputStream
 
 /**
  * ビルドをまたいで持ち越すソースのスタブ木を、バイト列に直列化して手放し、次に使うとき戻す（MEM-03、ADR-156）。
@@ -91,36 +96,46 @@ internal class StubCompactor {
     }
 
     /**
-     * `[文字列の数][文字列（長さ + UTF-8）…][スタブ木]`。名前の文字列の表はファイルごとに持つ
+     * `[文字列の数][文字列（長さ + UTF-8）…][スタブ木]` を Deflate で圧縮したもの（約 1/3 になる。展開は 1000 ファイルで数 ms）。名前の文字列の表はファイルごとに持つ
      * （全ファイルで 1 つの表にすると、名前ごとに `String` と表の節が残って約 2MB になる。バイト列に直書きすれば約 0.1MB）。
      */
     private fun serialize(root: PsiFileStub<*>): ByteArray {
         val table = StubStringTable()
         val body = ByteArrayOutputStream()
         StubOutputStream(body, table).use { write(root, it) }
-        val out = ByteArrayOutputStream(body.size() + 16 * table.values.size + 8)
-        DataOutputStream(out).use { data ->
-            data.writeInt(table.values.size)
-            for (value in table.values) {
-                val encoded = value.toByteArray(Charsets.UTF_8)
-                data.writeInt(encoded.size)
-                data.write(encoded)
+        val out = ByteArrayOutputStream(body.size() / 3 + 64)
+        val deflater = Deflater(Deflater.BEST_SPEED)
+        try {
+            DataOutputStream(DeflaterOutputStream(out, deflater, 4096)).use { data ->
+                data.writeInt(table.values.size)
+                for (value in table.values) {
+                    val encoded = value.toByteArray(Charsets.UTF_8)
+                    data.writeInt(encoded.size)
+                    data.write(encoded)
+                }
+                body.writeTo(data)
             }
-            body.writeTo(data)
+        } finally {
+            deflater.end()
         }
         return out.toByteArray()
     }
 
     private fun deserialize(bytes: ByteArray): PsiFileStub<*> {
-        val input = ByteArrayInputStream(bytes)
-        val data = DataInputStream(input)
-        val values =
-            List(data.readInt()) {
-                val encoded = ByteArray(data.readInt())
-                data.readFully(encoded)
-                String(encoded, Charsets.UTF_8)
-            }
-        return StubInputStream(input, StubStringTable(values)).use { read(it, null) } as PsiFileStub<*>
+        val inflater = Inflater()
+        try {
+            val input = BufferedInputStream(InflaterInputStream(ByteArrayInputStream(bytes), inflater, 4096), 4096)
+            val data = DataInputStream(input)
+            val values =
+                List(data.readInt()) {
+                    val encoded = ByteArray(data.readInt())
+                    data.readFully(encoded)
+                    String(encoded, Charsets.UTF_8)
+                }
+            return StubInputStream(input, StubStringTable(values)).use { read(it, null) } as PsiFileStub<*>
+        } finally {
+            inflater.end()
+        }
     }
 
     private fun write(
