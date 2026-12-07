@@ -42,6 +42,9 @@ PASS_WINDOW = 3
 # CI の build・e2e では走らせないケース（種別 B・OS 別）は、走らせる定期実行（Bench・Nightly）の直近 PASS_WINDOW 回で数える（ADR-123）。
 # 最新の実行がこの時間より古いと、今も通るかは分からないので数えない
 AUX_WORKFLOWS = ("bench", "nightly")
+# 毎時の定期実行（PBT hourly）だけが流すケース（`hourly = true`、XD-11。ADR-126）も、CI は skip し続ける。AUX と同じ規則で、
+# 毎時の実行の直近 PASS_WINDOW 回（そのケースを流した実行だけ）で数える（ADR-158）。表示用の auxRuns は Bench・Nightly のままにする
+HOURLY_WORKFLOWS = ("pbt",)
 AUX_MAX_AGE = dt.timedelta(days=3)
 # 定期 PBT が「24 時間続けて成功」とみなす最低回数（1 時間ごと。取りこぼしを 4 回まで許す）
 PBT_MIN_RUNS_24H = 20
@@ -271,7 +274,7 @@ def case_states(cases: list[Case], ci_runs: list[dict], aux_runs: list[dict] | N
     直後で、まだ CI で走っていない・前の実行にそのケースが無い）なら unconfirmed。passing 以外は通過に数えない。
 
     CI がそのケースを skip し続けている（種別 B・OS 別。CI では走らせない作り）ときだけ、
-    走らせる定期実行 aux_runs（Bench・Nightly）の直近 PASS_WINDOW 回（そのケースを走らせた実行だけ）で同じ規則を当てる。
+    走らせる定期実行 aux_runs（Bench・Nightly・毎時の PBT）の直近 PASS_WINDOW 回（そのケースを走らせた実行だけ）で同じ規則を当てる。
     最新の実行が AUX_MAX_AGE より古いときは unconfirmed（ADR-123）。
 
     リモートの取得失敗でケースが実行されなかった回（"infra"。ADR-149）は、窓に数えない（pass にも fail にもせず、
@@ -419,7 +422,8 @@ def build_report(
     ci_runs = [r for r in runs if r.get("workflow") == "ci" and r.get("event") in ("push", "workflow_dispatch")]
     pbt_runs = [r for r in runs if r.get("workflow") == "pbt"]
     aux_runs = [r for r in runs if r.get("workflow") in AUX_WORKFLOWS]
-    state = case_states(cases, ci_runs, aux_runs, now)
+    hourly_runs = [r for r in runs if r.get("workflow") in HOURLY_WORKFLOWS]
+    state = case_states(cases, ci_runs, aux_runs + hourly_runs, now)
     pbt = pbt_summary(pbt_runs, now)
     counted = [c for c in cases if c.milestone != "任意"]  # 任意のケースは合格ラインの外
     passed = {c.id for c in counted if state[c.id] == "passing"}

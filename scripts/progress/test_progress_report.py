@@ -193,6 +193,35 @@ class AuxStateTest(unittest.TestCase):
         self.assertEqual(pr.case_states([case("A-01")], ci, aux, NOW)["A-01"], "failing")
 
 
+class HourlyStateTest(unittest.TestCase):
+    """毎時（PBT hourly）だけが流すケース（XD-11）は、CI が skip し続けるので、毎時の実行の直近 3 回で数える（ADR-158）。"""
+
+    CASES = [case("H-01", kind="U"), case("A-01")]
+    CI = [run(str(i), {"H-01": "skip", "A-01": "pass"}, hours_ago=10 - i) for i in range(3)]
+
+    def hourly(self, rid: str, cases: dict[str, str], hours_ago: float) -> dict:
+        return run(rid, cases, hours_ago=hours_ago, workflow="pbt", event="workflow_dispatch")
+
+    def test_three_hourly_passes_count(self) -> None:
+        runs = [self.hourly(str(i), {"H-01": "pass"}, hours_ago=3 - i) for i in range(3)]
+        got = pr.build_report(ReportTest.PREV, self.CASES, self.CI + runs, NOW, None, [])
+        self.assertIn("H-01", got["cases"]["passing"])
+        # 表示用の auxRuns は Bench・Nightly のまま（毎時の実行を混ぜない）
+        self.assertEqual(got["cases"]["auxRuns"], [])
+
+    def test_runs_that_did_not_run_the_case_are_not_counted(self) -> None:
+        # 一巡する前の回は XD-11 を skip する。skip の回は窓に入れず、流した回だけで数える
+        runs = [self.hourly(str(i), {"H-01": "pass"}, hours_ago=9 - i) for i in range(3)]
+        runs += [self.hourly(f"s{i}", {"H-01": "skip"}, hours_ago=3 - i) for i in range(3)]
+        self.assertEqual(pr.case_states(self.CASES, self.CI, runs, NOW)["H-01"], "passing")
+
+    def test_fewer_than_three_is_unconfirmed_and_a_failure_is_not_passing(self) -> None:
+        two = [self.hourly(str(i), {"H-01": "pass"}, hours_ago=2 - i) for i in range(2)]
+        self.assertEqual(pr.case_states(self.CASES, self.CI, two, NOW)["H-01"], "unconfirmed")
+        failed = two + [self.hourly("f", {"H-01": "fail"}, hours_ago=0.5)]
+        self.assertEqual(pr.case_states(self.CASES, self.CI, failed, NOW)["H-01"], "flaky")
+
+
 class CorrectnessTest(unittest.TestCase):
     def score(self, m1: tuple[int, int], m2: tuple[int, int] = (0, 0), m3: tuple[int, int] = (0, 0), pbt: bool = False, bench: int = 0) -> float:
         cases, state = [], {}

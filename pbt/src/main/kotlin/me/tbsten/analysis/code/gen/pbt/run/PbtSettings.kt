@@ -29,6 +29,7 @@ public enum class PbtMode {
  * | `acg.pbt.hardLimitMinutes` | 40 | これを過ぎたら新しい試行を始めない |
  * | `acg.pbt.runStartEpochMs` | テスト JVM の起動時刻 | 予算を数え始める時刻。ワークフローがビルド開始時刻を渡す |
  * | `acg.pbt.shard` | 現在の UTC の時 | 決定的な網羅層の区画（0〜23） |
+ * | `acg.pbt.extraShards` | なし | 網羅層で `shard` のほかに回す区画（カンマ区切り。毎時の XD が 1 回で 2 区画を回す。ADR-158） |
  * | `acg.pbt.stateDir` | `<root>/.pbt-state` | 1 試行あたりの時間の記録（タイミング）の置き場 |
  * | `acg.pbt.reportDir` | `build/pbt` | 失敗の記録・網羅の記録の書き出し先 |
  * | `kotest.framework.timeout` | 600000 | kotest の 1 テストの時間切れ（ミリ秒）。持ち分はこれより短く抑える（ADR-046） |
@@ -45,7 +46,12 @@ public data class PbtSettings(
     val stateDir: File,
     val reportDir: File,
     val testTimeout: Duration = KOTEST_DEFAULT_TIMEOUT,
+    /** [shard] のほかに網羅層で回す区画（ADR-158）。 */
+    val extraShards: Set<Int> = emptySet(),
 ) {
+    /** 網羅層が回す区画すべて（[shard] と [extraShards]）。 */
+    public val shards: Set<Int> get() = extraShards + shard
+
     public val deadlineEpochMs: Long get() = runStartEpochMs + hardLimit.inWholeMilliseconds
     public val budgetEndEpochMs: Long get() = runStartEpochMs + budget.inWholeMilliseconds
 
@@ -72,6 +78,12 @@ public data class PbtSettings(
                 stateDir = File(get("acg.pbt.stateDir") ?: ".pbt-state"),
                 reportDir = File(get("acg.pbt.reportDir") ?: "build/pbt"),
                 testTimeout = get("kotest.framework.timeout")?.toLongOrNull()?.milliseconds ?: KOTEST_DEFAULT_TIMEOUT,
+                extraShards =
+                    get("acg.pbt.extraShards")
+                        ?.split(',')
+                        ?.mapNotNull { it.trim().toIntOrNull()?.mod(SHARDS) }
+                        ?.toSet()
+                        .orEmpty() - shard,
             )
         }
 
