@@ -38,10 +38,11 @@ private fun bridgeShouldNotBeSlowerThanKsp2(
     caseId: String,
     runs: Int = MEASURED_RUNS,
     blockRuns: Int = 1,
+    subject: SampleEngine = SampleEngine.Bridge,
     side: (SampleEngine) -> BenchSide,
 ) {
     try {
-        val (b, k) = measurePaired(side(SampleEngine.Bridge), side(SampleEngine.Ksp2), runs = runs, blockRuns = blockRuns)
+        val (b, k) = measurePaired(side(subject), side(SampleEngine.Ksp2), runs = runs, blockRuns = blockRuns)
         shouldNotBeSlowerThan(caseId, b, k)
     } finally {
         stopAllMarkedDaemons()
@@ -281,6 +282,15 @@ class PerformanceBenchTest : BenchSpec({
         val ratio = native.medianMillis / bridge.medianMillis
         recordBench("PERF-09", native, bridge, ratio)
         withClue("Native ${native.medianMillis}ms / Bridge ${bridge.medianMillis}ms") { ratio shouldBeLessThan 1.0 }
+    }
+
+    case("PERF-11", "Native 版の全件処理（F-LARGE 1,000 ファイル）が KSP2 以下（end-to-end の KSP2 比）") {
+        // 候補 CB-7（ADR-169）。設計書 13.3「KSP2 vs analysisCodeGen Native」。TP-* の Native 版と KSP 版は同じ生成物を作る（ADR-027）ので、
+        // PERF-03（Bridge の KSP2 比）と同じ入力・同じ計測（K と交互、ADR-129）で、Native を KSP2 と比べる
+        val dirs = PerEngine { generateLarge(files = 1000) }
+        bridgeShouldNotBeSlowerThanKsp2("PERF-11", subject = SampleEngine.Native) { engine ->
+            fullCodegenSide(dirs[engine], engine, "F-LARGE-1000/$engine")
+        }
     }
 
     case("PERF-10", "CI で前回の基準より 10% 以上遅くなったら失敗する（退行検出が動いている）") {

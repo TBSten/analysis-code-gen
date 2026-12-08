@@ -68,6 +68,11 @@ API-11,Native Processor API（API）,Provider や Processor が例外を投げ�
 API-12,Native Processor API（API）,Processor インスタンスが実行単位の間で同じもの（ラウンドごとに作り直されない）,I,M1,
 API-13,Native Processor API（API）,生成ファイルの文字コードが UTF-8、改行が LF に固定される,U,M1,
 API-14,Native Processor API（API）,Native と KSP の Provider を両方含む JAR で、ADR で決めた規則どおりに片方だけ実行される（二重実行しない）,I,M2,
+API-16,Native Processor API（API）,logger の warn・info・logging は出力されてもビルドは成功し、element を渡すとファイル名と行番号が付く（候補 CB-10、ADR-169）,I,任意,API-04 の観点別
+API-17,Native Processor API（API）,複数の Processor が同じラウンドで error を出したら、全部の error が出て、後ろの Processor も同じラウンドで実行される（候補 CB-10）,I,任意,API-09 の観点別
+API-18,Native Processor API（API）,同じパスへの書き込み: 後のラウンドで同じ内容なら何もせず、違う内容や同じラウンドの 2 回目はエラー（リソースも同じ）（候補 CB-10）,I,任意,TRM-04・05 のリソース版
+API-19,Native Processor API（API）,バイナリのリソースは 1 バイトも変わらずに出力される（UTF-8 に読み替えず、改行も変えない）（候補 CB-10）,I,任意,API-13 のバイナリ版
+API-20,Native Processor API（API）,複数 SourceSet では、RoundContext の newFiles・changedFiles・removedFilePaths が SourceSet ごと（own のファイルだけ）の集合になる（候補 CB-10）,I,任意,API-07 の複数 SourceSet 版
 API-15,Native Processor API（API）,公開 API の互換性を API dump（binary-compatibility-validator）で検査し、意図しない変更で CI が落ちる,U,M2,
 ANA-01,AA ネイティブな解析能力（ANA）,関数本体の式と呼び出し先を解決して呼び出しグラフを生成し、生成物がコンパイル・実行できる,E,M1,TP-Body
 ANA-02,AA ネイティブな解析能力（ANA）,ライブラリ（JAR / klib）の宣言と型を解決できる,I,M1,
@@ -79,6 +84,15 @@ ANA-07,AA ネイティブな解析能力（ANA）,構文だけの処理（PSI）
 ANA-08,AA ネイティブな解析能力（ANA）,対応する各 Kotlin バージョンの言語機能（context parameters、value class、sealed interface、data object など）を含むソースを解析できる,I,M2,
 ANA-09,AA ネイティブな解析能力（ANA）,kotlinx.serialization と Compose の Compiler Plugin を有効にしたプロジェクトで解析が落ちず、plugin が作る宣言（`serializer()` など）の扱いが ADR どおり,E,M2,
 ANA-10,AA ネイティブな解析能力（ANA）,KDoc とコメントを取得できる,I,M2,
+ANA-11,AA ネイティブな解析能力（ANA）,ジェネリクス（境界・宣言側と使用側の variance・入れ子・型パラメーター）を解決できる（候補 CB-4、ADR-169）,I,任意,ANA-04 の観点別
+ANA-12,AA ネイティブな解析能力（ANA）,型エイリアス（別名の別名・ジェネリック・関数型・nullable）を元の型まで展開でき、別名も取れる（候補 CB-4）,I,任意,ANA-04 の観点別
+ANA-13,AA ネイティブな解析能力（ANA）,nullable（型・型引数・型パラメーター・関数型・Java のプラットフォーム型）を区別できる（候補 CB-4）,I,任意,ANA-04 の観点別
+ANA-14,AA ネイティブな解析能力（ANA）,star projection（複数の型引数・境界つき・Array・in 側）を解決できる（候補 CB-4）,I,任意,ANA-04 の観点別
+ANA-15,AA ネイティブな解析能力（ANA）,関数型（レシーバー・suspend・nullable・戻り値が関数型）の引数・戻り値・レシーバーを取れる（候補 CB-4）,I,任意,ANA-04 の観点別
+ANA-16,AA ネイティブな解析能力（ANA）,未解決の参照（import・アノテーション・スーパータイプ・型引数・関数の型）があっても、ほかの宣言は解決できる（候補 CB-5、ADR-169）,I,任意,ANA-06 の観点別
+ANA-17,AA ネイティブな解析能力（ANA）,構文エラーのあるファイルがあっても、解析が落ちず、ほかのファイルは普通に解決できる（候補 CB-5）,I,任意,ANA-06 の観点別
+ANA-18,AA ネイティブな解析能力（ANA）,循環（スーパータイプ・型エイリアス・型パラメーターの境界）があっても、解析が止まらず落ちない（候補 CB-5）,I,任意,ANA-06 の観点別
+ANA-19,AA ネイティブな解析能力（ANA）,エラー型が推論の結果・型引数・戻り値に伝わっても、ほかの宣言は壊れない（候補 CB-5）,I,任意,ANA-06 の観点別
 RND-01,マルチラウンド（RND）,ラウンド 1 の生成物をラウンド 2 で解析・型解決できる,I,M1,TP-Chain
 RND-02,マルチラウンド（RND）,3 ラウンド以上の連鎖が最後まで進む,E,M1,TP-Chain
 RND-03,マルチラウンド（RND）,同じラウンド内では他の Processor の生成物が見えない（スナップショット固定）,I,M1,
@@ -140,6 +154,7 @@ FAIL-02,失敗からの回復（FAIL）,失敗のあとソースを直して再�
 FAIL-03,失敗からの回復（FAIL）,ビルドを強制終了（kill -9）したあとの次のビルドで、出力とキャッシュが整合している,E,M2,
 FAIL-04,失敗からの回復（FAIL）,ラウンド 2 で失敗したとき、永続キャッシュは前回成功時のまま（ラウンドの commit と永続の commit が分かれている）,I,M2,
 FAIL-05,失敗からの回復（FAIL）,生成物が原因でコンパイルエラーになったとき、生成物が残って原因を追える,E,M1,
+FAIL-06,失敗からの回復（FAIL）,ランダムな変更履歴の途中に失敗（ラウンド 2 の error・例外・強制終了の跡）を混ぜても、失敗中の出力は前のまま、回復後の増分結果がクリーンビルドと一致する（候補 CB-6、ADR-169）,P,任意,FAIL-01〜04 の履歴版
 GCC-01,Gradle のキャッシュ（GCC）,Configuration Cache を有効にして 2 回目で再利用され、問題の報告が 0 件（`--configuration-cache-problems=fail`）,E,M1,
 GCC-02,Gradle のキャッシュ（GCC）,別ディレクトリのクリーンな checkout で Build Cache から復元される（FROM-CACHE、relocatable）,E,M2,
 GCC-03,Gradle のキャッシュ（GCC）,入力が変わらないビルドで analysisCodeGen タスクが UP-TO-DATE になる（時間は PERF-09）,E,M2,
@@ -178,6 +193,7 @@ BKMP-04,Bridge の KMP 実行モード（BKMP）,KSP の `ksp.experimental.metad
 BIN-01,バイナリ互換（BIN）,Maven Central で公開済みの Processor JAR を、再ビルドせずに Bridge で実行できる,E,M1,Moshi など
 BIN-02,バイナリ互換（BIN）,対応する KSP API バージョンの最古と最新でビルドされた Processor がどちらも動く,E,M3,
 BIN-03,バイナリ互換（BIN）,KSP の内部実装クラスに依存する Processor では、原因が分かる診断が出る,E,M3,
+BIN-04,バイナリ互換（BIN）,KSP API の最古と最新の間（KSP 1.9 系・2.0 系・2.1 系）でビルドされた Processor もそれぞれ動く（候補 CB-11、ADR-169）,E,任意,kotlin-inject 0.6.3 / 0.7.2 / 0.8.0
 HYB-01,Hybrid Processor（HYB）,`KSFunctionDeclaration` から対応する `KaSymbol` と関数本体にスコープ付きでアクセスできる,I,M3,
 HYB-02,Hybrid Processor（HYB）,KSType → KaType、KSFile → KtFile の対応付けが使え、1:1 にならないものは ADR どおり扱う,I,M3,
 HYB-03,Hybrid Processor（HYB）,スコープの外に `KaSymbol` を持ち出すと検出される,I,M3,
@@ -192,6 +208,8 @@ RW-MSH-B1,実用 Processor の E2E（RW）,Moshi（Bridge）: サンプルがビ
 RW-MSH-B2,実用 Processor の E2E（RW）,Moshi（Bridge）: 生成物が KSP2 と一致する,D,M2,
 RW-MSH-B3,実用 Processor の E2E（RW）,Moshi（Bridge）: Moshi の KSP 向けテストスイートが Bridge 上で通る,E,M3,
 RW-MSH-N1,実用 Processor の E2E（RW）,Moshi（Native）: 書き直し版が元と同じ JSON 往復テストを通る,E,M2,
+RW-MSH-N2,実用 Processor の E2E（RW）,Moshi（Native）: Processor のオプション（moshi.generateProguardRules）が K と同じように効く（候補 CB-8、ADR-169）,E,任意,
+RW-MSH-N3,実用 Processor の E2E（RW）,Moshi（Native）: 複数モジュールでモジュールごとに adapter を作り、モジュールをまたぐ入れ子の JSON 往復テストが通る（候補 CB-8）,E,任意,
 RW-KIN-B1,実用 Processor の E2E（RW）,kotlin-inject（Bridge）: JVM のサンプルがビルドでき、DI の実行時テストが通る,E,M1,
 RW-KIN-B2,実用 Processor の E2E（RW）,kotlin-inject（Bridge）: 生成物が KSP2 と一致する,D,M2,
 RW-KIN-B3,実用 Processor の E2E（RW）,kotlin-inject（Bridge）: kotlin-inject 自身のテストスイートが Bridge 上で通る,E,M3,
@@ -218,6 +236,7 @@ RW-DAG-N1,実用 Processor の E2E（RW）,Dagger / Hilt（Native）: 書き直�
 RW-DAG-N2,実用 Processor の E2E（RW）,Dagger / Hilt（Native）: 生成物が KSP2 と三者差分テストの基準（XD-05・XD-12）で一致する,D,任意,P3 で余力があれば作る
 RW-ALL-I1,実用 Processor の E2E（RW）,上の各 Processor について、代表的な変更履歴（20 履歴）のあとの増分結果がクリーンビルドと一致する（Native 版・Bridge 版とも。Bridge 版は M3 から M2 へ前倒し、ADR-054）,P,M2,
 RW-ALL-P1,実用 Processor の E2E（RW）,各 Processor の Bridge 版で全件処理の時間が KSP2 以下,B,M2,Room / Dagger は M3
+RW-ALL-P2,実用 Processor の E2E（RW）,cream.kt・Moshi・Koin の Native 版で全件処理の時間が KSP2 以下（end-to-end の KSP2 比）（候補 CB-7、ADR-169）,B,任意,設計書 13.3
 TST-01,テストフレームワーク（kct fork、TST）,ソース文字列を渡して Native Processor を実行し、生成物と診断を取得できる,E,M1,
 TST-02,テストフレームワーク（kct fork、TST）,同じ API で KSP Processor（Bridge）もテストできる,E,M1,
 TST-03,テストフレームワーク（kct fork、TST）,生成物をコンパイルし、生成クラスを読み込んで実行できる,E,M1,
@@ -229,6 +248,9 @@ TST-08,テストフレームワーク（kct fork、TST）,本家 kotlin-compile-
 CLI-01,CLI（CLI）,JVM のプロジェクトモデル（JSON）を渡して CLI で生成すると、Gradle の生成物と一致する,D,M2,
 CLI-02,CLI（CLI）,KMP のプロジェクトモデルでも CLI で生成できる,I,M2,
 CLI-03,CLI（CLI）,終了コードと診断の出力形式が仕様どおり,U,M2,
+CLI-04,CLI（CLI）,複数の実行単位（KMP の commonMain と jvmMain）を 1 回の呼び出しで生成でき、単位ごとの生成物が Gradle と一致し、モデルの順に出る（候補 CB-9、ADR-169）,D,任意,CLI-02 の複数単位版
+CLI-05,CLI（CLI）,複数の実行単位のうち 1 つが失敗しても、ほかの単位は最後まで生成し、終了コードは 1・集計は成功した単位だけを数える（候補 CB-9）,E,任意,CLI-03 の複数単位版
+CLI-06,CLI（CLI）,同じモデルで続けて流すと 2 回目からは増分になり、ソースの追加が反映され（前回の出力は引き継ぐ）、--force-full で全件に戻せる（候補 CB-9）,E,任意,CLI の増分
 VER-01,バージョン互換と診断（VER）,対応表に無い Kotlin / KGP の組み合わせでは、原因と対応バージョンが分かる診断が出る,E,M2,
 VER-02,バージョン互換と診断（VER）,非互換な analysis-code-gen-processor-api バージョンでビルドされた Native Processor では、原因が分かる診断が出る,I,M2,
 VER-03,バージョン互換と診断（VER）,対応表の最小と最新の AGP でビルドが通る,E,M2,
@@ -249,6 +271,7 @@ PERF-07,性能（PERF）,KMP（共通 + 3 プラットフォーム）の合計�
 PERF-08,性能（PERF）,no-op ビルドのオーバーヘッドが KSP2 以下,B,M2,
 PERF-09,性能（PERF）,同じ処理を Native 版で書いたとき、Bridge 版より速い（Bridge のオーバーヘッドを計測して表示）,B,M2,
 PERF-10,性能（PERF）,CI で前回の基準より 10% 以上遅くなったら失敗する（退行検出が動いている）,B,M2,
+PERF-11,性能（PERF）,"Native 版の全件処理（F-LARGE 1,000 ファイル）が KSP2 以下（end-to-end の KSP2 比）（候補 CB-7、ADR-169）",B,任意,PERF-09 は Native と Bridge の比較
 DOC-01,ドキュメント（DOC）,ドキュメントサイトのビルドとリンクチェックが CI で通る,U,M1,
 DOC-02,ドキュメント（DOC）,Quick start と How to install のコード例が、そのまま E2E テストとしてビルド・実行される,E,M1,
 DOC-03,ドキュメント（DOC）,全ページのコード例が E2E テストとしてビルド・実行される,E,M2,

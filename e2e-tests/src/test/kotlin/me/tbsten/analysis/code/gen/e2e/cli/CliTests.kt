@@ -3,6 +3,7 @@ package me.tbsten.analysis.code.gen.e2e.cli
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.maps.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -21,6 +22,7 @@ import me.tbsten.analysis.code.gen.e2e.support.FixtureProject
 import me.tbsten.analysis.code.gen.e2e.support.contentsByPath
 import me.tbsten.analysis.code.gen.e2e.support.fixtureProject
 import me.tbsten.analysis.code.gen.testfoundation.DiffSpec
+import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
 import me.tbsten.analysis.code.gen.testfoundation.IntegrationSpec
 import me.tbsten.analysis.code.gen.testfoundation.UnitSpec
 import java.io.File
@@ -131,6 +133,23 @@ private fun GradleModel.rewritten(
 
 private fun tempDir(prefix: String): File = Files.createTempDirectory(prefix).toFile()
 
+/**
+ * Gradle が実行単位ごとに書く単位 1 つぶんのモデルを、1 つのモデルにまとめる（SourceSet・Compilation・単位を名前で重ならないように足す）。
+ * CLI が複数の単位を 1 回で流す入力（CLI-04・05）。
+ */
+private fun mergedModel(models: List<GradleModel>): GradleModel {
+    fun merged(key: String): JsonArray =
+        JsonArray(models.flatMap { it.root.getValue(key).jsonArray }.distinctBy { it.jsonObject.str("name") })
+    val root =
+        JsonObject(
+            models.first().root +
+                mapOf("sourceSets" to merged("sourceSets"), "compilations" to merged("compilations"), "units" to merged("units")),
+        )
+    val dir = tempDir("acg-cli-merged")
+    val file = dir.resolve("merged-model.json").apply { writeText(json.encodeToString(JsonElement.serializer(), root)) }
+    return GradleModel(models.first().unit, file)
+}
+
 /** CLI の出力を、Gradle が同じ単位に出したものと比べる。 */
 private fun GradleModel.cliOutputShouldMatchGradle() {
     val expected = gradleOutputs()
@@ -166,6 +185,59 @@ class CliDiffTest : DiffSpec({
         models.map { it.unit } shouldContainAll listOf("main")
         models.single { it.unit == "main" }.gradleOutputs().shouldNotBeEmpty()
         models.forEach { it.cliOutputShouldMatchGradle() }
+    }
+
+    case(
+        "CLI-04",
+        "複数の実行単位（KMP の commonMain と jvmMain）を 1 回の呼び出しで生成でき、単位ごとの生成物が Gradle と一致し、モデルの順に出る",
+    ) {
+        // 候補 CB-9（ADR-169）。--unit を繰り返して指定し、同じ単位を 2 回書いても 1 回だけ流す（ADR-040 の selectUnits）
+        val project = fixtureProject(Fixture.KMP)
+        val models = project.buildAndCaptureModels("compileKotlinJvm")
+        val dir = tempDir("acg-cli-04")
+        val merged = mergedModel(models)
+        val (modelFile, edited) = merged.rewritten(dir)
+        val run =
+            runCli(
+                "generate",
+                "--model",
+                modelFile.absolutePath,
+                "--unit",
+                "commonMain",
+                "--unit",
+                "jvmMain",
+                "--unit",
+                "commonMain",
+                "--format",
+                "json",
+            )
+        withClue("stdout:\n${run.stdout}\nstderr:\n${run.stderr}") {
+            run.exitCode shouldBe 0
+            val root = Json.parseToJsonElement(run.stdout).jsonObject
+            val units = root.getValue("units").jsonArray.map { it.jsonObject }
+            units.map { it.str("name") } shouldBe listOf("commonMain", "jvmMain")
+            units.forEach { it.getValue("success").jsonPrimitive.boolean shouldBe true }
+            // どちらの単位の生成物も、Gradle が同じ単位に出したものと同じ
+            listOf("commonMain", "jvmMain").forEach { unit ->
+                val expected = models.single { it.unit == unit }.gradleOutputs()
+                val actual =
+                    outputsOf(
+                        edited
+                            .getValue(
+                                "units",
+                            ).jsonArray
+                            .map { it.jsonObject }
+                            .single { it.str("name") == unit }
+                            .getValue("outputDirs")
+                            .jsonObject,
+                        merged.rootDir,
+                    )
+                withClue(unit) {
+                    actual.keys shouldBe expected.keys
+                    expected.forEach { (path, content) -> withClue(path) { actual[path] shouldBe content } }
+                }
+            }
+        }
     }
 })
 
@@ -379,5 +451,180 @@ class CliUnitTest : UnitSpec({
             ) shouldBe true
             diagnostic.str("processor").isNotBlank() shouldBe true
         }
+    }
+})
+
+/** `analysisCodeGen[<unit>]: plan=…` の観察ログ（ADR-039）。JSON の診断から単位ごとに取り出す。 */
+private fun JsonObject.planOf(unit: String): String =
+    getValue("units")
+        .jsonArray
+        .map { it.jsonObject }
+        .single { it.str("name") == unit }
+        .getValue("diagnostics")
+        .jsonArray
+        .map { it.jsonObject.str("message") }
+        .single { it.contains("plan=") }
+
+private fun JsonObject.unit(name: String): JsonObject = getValue("units").jsonArray.map { it.jsonObject }.single { it.str("name") == name }
+
+private fun JsonObject.generatedFiles(name: String): List<String> =
+    unit(name).getValue("generatedFiles").jsonArray.map {
+        it.jsonPrimitive.content
+    }
+
+/** モデルの [sourceSet] の Kotlin ソースルート（ディスク上の絶対パス）。 */
+private fun GradleModel.kotlinRoot(sourceSet: String): File =
+    root
+        .getValue("sourceSets")
+        .jsonArray
+        .map { it.jsonObject }
+        .single { it.str("name") == sourceSet }
+        .getValue("kotlinSourceRoots")
+        .jsonArray
+        .first()
+        .jsonPrimitive.content
+        .let { File(it).let { f -> if (f.isAbsolute) f else rootDir.resolve(it) } }
+
+/** [unit] の Processor を TP-Bad の log-error だけにして、@BadTarget のあるソースを足す（生成の失敗を起こす）。 */
+private fun JsonObject.failingUnit(unit: String): JsonObject =
+    withUnitEdited(unit) { u ->
+        JsonObject(
+            u +
+                (
+                    "options" to
+                        JsonObject(
+                            u.getValue("options").jsonObject +
+                                mapOf("tp.processors" to JsonPrimitive("Bad"), "tp.bad.modes" to JsonPrimitive("log-error")),
+                        )
+                ),
+        )
+    }
+
+class CliE2ETest : E2ESpec({
+    case("CLI-05", "複数の実行単位のうち 1 つが失敗しても、ほかの単位は最後まで生成し、終了コードは 1・集計は成功した単位だけを数える") {
+        // 候補 CB-9（ADR-169）。commonMain は成功し、jvmMain は TP-Bad の error で失敗する
+        val project = fixtureProject(Fixture.KMP)
+        val model = mergedModel(project.buildAndCaptureModels("compileKotlinJvm"))
+        model.kotlinRoot("jvmMain").resolve("fixture/kmp/Broken.kt").apply {
+            parentFile.mkdirs()
+            writeText("package fixture.kmp\n\nimport me.tbsten.analysis.code.gen.tp.BadTarget\n\n@BadTarget\nclass Broken\n")
+        }
+        val dir = tempDir("acg-cli-05")
+        val (modelFile, edited) = model.rewritten(dir) { it.failingUnit("jvmMain") }
+        val args = arrayOf("generate", "--model", modelFile.absolutePath, "--unit", "commonMain", "--unit", "jvmMain")
+
+        runCli(*args).let { r ->
+            r.exitCode shouldBe 1
+            // 集計は「成功した単位数/全単位数」: commonMain だけ成功
+            SUMMARY.matchEntire(r.stdout.lines().last { it.isNotBlank() })!!.destructured.let { (succeeded, total, _, errors) ->
+                succeeded shouldBe "1"
+                total shouldBe "2"
+                errors shouldBe "1"
+            }
+            // 失敗した単位の診断は、その単位の名前つきで出る
+            r.stderrLines.single { it.startsWith("error: ") } shouldContain "[jvmMain]"
+        }
+
+        runCli(*args, "--format", "json").let { r ->
+            r.exitCode shouldBe 1
+            val root = Json.parseToJsonElement(r.stdout).jsonObject
+            root.getValue("success").jsonPrimitive.boolean shouldBe false
+            root
+                .unit("commonMain")
+                .getValue("success")
+                .jsonPrimitive.boolean shouldBe true
+            root
+                .unit("jvmMain")
+                .getValue("success")
+                .jsonPrimitive.boolean shouldBe false
+            root.generatedFiles("commonMain").shouldNotBeEmpty()
+            // 失敗した単位は生成物を残さない（ADR-014）
+            root.generatedFiles("jvmMain") shouldBe emptyList()
+        }
+
+        // 成功した単位の生成物はディスクにも出ている。失敗した単位の出力ディレクトリは空
+        fun outputs(unit: String) =
+            outputsOf(
+                edited
+                    .getValue(
+                        "units",
+                    ).jsonArray
+                    .map { it.jsonObject }
+                    .single { it.str("name") == unit }
+                    .getValue("outputDirs")
+                    .jsonObject,
+                model.rootDir,
+            )
+        outputs("commonMain").shouldNotBeEmpty()
+        outputs("jvmMain") shouldBe emptyMap()
+    }
+
+    case("CLI-06", "同じモデルで続けて流すと 2 回目からは増分になり、ソースの追加が反映され（前回の出力は引き継ぐ）、--force-full で全件に戻せる") {
+        // 候補 CB-9（ADR-169）。増分の判断は --format json の診断（analysisCodeGen[<unit>]: plan=…、ADR-039）で見る
+        val model = jvmMainModel()
+        val (modelFile, edited) = model.rewritten(tempDir("acg-cli-06"))
+        val args = arrayOf("generate", "--model", modelFile.absolutePath, "--unit", "main", "--format", "json")
+
+        fun run(vararg extra: String): JsonObject =
+            runCli(*args, *extra).let { r ->
+                withClue("stdout:\n${r.stdout}\nstderr:\n${r.stderr}") { r.exitCode shouldBe 0 }
+                Json.parseToJsonElement(r.stdout).jsonObject
+            }
+
+        fun diskOutputs() =
+            outputsOf(
+                edited
+                    .getValue(
+                        "units",
+                    ).jsonArray
+                    .map { it.jsonObject }
+                    .single { it.str("name") == "main" }
+                    .getValue("outputDirs")
+                    .jsonObject,
+                model.rootDir,
+            )
+
+        // 1 回目は全件
+        val first = run()
+        first.planOf("main") shouldContain "plan=full"
+        val firstOutputs = diskOutputs()
+        firstOutputs.shouldNotBeEmpty()
+
+        // 何も変えない 2 回目は増分で、処理するソースは 0。出力は変わらない
+        val second = run()
+        second.planOf("main").let {
+            it shouldContain "plan=incremental"
+            it shouldContain "dirty=0"
+        }
+        diskOutputs() shouldBe firstOutputs
+
+        // ソースを 1 つ足すと、そのソースだけが dirty で、増えた生成物が出る。残りは前回のものを引き継ぐ
+        model.kotlinRoot("main").resolve("fixture/jvm/Extra.kt").apply {
+            parentFile.mkdirs()
+            writeText("package fixture.jvm\n\nimport me.tbsten.analysis.code.gen.tp.Mapped\n\n@Mapped\nclass Extra(val id: Int)\n")
+        }
+        val third = run()
+        third.planOf("main").let {
+            // 増えたファイルに加えて、それを集める出力（Registry など）に関係する分も dirty になる。全件ではなく、前回の出力も引き継ぐ
+            it shouldContain "plan=incremental"
+            Regex("""dirty=(\d+)""").find(it)!!.groupValues[1].toInt() shouldBeGreaterThan 0
+            Regex("""retainedOutputs=(\d+)""").find(it)!!.groupValues[1].toInt() shouldBeGreaterThan 0
+        }
+        val thirdOutputs = diskOutputs()
+        (thirdOutputs.keys - firstOutputs.keys).any { it.endsWith("ExtraMapper.kt") } shouldBe true
+        firstOutputs.forEach { (path, content) -> thirdOutputs[path] shouldBe content }
+
+        // --force-full は前回の状態を使わず全件。結果は同じ
+        val forced = run("--force-full")
+        // --force-full の実行は増分の計画を立てない（観察ログの plan=incremental が出ない）
+        forced
+            .unit(
+                "main",
+            ).getValue("diagnostics")
+            .jsonArray
+            .map { it.jsonObject.str("message") }
+            .none { it.contains("plan=incremental") } shouldBe
+            true
+        diskOutputs() shouldBe thirdOutputs
     }
 })

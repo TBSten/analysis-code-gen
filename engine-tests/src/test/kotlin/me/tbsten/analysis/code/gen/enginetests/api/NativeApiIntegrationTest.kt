@@ -1,9 +1,16 @@
+@file:OptIn(InternalAnalysisCodegenApi::class)
+
 package me.tbsten.analysis.code.gen.enginetests.api
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
+import io.kotest.matchers.string.shouldStartWith
+import me.tbsten.analysis.code.gen.engine.AnalysisCodegenEngine
+import me.tbsten.analysis.code.gen.enginetests.support.EngineProject
+import me.tbsten.analysis.code.gen.enginetests.support.EngineSourceSet
 import me.tbsten.analysis.code.gen.enginetests.support.KSP_SERVICE
 import me.tbsten.analysis.code.gen.enginetests.support.NATIVE_SERVICE
 import me.tbsten.analysis.code.gen.enginetests.support.generateOnceProvider
@@ -11,15 +18,19 @@ import me.tbsten.analysis.code.gen.enginetests.support.names
 import me.tbsten.analysis.code.gen.enginetests.support.processorProvider
 import me.tbsten.analysis.code.gen.enginetests.support.runNative
 import me.tbsten.analysis.code.gen.enginetests.support.serviceJar
+import me.tbsten.analysis.code.gen.model.PlatformKind
 import me.tbsten.analysis.code.gen.processor.AnalysisCodegenProcessor
 import me.tbsten.analysis.code.gen.processor.AnalysisCodegenProcessorProvider
 import me.tbsten.analysis.code.gen.processor.AnalysisCodegenRoundContext
 import me.tbsten.analysis.code.gen.processor.Dependencies
+import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
 import me.tbsten.analysis.code.gen.testfoundation.IntegrationSpec
 import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testfoundation.UnitSpec
+import me.tbsten.analysis.code.gen.testing.CodegenDiagnostic
 import org.jetbrains.kotlin.platform.jvm.isJvm
+import java.io.File
 
 private val M2 = PendingCase(Milestone.M2)
 
@@ -259,6 +270,172 @@ class NativeApiIntegrationTest : IntegrationSpec({
         result.generatedFiles.keys shouldBe setOf("kotlin/dual/FromNative.kt")
         result.diagnostics.any { it.message.contains(DualKspProvider::class.java.name) } shouldBe true
     }
+
+    // ---- ここから: 候補 CB-10（診断と CodeGenerator の観点別）。M は「任意」（ADR-169） ----
+
+    case("API-16", "logger の warn・info・logging は出力されてもビルドは成功し、element を渡すとファイル名と行番号が付く") {
+        val result =
+            runNative {
+                kotlin("a/A.kt", "package a\n\nclass A")
+                native(
+                    processorProvider { ctx ->
+                        if (ctx.round != 1) return@processorProvider
+                        val cls =
+                            ctx.allFiles
+                                .single()
+                                .declarations
+                                .single()
+                        ctx.logger.warn("WARN-MARK", cls)
+                        ctx.logger.info("INFO-MARK", cls)
+                        ctx.logger.logging("LOGGING-MARK")
+                        ctx.logger.warn("WARN-NO-ELEMENT")
+                    },
+                )
+            }
+        result.isSuccess shouldBe true
+        result.errors.shouldBeEmpty()
+        // 診断（severity と本文）に warn と info が載り、場所（ファイル名と行）は出力の行に付く（ADR-013、API-04 の E2E と同じ書式）
+        result.warnings.map { it.message }.filter { it.endsWith("-MARK") || it.endsWith("-NO-ELEMENT") } shouldBe
+            listOf("WARN-MARK", "WARN-NO-ELEMENT")
+        result.diagnostics.any { it.severity == CodegenDiagnostic.Severity.Info && it.message == "INFO-MARK" } shouldBe true
+        result.diagnostics.any { it.message == "LOGGING-MARK" && it.severity != CodegenDiagnostic.Severity.Error } shouldBe true
+        val lines = result.messages.lines()
+        lines.single { it.endsWith("WARN-MARK") }.let {
+            it shouldStartWith "warning:"
+            it shouldContain "A.kt:3"
+        }
+        lines.single { it.endsWith("INFO-MARK") }.let {
+            it shouldStartWith "info:"
+            it shouldContain "A.kt:3"
+        }
+        // element を渡さなければ、場所は付かない
+        lines.single { it.endsWith("WARN-NO-ELEMENT") } shouldNotContain "A.kt"
+    }
+
+    case("API-17", "複数の Processor が同じラウンドで error を出したら、全部の error が出て、後ろの Processor も同じラウンドで実行される") {
+        val events = mutableListOf<String>()
+
+        fun provider(
+            name: String,
+            error: String?,
+        ) = processorProvider(onFinish = { events += "$name:finish" }, onError = { events += "$name:onError" }) { ctx ->
+            events += "$name:process${ctx.round}"
+            if (error != null) ctx.logger.error(error)
+            if (ctx.round == 1) ctx.codeGenerator.generateKotlin("g", "From$name", Dependencies.all, "package g\nobject From$name")
+        }
+
+        val result =
+            runNative {
+                kotlin("a/A.kt", "package a\nclass A")
+                native(provider("p1", "ERR-ONE"))
+                native(provider("p2", "ERR-TWO"))
+                native(provider("p3", null))
+            }
+        result.isSuccess shouldBe false
+        val messages = result.errors.map { it.message }
+        messages.any { it.contains("ERR-ONE") } shouldBe true
+        messages.any { it.contains("ERR-TWO") } shouldBe true
+        // 最初の error で打ち切らず、後ろの Processor（p3）も同じラウンドで動く。全員に onError が届き、finish は誰にも呼ばれない
+        events.filter { it.endsWith("process1") }.sorted() shouldBe listOf("p1:process1", "p2:process1", "p3:process1")
+        events.filter { it.endsWith("onError") }.sorted() shouldBe listOf("p1:onError", "p2:onError", "p3:onError")
+        events.none { it.endsWith("finish") } shouldBe true
+        // 失敗したビルドの生成物は残らない（FAIL-01）
+        result.generatedFiles.keys.shouldBeEmpty()
+    }
+
+    case("API-18", "同じパスへの書き込み: 後のラウンドで同じ内容なら何もせず、違う内容や同じラウンドの 2 回目はエラー（リソースも同じ）") {
+        /** ラウンド 1 で [first]、ラウンド 2 で [second] をリソースとして同じパスに書く Processor。 */
+        fun resourceWriter(
+            first: List<String>,
+            second: List<String>,
+        ) = processorProvider { ctx ->
+            val contents =
+                if (ctx.round == 1) {
+                    first
+                } else if (ctx.round == 2) {
+                    second
+                } else {
+                    emptyList()
+                }
+            contents.forEach { ctx.codeGenerator.generateResource("META-INF/x.txt", Dependencies.all, it.toByteArray()) }
+            // ラウンド 2 に進ませるため、ラウンド 1 で別の Kotlin ファイルを 1 つ作る
+            if (ctx.round == 1) ctx.codeGenerator.generateKotlin("g", "Next", Dependencies.all, "package g\nobject Next")
+        }
+
+        val same =
+            runNative {
+                kotlin("a/A.kt", "package a\nclass A")
+                native(resourceWriter(listOf("v1"), listOf("v1")))
+            }
+        same.isSuccess shouldBe true
+        same.generatedFiles.getValue("resources/META-INF/x.txt") shouldBe "v1"
+
+        val differentLater =
+            runNative {
+                kotlin("a/A.kt", "package a\nclass A")
+                native(resourceWriter(listOf("v1"), listOf("v2")))
+            }
+        differentLater.isSuccess shouldBe false
+        differentLater.errors.joinToString("\n") { it.message } shouldContain "resources/META-INF/x.txt"
+
+        val twiceInRound =
+            runNative {
+                kotlin("a/A.kt", "package a\nclass A")
+                native(resourceWriter(listOf("v1", "v1"), emptyList()))
+            }
+        twiceInRound.isSuccess shouldBe false
+        twiceInRound.errors.joinToString("\n") { it.message } shouldContain "resources/META-INF/x.txt"
+    }
+
+    case("API-19", "バイナリのリソースは 1 バイトも変わらずに出力される（UTF-8 に読み替えず、改行も変えない）") {
+        val project =
+            EngineProject().apply {
+                kotlin("A.kt", "class A")
+                nativeProcessor(BinaryResourceProvider::class)
+            }
+        project.run().success shouldBe true
+        val written = File(project.outputDir(), "resources/bin/data.bin").readBytes()
+        written.toList() shouldBe BinaryResourceProvider.BYTES.toList()
+    }
+
+    case("API-20", "複数 SourceSet では、RoundContext の newFiles・changedFiles・removedFilePaths が SourceSet ごと（own のファイルだけ）の集合になる") {
+        RoundFilesRecorder.records.clear()
+        val project =
+            EngineProject(
+                sourceSets =
+                    listOf(
+                        EngineSourceSet("commonMain", PlatformKind.Common),
+                        EngineSourceSet("jvmMain", PlatformKind.Jvm, listOf("commonMain")),
+                    ),
+            ).apply {
+                kotlin("C.kt", "class C", "commonMain")
+                kotlin("J.kt", "class J", "jvmMain")
+                nativeProcessor(RoundFilesRecorderProvider::class)
+            }
+        val engine = AnalysisCodegenEngine()
+
+        fun run(sourceSet: String): RoundFilesRecorder.Record {
+            RoundFilesRecorder.records.clear()
+            project.run(engine, sourceSet).success shouldBe true
+            return RoundFilesRecorder.records.single { it.round == 1 }
+        }
+
+        // 全件ビルド: どの SourceSet も、自分の own のファイルだけが newFiles。changed・removed は空
+        run("commonMain") shouldBe RoundFilesRecorder.Record("commonMain", 1, listOf("C.kt"), listOf("C.kt"), emptyList(), emptySet())
+        run("jvmMain") shouldBe RoundFilesRecorder.Record("jvmMain", 1, listOf("J.kt"), listOf("J.kt"), emptyList(), emptySet())
+
+        // jvmMain のファイルを変える: その SourceSet では changed になる。commonMain 側の集合は変わらない
+        project.kotlin("J.kt", "class J { val x = 1 }", "jvmMain")
+        run("jvmMain") shouldBe RoundFilesRecorder.Record("jvmMain", 1, listOf("J.kt"), listOf("J.kt"), listOf("J.kt"), emptySet())
+
+        // jvmMain にファイルを足す: 増えたファイルは new（前回に無いので changed ではない）
+        project.kotlin("J2.kt", "class J2", "jvmMain")
+        run("jvmMain") shouldBe RoundFilesRecorder.Record("jvmMain", 1, listOf("J.kt", "J2.kt"), listOf("J2.kt"), emptyList(), emptySet())
+
+        // jvmMain のファイルを消す: SourceSet ルートからの相対パスで removed に出る
+        project.delete("J2.kt", "jvmMain")
+        run("jvmMain") shouldBe RoundFilesRecorder.Record("jvmMain", 1, listOf("J.kt"), emptyList(), emptyList(), setOf("J2.kt"))
+    }
 })
 
 // 5.3 のうち U のケース。CodeGenerator の実装は公開 API 越しにしか触れないため、エンジンを通して呼び出し時の振る舞いを見る
@@ -330,3 +507,40 @@ class DualKspProvider : com.google.devtools.ksp.processing.SymbolProcessorProvid
             }
         }
 }
+
+/** API-19: バイナリ（0〜255 の全バイトと、CRLF・不正な UTF-8 の並び）をリソースとして書く Processor。 */
+class BinaryResourceProvider :
+    AnalysisCodegenProcessorProvider by processorProvider(process = { ctx ->
+        if (ctx.round == 1) ctx.codeGenerator.generateResource("bin/data.bin", Dependencies.all, BYTES)
+    }) {
+    companion object {
+        val BYTES: ByteArray = ByteArray(256) { it.toByte() } + byteArrayOf(0x0D, 0x0A, 0x0D, 0xC3.toByte(), 0x28, 0xFF.toByte())
+    }
+}
+
+/** API-20: ラウンド 1 のファイル集合を実行単位ごとに記録する。 */
+object RoundFilesRecorder {
+    data class Record(
+        val unit: String,
+        val round: Int,
+        val all: List<String>,
+        val new: List<String>,
+        val changed: List<String>,
+        val removed: Set<String>,
+    )
+
+    val records: MutableList<Record> = java.util.concurrent.CopyOnWriteArrayList()
+}
+
+class RoundFilesRecorderProvider :
+    AnalysisCodegenProcessorProvider by processorProvider(process = { ctx ->
+        RoundFilesRecorder.records +=
+            RoundFilesRecorder.Record(
+                ctx.sourceSet.name,
+                ctx.round,
+                ctx.allFiles.names,
+                ctx.newFiles.names,
+                ctx.changedFiles.names,
+                ctx.removedFilePaths,
+            )
+    })
