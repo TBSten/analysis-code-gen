@@ -12,7 +12,7 @@
 | `kotlin-upstream.yml` | 毎日 08:00 JST | Maven Central の Kotlin と `gradle/kotlin-versions.txt` の差 | issue `kotlin-upstream` |
 | `docs.yml` | docs などの PR・main への push | サイトのビルド、Dokka、内部リンク検査、Pages へのデプロイ | PR のチェック |
 | `pbt-hourly.yml` | 毎時 | PBT × E2E（ACG-40 が追加。詳細は ADR-022）。job `pbt`（`:pbt:test`）と job `xd`（三者差分 XD の網羅層・ランダム層と、一巡後の XD-11。ADR-126）は並列。`pbt` は 1 回 30 分前後・上限 40 分・24 分割、`xd` は 1 回に同じ版の 2 区画を回して 40 分前後・上限 45 分（ADR-158） | ACG-40 の取り決め |
-| `lic-01.yml` ほか | PR・push | 出所記録・版一覧・Processor 一覧・PoC の検査（ci-ok の外。必要なら必須に足す） | PR のチェック |
+| `lic-01.yml` ほか | PR・push | 出所記録・版一覧・Processor 一覧の検査（ci-ok の外。必要なら必須に足す） | PR のチェック |
 
 定期実行（毎時 PBT・Nightly・kspt・fixtures・Kotlin upstream）が終わるたびに、`run-history.yml` が `progress-data` branch の `history/runs.jsonl` に 1 行追記する（cancelled も含む。ADR-058）。数値は `python3 scripts/ci/run_history.py summary --history runs.jsonl --hours 24` で期待回数と比べて見る。
 
