@@ -12,7 +12,7 @@
 - 名前で種類が分かるように置く。テストは `*Test.kt` / `*Tests.kt`、テストの補助は `support/` か `*Support.kt`、定義のファイルは `*Group.kt`
 - 定義は子 group ごとのファイル（`<group>/<sub>/<Sub>Group.kt`、パッケージ = ディレクトリ）。1 つの group の直下に Role を 8 個以上並べない（並ぶなら子 group に切る）。Role ごとにファイルは分けない（ADR-041）
 - e2e-tests・engine-tests に新しい観点のパッケージを足すときは `PathSupport.kt` の `CASE_ASPECTS` に足す
-- 独立した Gradle ビルド（フィクスチャ・PoC）の Gradle のファイルは `independentBuildFiles()` で書く。katachi の `gradle()` はルートのビルドだけを受け持つ
+- 独立した Gradle ビルド（フィクスチャ）の Gradle のファイルは `independentBuildFiles()` で書く。katachi の `gradle()` はルートのビルドだけを受け持つ
 
 ## 中身の規則（ktFileContent・fileConstraint）
 
