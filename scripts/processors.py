@@ -12,7 +12,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-LIST = Path(__file__).resolve().parent.parent / "fixtures" / "processors" / "processors.toml"
+LIST = Path(__file__).resolve().parent.parent / "test" / "fixtures" / "processors" / "processors.toml"
 PERMISSIVE = {"Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause"}
 LEVELS = {"required", "optional", "none"}
 SHA = r"[0-9a-f]{40}"

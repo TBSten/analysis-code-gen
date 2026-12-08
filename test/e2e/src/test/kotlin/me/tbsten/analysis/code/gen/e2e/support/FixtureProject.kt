@@ -225,7 +225,9 @@ object E2EEnvironment {
     /** リポジトリのルート。system property `acg.repoRoot`（無ければ作業ディレクトリから上へたどる）。 */
     val repoRoot: File by lazy {
         System.getProperty("acg.repoRoot")?.let(::File)
-            ?: generateSequence(File("").absoluteFile) { it.parentFile }.first { it.resolve("test/fixtures/projects/build-support").isDirectory }
+            ?: generateSequence(
+                File("").absoluteFile,
+            ) { it.parentFile }.first { it.resolve("test/fixtures/projects/build-support").isDirectory }
     }
 
     /** フィクスチャの Kotlin（ADR-011）。null なら catalog の版。 */

@@ -355,7 +355,7 @@ class DesignFeatureTest(unittest.TestCase):
 class CatalogCoverageTest(unittest.TestCase):
     def test_counts_verified_required_values(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            q = Path(tmp) / "quality" / "catalog"
+            q = Path(tmp) / "test" / "quality" / "catalog"
             q.mkdir(parents=True)
             (q / "dimensions.toml").write_text(
                 '[dim."kt.decl"]\ntitle="x"\nscope="all"\nvalues=[{id="class",required=true},{id="object",required=true},{id="data",required=false}]\n'

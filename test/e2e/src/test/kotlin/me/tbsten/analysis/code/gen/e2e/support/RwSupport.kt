@@ -12,7 +12,7 @@ import java.nio.file.Files
 /** リポジトリのルート。テストの作業ディレクトリ（モジュール直下）から上にたどって探す。 */
 internal val repoRoot: File by lazy {
     generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
-        .firstOrNull { it.resolve("gradle/kotlin-versions.txt").isFile && it.resolve("quality").isDirectory }
+        .firstOrNull { it.resolve("gradle/kotlin-versions.txt").isFile && it.resolve("test/quality").isDirectory }
         ?: error("リポジトリのルートが見つからない（user.dir=${System.getProperty("user.dir")}）")
 }
 
@@ -327,7 +327,8 @@ internal object UpstreamSuite {
      * 上流のビルドを現在の Gradle・Kotlin で動かせないとき（Moshi 1.15.2 は Gradle 7・Kotlin 1.8）の土台。
      * 上流のテストのソースだけを取り込む独立したビルドが `test/fixtures/real-world/<id>/upstream` にあり、K / B は `-Pacg.fixture.engine` で切り替える（ADR-100）。
      */
-    private fun harnessOf(id: String): File? = repoRoot.resolve("test/fixtures/real-world/${id.lowercase()}/upstream").takeIf { it.isDirectory }
+    private fun harnessOf(id: String): File? =
+        repoRoot.resolve("test/fixtures/real-world/${id.lowercase()}/upstream").takeIf { it.isDirectory }
 
     private fun runHarness(
         root: File,

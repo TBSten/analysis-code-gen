@@ -28,7 +28,7 @@ fun DeclarationContainerScope.qualityGroup() = "Quality".group {
     }
     "DesignFeatureMap".role {
         summary = "設計書の機能ごとの、成果物・ケース ID・必要な証拠の種類・望ましいケース数（進捗レポートの網羅度、ADR-166）"
-        layout { "quality" / "design-features.csv".file() }
+        layout { "test/quality" / "design-features.csv".file() }
     }
     "QualityDocument".role {
         summary = "test/quality/ の説明と、PBT・差分テストの設計メモ"
