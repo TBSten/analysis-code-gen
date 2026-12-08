@@ -14,22 +14,25 @@ status: 自動生成（quality/catalog/scripts/catalog.py index）。手で編�
 
 | 対象 | ① テスト | ② 実プロジェクト | ③ 自作 | 計 | K で確認済み |
 |---|---:|---:|---:|---:|---:|
-| common | 0 | 0 | 10 | 10 | 8 |
+| common | 0 | 0 | 10 | 10 | 9 |
 | cream | 511 | 78 | 4 | 593 | 587 |
 | moshi | 135 | 38 | 5 | 178 | 138 |
 | koin | 9 | 53 | 14 | 76 | 22 |
 | kotlin-inject | 0 | 0 | 4 | 4 | 4 |
 | dagger | 0 | 0 | 3 | 3 | 3 |
 | room | 0 | 0 | 3 | 3 | 3 |
-| **計** | 655 | 169 | 43 | 867 | 765 |
+| **計** | 655 | 169 | 43 | 867 | 766 |
 
 「K で確認済み」は、KSP2 でビルドして EXPECT どおりだったパターン（`:e2e-tests:verifyCatalog` と `catalog.py apply-k` が付ける。ADR-072）。
 
-## 2. 必須の値の網羅: 157 / 157
+## 2. 必須の値の網羅: 155 / 157
 
-必須の値はすべて 1 件以上のパターンで覆われています。
+次の値はまだパターンがありません（③ で埋める）。
 
-1〜2 件しかない必須の値（薄いところ）: `proc.combo=multi`、`cream.family=options`、`moshi.option=moshi.generated`、`moshi.option=moshi.generateProguardRules`、`moshi.option=moshi.instantiateAnnotations`、`koin.definition=KoinViewModel`、`koin.module=KoinApplication`、`koin.module=default-module`、`koin.binding=auto-bind-interface`、`koin.binding=explicit-binds`、`koin.binding=Qualifier`、`koin.binding=Property`、`koin.binding=lazy-param`、`koin.binding=nullable-param`、`koin.scope=archetype`、`koin.other=config-check-error`、`koin.option=KOIN_DEFAULT_MODULE`、`koin.option=KOIN_GENERATION_PACKAGE`、`koin.option=KOIN_USE_COMPOSE_VIEWMODEL`、`kotlin-inject.feature=Scope`、`kotlin-inject.feature=companion-component`、`kotlin-inject.feature=javax-annotations`、`kotlin-inject.feature=parent-component`、`kotlin-inject.option=me.tatarka.inject.generateCompanionExtensions`、`kotlin-inject.option=me.tatarka.inject.enableJavaxAnnotations`、`kotlin-inject.option=me.tatarka.inject.dumpGraph`、`dagger.feature=Provides`、`dagger.feature=Binds`、`dagger.feature=Singleton`、`dagger.feature=Subcomponent`、`dagger.feature=IntoSet`、`dagger.option=dagger.fastInit`、`dagger.option=dagger.formatGeneratedSource`、`dagger.option=dagger.useBindingGraphFix`、`room.feature=Relation`、`room.feature=TypeConverter`、`room.option=room.incremental`、`room.option=room.generateKotlin`、`room.option=room.expandProjection`、`room.option=room.schemaLocation`
+- `koin.binding=lazy-param`
+- `koin.scope=archetype`
+
+1〜2 件しかない必須の値（薄いところ）: `proc.combo=multi`、`cream.family=options`、`moshi.option=moshi.generated`、`moshi.option=moshi.generateProguardRules`、`moshi.option=moshi.instantiateAnnotations`、`koin.definition=Scoped`、`koin.definition=KoinViewModel`、`koin.definition=function-definition`、`koin.module=includes`、`koin.module=KoinApplication`、`koin.module=default-module`、`koin.binding=auto-bind-interface`、`koin.binding=explicit-binds`、`koin.binding=Qualifier`、`koin.binding=InjectedParam`、`koin.binding=Property`、`koin.binding=nullable-param`、`koin.scope=Scope`、`koin.other=config-check-error`、`koin.option=KOIN_DEFAULT_MODULE`、`koin.option=KOIN_GENERATION_PACKAGE`、`koin.option=KOIN_USE_COMPOSE_VIEWMODEL`、`kotlin-inject.feature=Scope`、`kotlin-inject.feature=companion-component`、`kotlin-inject.feature=javax-annotations`、`kotlin-inject.feature=parent-component`、`kotlin-inject.option=me.tatarka.inject.generateCompanionExtensions`、`kotlin-inject.option=me.tatarka.inject.enableJavaxAnnotations`、`kotlin-inject.option=me.tatarka.inject.dumpGraph`、`dagger.feature=Provides`、`dagger.feature=Binds`、`dagger.feature=Singleton`、`dagger.feature=Subcomponent`、`dagger.feature=IntoSet`、`dagger.option=dagger.fastInit`、`dagger.option=dagger.formatGeneratedSource`、`dagger.option=dagger.useBindingGraphFix`、`room.feature=Relation`、`room.feature=TypeConverter`、`room.option=room.incremental`、`room.option=room.generateKotlin`、`room.option=room.expandProjection`、`room.option=room.schemaLocation`
 
 K で確認済み（verified）だけで数えると: 155 / 157（M1 以降の合格条件。ADR-020 の 6 項、ADR-072）
 
@@ -41,21 +44,21 @@ verified のパターンがまだ無い必須の値: `koin.binding=lazy-param`�
 
 | 値 | 必須 | ① | ② | ③ | 計 | 例 |
 |---|:-:|---:|---:|---:|---:|---|
-| `class` | ✓ | 142 | 12 | 29 | 183 | CMN-O-0001 CMN-O-0002 CMN-O-0003 |
-| `data-class` | ✓ | 533 | 81 | 13 | 627 | CRM-O-0001 CRM-O-0002 CRM-O-0003 |
+| `class` | ✓ | 139 | 12 | 28 | 179 | CMN-O-0001 CMN-O-0002 CMN-O-0003 |
+| `data-class` | ✓ | 532 | 81 | 13 | 626 | CRM-O-0001 CRM-O-0002 CRM-O-0003 |
 | `value-class` | ✓ | 55 | 4 | 2 | 61 | CRM-O-0003 CRM-R-0029 CRM-R-0040 |
 | `enum-class` | ✓ | 8 | 2 | 1 | 11 | CMN-O-0008 CRM-T-0037 CRM-T-0086 |
 | `sealed-class` | ✓ | 8 | 6 | 1 | 15 | CRM-R-0001 CRM-R-0065 CRM-R-0067 |
 | `sealed-interface` | ✓ | 178 | 15 | 3 | 196 | CRM-O-0002 CRM-O-0003 CRM-O-0004 |
-| `interface` | ✓ | 19 | 1 | 14 | 34 | CMN-O-0002 CMN-O-0004 CMN-O-0006 |
+| `interface` | ✓ | 17 | 1 | 14 | 32 | CMN-O-0002 CMN-O-0004 CMN-O-0006 |
 | `fun-interface` |  | 0 | 0 | 3 | 3 | CMN-O-0003 DAG-O-0001 KIN-O-0001 |
 | `abstract-class` | ✓ | 12 | 0 | 8 | 20 | CRM-T-0036 CRM-T-0085 CRM-T-0132 |
-| `object` | ✓ | 164 | 15 | 7 | 186 | CMN-O-0001 CMN-O-0005 CRM-R-0008 |
+| `object` | ✓ | 163 | 15 | 7 | 185 | CMN-O-0001 CMN-O-0005 CRM-R-0008 |
 | `data-object` |  | 12 | 10 | 1 | 23 | CRM-O-0003 CRM-R-0001 CRM-R-0002 |
 | `companion-object` | ✓ | 1 | 1 | 3 | 5 | DAG-O-0002 KOI-R-0033 KIN-O-0001 |
 | `annotation-class` |  | 9 | 2 | 4 | 15 | CMN-O-0008 CRM-R-0050 CRM-T-0082 |
 | `typealias` | ✓ | 9 | 6 | 2 | 17 | CMN-O-0003 CRM-R-0011 CRM-R-0019 |
-| `top-level-fun` | ✓ | 2 | 0 | 4 | 6 | CMN-O-0003 CMN-O-0004 CMN-O-0006 |
+| `top-level-fun` | ✓ | 1 | 0 | 4 | 5 | CMN-O-0003 CMN-O-0004 CMN-O-0006 |
 | `top-level-property` |  | 2 | 2 | 3 | 7 | CMN-O-0003 CMN-O-0005 CRM-R-0002 |
 | `extension-fun` |  | 0 | 1 | 0 | 1 | KOI-R-0033 |
 | `extension-property` |  | 2 | 1 | 0 | 3 | CRM-R-0002 CRM-T-0009 CRM-T-0415 |
@@ -66,10 +69,10 @@ verified のパターンがまだ無い必須の値: `koin.binding=lazy-param`�
 
 | 値 | 必須 | ① | ② | ③ | 計 | 例 |
 |---|:-:|---:|---:|---:|---:|---|
-| `public-implicit` | ✓ | 144 | 93 | 37 | 274 | CMN-O-0001 CMN-O-0003 CMN-O-0004 |
+| `public-implicit` | ✓ | 141 | 93 | 36 | 270 | CMN-O-0001 CMN-O-0003 CMN-O-0004 |
 | `public-explicit` |  | 490 | 0 | 1 | 491 | CMN-O-0002 CRM-T-0003 CRM-T-0004 |
-| `internal` | ✓ | 26 | 6 | 2 | 34 | CMN-O-0006 CRM-R-0041 CRM-R-0063 |
-| `private` | ✓ | 28 | 12 | 15 | 55 | CMN-O-0002 CMN-O-0004 CMN-O-0006 |
+| `internal` | ✓ | 25 | 6 | 2 | 33 | CMN-O-0006 CRM-R-0041 CRM-R-0063 |
+| `private` | ✓ | 27 | 12 | 15 | 54 | CMN-O-0002 CMN-O-0004 CMN-O-0006 |
 | `protected` |  | 1 | 0 | 0 | 1 | CRM-T-0361 |
 
 ### 入れ子（`kt.nest`、対象: all）
@@ -98,51 +101,51 @@ verified のパターンがまだ無い必須の値: `koin.binding=lazy-param`�
 
 | 値 | 必須 | ① | ② | ③ | 計 | 例 |
 |---|:-:|---:|---:|---:|---:|---|
-| `nullable` | ✓ | 54 | 12 | 9 | 75 | CMN-O-0004 CMN-O-0006 CRM-O-0004 |
+| `nullable` | ✓ | 53 | 12 | 9 | 74 | CMN-O-0004 CMN-O-0006 CRM-O-0004 |
 | `list` | ✓ | 24 | 11 | 12 | 47 | CMN-O-0002 CMN-O-0003 CMN-O-0004 |
 | `set` |  | 3 | 2 | 4 | 9 | CMN-O-0004 CRM-R-0032 CRM-R-0052 |
 | `map` | ✓ | 9 | 5 | 3 | 17 | CMN-O-0004 CMN-O-0006 CRM-R-0032 |
 | `array` |  | 10 | 2 | 1 | 13 | CMN-O-0008 CRM-R-0078 CRM-T-0200 |
 | `function-type` | ✓ | 1 | 1 | 2 | 4 | CMN-O-0003 CMN-O-0004 KOI-R-0033 |
-| `primitive` | ✓ | 282 | 62 | 25 | 369 | CMN-O-0001 CMN-O-0003 CMN-O-0004 |
+| `primitive` | ✓ | 281 | 62 | 25 | 368 | CMN-O-0001 CMN-O-0003 CMN-O-0004 |
 | `unsigned` |  | 0 | 1 | 0 | 1 | KOI-R-0033 |
-| `string` | ✓ | 500 | 78 | 32 | 610 | CMN-O-0001 CMN-O-0003 CMN-O-0004 |
+| `string` | ✓ | 499 | 78 | 32 | 609 | CMN-O-0001 CMN-O-0003 CMN-O-0004 |
 | `platform-type` |  | 1 | 0 | 2 | 3 | CMN-O-0002 MSH-O-0003 MSH-T-0021 |
 
 ### コンストラクタ・引数（`kt.ctor`、対象: all）
 
 | 値 | 必須 | ① | ② | ③ | 計 | 例 |
 |---|:-:|---:|---:|---:|---:|---|
-| `primary` | ✓ | 595 | 82 | 31 | 708 | CMN-O-0001 CMN-O-0002 CMN-O-0003 |
-| `no-arg` |  | 65 | 14 | 25 | 104 | CMN-O-0003 CMN-O-0007 CMN-O-0008 |
+| `primary` | ✓ | 593 | 82 | 31 | 706 | CMN-O-0001 CMN-O-0002 CMN-O-0003 |
+| `no-arg` |  | 62 | 14 | 24 | 100 | CMN-O-0003 CMN-O-0007 CMN-O-0008 |
 | `secondary` |  | 4 | 0 | 0 | 4 | CRM-T-0199 CRM-T-0247 CRM-T-0372 |
 | `private-ctor` |  | 8 | 0 | 0 | 8 | CRM-T-0041 CRM-T-0090 CRM-T-0139 |
-| `default-arg` | ✓ | 64 | 9 | 19 | 92 | CMN-O-0001 CMN-O-0003 CMN-O-0006 |
+| `default-arg` | ✓ | 63 | 9 | 19 | 91 | CMN-O-0001 CMN-O-0003 CMN-O-0006 |
 | `vararg` |  | 9 | 1 | 0 | 10 | CRM-R-0078 CRM-T-0200 CRM-T-0201 |
-| `non-property-param` |  | 12 | 2 | 0 | 14 | CRM-R-0001 CRM-R-0073 CRM-T-0014 |
+| `non-property-param` |  | 11 | 2 | 0 | 13 | CRM-R-0001 CRM-R-0073 CRM-T-0014 |
 
 ### プロパティ（`kt.prop`、対象: all）
 
 | 値 | 必須 | ① | ② | ③ | 計 | 例 |
 |---|:-:|---:|---:|---:|---:|---|
-| `val` | ✓ | 542 | 83 | 38 | 663 | CMN-O-0001 CMN-O-0002 CMN-O-0003 |
-| `var` | ✓ | 58 | 1 | 1 | 60 | CMN-O-0008 CRM-T-0444 KOI-R-0033 |
+| `val` | ✓ | 539 | 83 | 38 | 660 | CMN-O-0001 CMN-O-0002 CMN-O-0003 |
+| `var` | ✓ | 57 | 1 | 1 | 59 | CMN-O-0008 CRM-T-0444 KOI-R-0033 |
 | `lateinit` |  | 1 | 0 | 1 | 2 | CMN-O-0008 CRM-T-0444 |
-| `delegated` |  | 2 | 1 | 1 | 4 | CMN-O-0008 CRM-T-0442 KOI-R-0033 |
+| `delegated` |  | 1 | 1 | 1 | 3 | CMN-O-0008 CRM-T-0442 KOI-R-0033 |
 | `const` |  | 1 | 1 | 5 | 7 | CMN-O-0005 KOI-R-0033 KOI-T-0006 |
 | `custom-getter` |  | 13 | 2 | 0 | 15 | CRM-R-0002 CRM-T-0009 CRM-T-0304 |
-| `body-property` |  | 37 | 7 | 7 | 51 | CMN-O-0007 CMN-O-0008 CMN-O-0009 |
+| `body-property` |  | 36 | 7 | 7 | 50 | CMN-O-0007 CMN-O-0008 CMN-O-0009 |
 | `jvm-field` |  | 0 | 0 | 0 | 0 |  |
-| `override` |  | 82 | 18 | 6 | 106 | CMN-O-0004 CRM-O-0002 CRM-O-0003 |
+| `override` |  | 81 | 18 | 6 | 105 | CMN-O-0004 CRM-O-0002 CRM-O-0003 |
 
 ### アノテーションの書き方（`kt.annot`、対象: all）
 
 | 値 | 必須 | ① | ② | ③ | 計 | 例 |
 |---|:-:|---:|---:|---:|---:|---|
 | `use-site-target` | ✓ | 1 | 3 | 2 | 6 | CMN-O-0005 CMN-O-0008 MSH-R-0013 |
-| `array-arg` | ✓ | 72 | 8 | 8 | 88 | CMN-O-0008 CRM-R-0013 CRM-R-0014 |
-| `class-literal-arg` | ✓ | 339 | 60 | 13 | 412 | CRM-O-0001 CRM-O-0002 CRM-O-0004 |
-| `named-arg` | ✓ | 219 | 22 | 15 | 256 | CMN-O-0008 CRM-R-0001 CRM-R-0013 |
+| `array-arg` | ✓ | 70 | 8 | 8 | 86 | CMN-O-0008 CRM-R-0013 CRM-R-0014 |
+| `class-literal-arg` | ✓ | 337 | 60 | 12 | 409 | CRM-O-0001 CRM-O-0002 CRM-O-0004 |
+| `named-arg` | ✓ | 217 | 22 | 14 | 253 | CMN-O-0008 CRM-R-0001 CRM-R-0013 |
 | `repeated` |  | 12 | 8 | 2 | 22 | CMN-O-0008 CRM-R-0001 CRM-R-0073 |
 | `meta-annotation` |  | 5 | 1 | 4 | 10 | CMN-O-0008 DAG-O-0003 KOI-O-0009 |
 | `fqn-annotation` |  | 0 | 0 | 0 | 0 |  |
@@ -157,7 +160,7 @@ verified のパターンがまだ無い必須の値: `koin.binding=lazy-param`�
 | `suspend` |  | 0 | 1 | 4 | 5 | CMN-O-0003 KOI-R-0033 ROM-O-0001 |
 | `expect-actual` |  | 0 | 0 | 4 | 4 | CMN-O-0001 ROM-O-0001 ROM-O-0002 |
 | `context-parameters` |  | 0 | 0 | 1 | 1 | CMN-O-0003 |
-| `inheritance` | ✓ | 178 | 21 | 17 | 216 | CMN-O-0001 CMN-O-0003 CMN-O-0004 |
+| `inheritance` | ✓ | 176 | 21 | 17 | 214 | CMN-O-0001 CMN-O-0003 CMN-O-0004 |
 | `opt-in` |  | 0 | 1 | 0 | 1 | KOI-R-0033 |
 | `jvm-name` |  | 0 | 0 | 1 | 1 | CMN-O-0005 |
 
@@ -165,23 +168,23 @@ verified のパターンがまだ無い必須の値: `koin.binding=lazy-param`�
 
 | 値 | 必須 | ① | ② | ③ | 計 | 例 |
 |---|:-:|---:|---:|---:|---:|---|
-| `single-file` | ✓ | 632 | 95 | 25 | 752 | CMN-O-0003 CMN-O-0004 CMN-O-0005 |
-| `multi-file` | ✓ | 5 | 0 | 14 | 19 | CMN-O-0001 CMN-O-0002 CMN-O-0006 |
-| `multi-package` | ✓ | 5 | 0 | 4 | 9 | CMN-O-0006 CRM-O-0001 KOI-O-0007 |
+| `single-file` | ✓ | 631 | 95 | 24 | 750 | CMN-O-0003 CMN-O-0004 CMN-O-0005 |
+| `multi-file` | ✓ | 3 | 0 | 14 | 17 | CMN-O-0001 CMN-O-0002 CMN-O-0006 |
+| `multi-package` | ✓ | 3 | 0 | 4 | 7 | CMN-O-0006 CRM-O-0001 KOI-O-0007 |
 | `java-source` | ✓ | 1 | 0 | 2 | 3 | CMN-O-0002 MSH-O-0003 MSH-T-0021 |
 | `default-package` |  | 0 | 0 | 1 | 1 | CMN-O-0005 |
 | `multi-module` | ✓ | 0 | 0 | 4 | 4 | CMN-O-0006 CRM-O-0001 KOI-O-0007 |
 | `kmp-common` | ✓ | 0 | 75 | 7 | 82 | CMN-O-0001 CRM-O-0001 CRM-O-0002 |
 | `kmp-intermediate` |  | 0 | 0 | 2 | 2 | CMN-O-0001 CRM-O-0002 |
-| `kmp-platform` | ✓ | 3 | 2 | 8 | 13 | CMN-O-0001 CMN-O-0009 CRM-O-0002 |
-| `android` | ✓ | 3 | 0 | 6 | 9 | CMN-O-0009 KOI-O-0006 KOI-O-0011 |
+| `kmp-platform` | ✓ | 0 | 2 | 7 | 9 | CMN-O-0001 CMN-O-0009 CRM-O-0002 |
+| `android` | ✓ | 0 | 0 | 5 | 5 | CMN-O-0009 KOI-O-0006 ROM-O-0001 |
 | `test-source-set` |  | 0 | 0 | 1 | 1 | CMN-O-0010 |
 
 ### 期待する結果（`kt.outcome`、対象: all）
 
 | 値 | 必須 | ① | ② | ③ | 計 | 例 |
 |---|:-:|---:|---:|---:|---:|---|
-| `ok` | ✓ | 547 | 95 | 37 | 679 | CMN-O-0001 CMN-O-0002 CMN-O-0003 |
+| `ok` | ✓ | 544 | 95 | 36 | 675 | CMN-O-0001 CMN-O-0002 CMN-O-0003 |
 | `processor-error` | ✓ | 90 | 0 | 1 | 91 | CRM-T-0001 CRM-T-0002 CRM-T-0036 |
 | `processor-warning` |  | 0 | 0 | 0 | 0 |  |
 | `compile-error` |  | 0 | 0 | 1 | 1 | CMN-O-0007 |
@@ -190,7 +193,7 @@ verified のパターンがまだ無い必須の値: `koin.binding=lazy-param`�
 
 | 値 | 必須 | ① | ② | ③ | 計 | 例 |
 |---|:-:|---:|---:|---:|---:|---|
-| `single` | ✓ | 637 | 95 | 28 | 760 | CRM-O-0001 CRM-O-0002 CRM-O-0003 |
+| `single` | ✓ | 634 | 95 | 27 | 756 | CRM-O-0001 CRM-O-0002 CRM-O-0003 |
 | `multi` | ✓ | 0 | 0 | 1 | 1 | KOI-O-0013 |
 
 ### cream.kt のアノテーション（`cream.annotation`、対象: cream）
@@ -295,25 +298,25 @@ verified のパターンがまだ無い必須の値: `koin.binding=lazy-param`�
 
 | 値 | 必須 | ① | ② | ③ | 計 | 例 |
 |---|:-:|---:|---:|---:|---:|---|
-| `Single` | ✓ | 4 | 2 | 8 | 14 | KOI-O-0001 KOI-O-0002 KOI-O-0004 |
+| `Single` | ✓ | 2 | 2 | 8 | 12 | KOI-O-0001 KOI-O-0002 KOI-O-0004 |
 | `Singleton` |  | 1 | 0 | 0 | 1 | KOI-T-0006 |
-| `Factory` | ✓ | 4 | 0 | 4 | 8 | KOI-O-0001 KOI-O-0003 KOI-O-0007 |
-| `Scoped` | ✓ | 3 | 0 | 1 | 4 | KOI-O-0011 KOI-T-0001 KOI-T-0002 |
-| `KoinViewModel` | ✓ | 1 | 0 | 1 | 2 | KOI-O-0006 KOI-T-0001 |
+| `Factory` | ✓ | 1 | 0 | 4 | 5 | KOI-O-0001 KOI-O-0003 KOI-O-0007 |
+| `Scoped` | ✓ | 1 | 0 | 0 | 1 | KOI-T-0006 |
+| `KoinViewModel` | ✓ | 0 | 0 | 1 | 1 | KOI-O-0006 |
 | `KoinWorker` |  | 0 | 0 | 0 | 0 |  |
-| `function-definition` | ✓ | 3 | 0 | 1 | 4 | KOI-O-0013 KOI-T-0001 KOI-T-0002 |
-| `class-definition` | ✓ | 5 | 2 | 11 | 18 | KOI-O-0001 KOI-O-0002 KOI-O-0003 |
+| `function-definition` | ✓ | 1 | 0 | 1 | 2 | KOI-O-0013 KOI-T-0006 |
+| `class-definition` | ✓ | 2 | 2 | 10 | 14 | KOI-O-0001 KOI-O-0002 KOI-O-0003 |
 
 ### Koin のモジュール構成（`koin.module`、対象: koin）
 
 | 値 | 必須 | ① | ② | ③ | 計 | 例 |
 |---|:-:|---:|---:|---:|---:|---|
-| `Module` | ✓ | 5 | 7 | 10 | 22 | KOI-O-0002 KOI-O-0003 KOI-O-0004 |
-| `ComponentScan` | ✓ | 5 | 7 | 10 | 22 | KOI-O-0002 KOI-O-0003 KOI-O-0004 |
-| `ComponentScan-package` | ✓ | 1 | 4 | 3 | 8 | KOI-O-0002 KOI-O-0006 KOI-O-0007 |
-| `includes` | ✓ | 3 | 0 | 1 | 4 | KOI-O-0007 KOI-T-0001 KOI-T-0002 |
-| `Configuration` | ✓ | 5 | 1 | 0 | 6 | KOI-R-0012 KOI-T-0001 KOI-T-0002 |
-| `KoinApplication` | ✓ | 2 | 0 | 0 | 2 | KOI-T-0001 KOI-T-0007 |
+| `Module` | ✓ | 2 | 7 | 9 | 18 | KOI-O-0002 KOI-O-0003 KOI-O-0004 |
+| `ComponentScan` | ✓ | 2 | 7 | 9 | 18 | KOI-O-0002 KOI-O-0003 KOI-O-0004 |
+| `ComponentScan-package` | ✓ | 0 | 4 | 3 | 7 | KOI-O-0002 KOI-O-0006 KOI-O-0007 |
+| `includes` | ✓ | 1 | 0 | 1 | 2 | KOI-O-0007 KOI-T-0006 |
+| `Configuration` | ✓ | 2 | 1 | 0 | 3 | KOI-R-0012 KOI-T-0006 KOI-T-0007 |
+| `KoinApplication` | ✓ | 1 | 0 | 0 | 1 | KOI-T-0007 |
 | `createdAtStart` |  | 1 | 0 | 0 | 1 | KOI-T-0006 |
 | `default-module` | ✓ | 0 | 0 | 1 | 1 | KOI-O-0001 |
 
@@ -323,13 +326,13 @@ verified のパターンがまだ無い必須の値: `koin.binding=lazy-param`�
 |---|:-:|---:|---:|---:|---:|---|
 | `auto-bind-interface` | ✓ | 0 | 0 | 1 | 1 | KOI-O-0002 |
 | `explicit-binds` | ✓ | 1 | 0 | 0 | 1 | KOI-T-0006 |
-| `Named` | ✓ | 3 | 1 | 1 | 5 | KOI-O-0009 KOI-R-0036 KOI-T-0001 |
+| `Named` | ✓ | 1 | 1 | 1 | 3 | KOI-O-0009 KOI-R-0036 KOI-T-0006 |
 | `Qualifier` | ✓ | 0 | 0 | 1 | 1 | KOI-O-0009 |
-| `InjectedParam` | ✓ | 2 | 0 | 1 | 3 | KOI-O-0003 KOI-T-0001 KOI-T-0006 |
+| `InjectedParam` | ✓ | 1 | 0 | 1 | 2 | KOI-O-0003 KOI-T-0006 |
 | `Property` | ✓ | 1 | 0 | 1 | 2 | KOI-O-0010 KOI-T-0006 |
 | `PropertyValue` |  | 0 | 0 | 1 | 1 | KOI-O-0010 |
-| `Provided` |  | 1 | 0 | 0 | 1 | KOI-T-0001 |
-| `lazy-param` | ✓ | 1 | 0 | 0 | 1 | KOI-T-0002 |
+| `Provided` |  | 0 | 0 | 0 | 0 |  |
+| `lazy-param` ⚠️ | ✓ | 0 | 0 | 0 | 0 |  |
 | `list-param` | ✓ | 0 | 1 | 2 | 3 | KOI-O-0002 KOI-O-0013 KOI-R-0033 |
 | `nullable-param` | ✓ | 0 | 0 | 1 | 1 | KOI-O-0003 |
 
@@ -337,9 +340,9 @@ verified のパターンがまだ無い必須の値: `koin.binding=lazy-param`�
 
 | 値 | 必須 | ① | ② | ③ | 計 | 例 |
 |---|:-:|---:|---:|---:|---:|---|
-| `Scope` | ✓ | 3 | 0 | 1 | 4 | KOI-O-0011 KOI-T-0001 KOI-T-0002 |
+| `Scope` | ✓ | 1 | 0 | 0 | 1 | KOI-T-0006 |
 | `ScopeId` |  | 0 | 0 | 0 | 0 |  |
-| `archetype` | ✓ | 1 | 0 | 1 | 2 | KOI-O-0011 KOI-T-0001 |
+| `archetype` ⚠️ | ✓ | 0 | 0 | 0 | 0 |  |
 
 ### Koin のその他（`koin.other`、対象: koin）
 
@@ -356,9 +359,9 @@ verified のパターンがまだ無い必須の値: `koin.binding=lazy-param`�
 
 | 値 | 必須 | ① | ② | ③ | 計 | 例 |
 |---|:-:|---:|---:|---:|---:|---|
-| `KOIN_CONFIG_CHECK` | ✓ | 5 | 1 | 1 | 7 | KOI-O-0004 KOI-R-0012 KOI-T-0001 |
-| `KOIN_LOG_TIMES` |  | 5 | 0 | 0 | 5 | KOI-T-0001 KOI-T-0002 KOI-T-0003 |
-| `KOIN_DEFAULT_MODULE` | ✓ | 1 | 0 | 1 | 2 | KOI-O-0001 KOI-T-0001 |
+| `KOIN_CONFIG_CHECK` | ✓ | 2 | 1 | 1 | 4 | KOI-O-0004 KOI-R-0012 KOI-T-0006 |
+| `KOIN_LOG_TIMES` |  | 2 | 0 | 0 | 2 | KOI-T-0006 KOI-T-0007 |
+| `KOIN_DEFAULT_MODULE` | ✓ | 0 | 0 | 1 | 1 | KOI-O-0001 |
 | `KOIN_GENERATION_PACKAGE` | ✓ | 0 | 0 | 1 | 1 | KOI-O-0005 |
 | `KOIN_USE_COMPOSE_VIEWMODEL` | ✓ | 0 | 0 | 1 | 1 | KOI-O-0006 |
 | `KOIN_EXPORT_DEFINITIONS` |  | 0 | 0 | 0 | 0 |  |

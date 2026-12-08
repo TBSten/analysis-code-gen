@@ -348,7 +348,7 @@
     "kt.types=string",
     "kt.vis=private"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 0,
    "path": "patterns/common/CMN-O-0009.kt",
@@ -27651,7 +27651,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "own",
    "shard": 0,
    "path": "patterns/koin/KOI-O-0011.kt",
@@ -30014,7 +30014,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "test:InsertKoinIO/koin-annotations@1d4c1af21faa/examples/android-coffee-maker",
    "shard": 1,
    "path": "patterns/koin/KOI-T-0001.kt",
@@ -30088,7 +30088,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "test:InsertKoinIO/koin-annotations@1d4c1af21faa/examples/android-library",
    "shard": 11,
    "path": "patterns/koin/KOI-T-0002.kt",
@@ -30138,7 +30138,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "test:InsertKoinIO/koin-annotations@1d4c1af21faa/examples/android-library-other",
    "shard": 5,
    "path": "patterns/koin/KOI-T-0003.kt",

@@ -3,7 +3,8 @@
 // PROCESSORS: koin
 // EXPECT: ok
 // ORIGIN: own
-// STATUS: candidate
+// STATUS: rejected
+// NOTE: K（KSP2 2.3.15）: K でビルドが失敗した: androidMain/kotlin/com/example/scope/Scopes.kt:3: Unresolved reference 'ActivityScope'.
 // FILE: androidMain/com/example/scope/Scopes.kt
 package com.example.scope
 

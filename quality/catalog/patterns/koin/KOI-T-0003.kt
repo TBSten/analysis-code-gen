@@ -5,8 +5,8 @@
 // OPTIONS: KOIN_CONFIG_CHECK=true, KOIN_LOG_TIMES=true
 // ORIGIN: test:InsertKoinIO/koin-annotations@1d4c1af21faa/examples/android-library-other
 // LICENSE: Apache-2.0
-// STATUS: candidate
-// NOTE: サンプルのモジュール丸ごと（テストソースは除く）
+// STATUS: rejected
+// NOTE: サンプルのモジュール丸ごと（テストソースは除く） K（KSP2 2.3.15）: K でビルドが失敗した: androidMain/kotlin/org/koin/sample/androidx/multi/LibFooB.kt:7: Unresolved reference 'example'.
 // FILE: androidMain/org/koin/sample/androidx/multi/LibFooB.kt
 package org.koin.sample.androidx.multi
 
