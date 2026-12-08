@@ -288,7 +288,7 @@ internal class UnitIncremental(
 
     companion object {
         /** 永続キャッシュの形式。上げると、古いキャッシュは読まれず全件処理になる（INC-15）。 */
-        const val FORMAT: String = "acg-incremental-1"
+        const val FORMAT: String = "acg-incremental-2"
         private const val PARTICIPANTS_DIR = "participants"
         val SOURCE_EXTENSIONS = setOf("kt", "java", "kts")
     }
