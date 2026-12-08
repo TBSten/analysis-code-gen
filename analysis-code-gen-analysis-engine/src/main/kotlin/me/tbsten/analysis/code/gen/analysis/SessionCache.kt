@@ -7,6 +7,7 @@ import me.tbsten.analysis.code.gen.model.SourceSetModel
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
 import java.io.File
 import java.security.MessageDigest
+import java.util.HexFormat
 
 /**
  * ビルドをまたいで保つ AA のセッション（[AaSession]）の置き場（ADR-140）。
@@ -344,6 +345,7 @@ internal class SessionCache(
             return md.digest().toHex()
         }
 
-        private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+        // ⭐️ 1 バイトごとに String.format しない（snapshot のたびに全ファイルぶん呼ばれ、割り当てが大きかった）
+        private fun ByteArray.toHex(): String = HexFormat.of().formatHex(this)
     }
 }
