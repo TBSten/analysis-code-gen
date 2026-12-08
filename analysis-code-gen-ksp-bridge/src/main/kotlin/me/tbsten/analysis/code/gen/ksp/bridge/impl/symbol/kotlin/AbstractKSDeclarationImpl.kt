@@ -16,9 +16,10 @@
  */
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/symbol/kotlin/AbstractKSDeclarationImpl.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: パッケージ名を変更。Hybrid API 用に HybridAnalysisAccess を実装（KSDeclaration、ADR-017・ADR-076）
+// Modifications: パッケージ名を変更。Hybrid API 用に HybridAnalysisAccess を実装（KSDeclaration、ADR-017・ADR-076）。by lazy を BridgeSlotMemo の memo / memoSequence に置き換え（MEM-03）
 package me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin
 
+import me.tbsten.analysis.code.gen.ksp.bridge.BridgeSlotMemo
 import me.tbsten.analysis.code.gen.ksp.bridge.InternalKSPException
 import me.tbsten.analysis.code.gen.ksp.bridge.common.impl.KSNameImpl
 import me.tbsten.analysis.code.gen.ksp.bridge.common.lazyMemoizedSequence
@@ -54,29 +55,29 @@ import org.jetbrains.kotlin.analysis.api.symbols.typeParameters
 import org.jetbrains.kotlin.psi.KtAnnotated
 import org.jetbrains.kotlin.psi.KtModifierListOwner
 
-abstract class AbstractKSDeclarationImpl : KSDeclaration, Deferrable, HybridAnalysisAccess {
+abstract class AbstractKSDeclarationImpl : KSDeclaration, BridgeSlotMemo(), Deferrable, HybridAnalysisAccess {
     abstract val ktDeclarationSymbol: KaDeclarationSymbol
 
     // Hybrid API: block には対応する KaDeclarationSymbol を渡す
     override fun <R> withAnalysisOf(target: Any, block: org.jetbrains.kotlin.analysis.api.KaSession.(Any) -> R): R =
         analyze { block(ktDeclarationSymbol) }
 
-    override val origin: Origin by lazy {
+    override val origin: Origin get() = memo(0) {
         mapAAOrigin(ktDeclarationSymbol)
     }
 
-    override val location: Location by lazy {
+    override val location: Location get() = memo(1) {
         ktDeclarationSymbol.psi.toLocation()
     }
 
-    override val simpleName: KSName by lazy {
+    override val simpleName: KSName get() = memo(2) {
         KSNameImpl.getCached((ktDeclarationSymbol as? KaNamedSymbol)?.name?.asString() ?: "")
     }
 
     override val annotations: Sequence<KSAnnotation>
         get() = originalAnnotations
 
-    override val modifiers: Set<Modifier> by lazy {
+    override val modifiers: Set<Modifier> get() = memo(3) {
         if (origin == Origin.JAVA_LIB || origin == Origin.KOTLIN_LIB || origin == Origin.SYNTHETIC) {
             when (val ktDeclarationSymbol = this.ktDeclarationSymbol) {
                 is KaPropertySymbol -> ktDeclarationSymbol.toModifiers()
@@ -104,11 +105,11 @@ abstract class AbstractKSDeclarationImpl : KSDeclaration, Deferrable, HybridAnal
         }
     }
 
-    override val containingFile: KSFile? by lazy {
+    override val containingFile: KSFile? get() = memo(4) {
         ktDeclarationSymbol.toContainingFile()
     }
 
-    override val packageName: KSName by lazy {
+    override val packageName: KSName get() = memo(5) {
         // source
         if (origin == Origin.KOTLIN || origin == Origin.JAVA) {
             containingFile?.packageName
@@ -136,15 +137,15 @@ abstract class AbstractKSDeclarationImpl : KSDeclaration, Deferrable, HybridAnal
     }
 
     @OptIn(KaExperimentalApi::class)
-    override val typeParameters: List<KSTypeParameter> by lazy {
+    override val typeParameters: List<KSTypeParameter> get() = memo(6) {
         ktDeclarationSymbol.typeParameters.map { KSTypeParameterImpl.getCached(it) }
     }
 
-    override val parentDeclaration: KSDeclaration? by lazy {
+    override val parentDeclaration: KSDeclaration? get() = memo(7) {
         parent as? KSDeclaration
     }
 
-    override val parent: KSNode? by lazy {
+    override val parent: KSNode? get() = memo(8) {
         analyze {
             ktDeclarationSymbol.containingSymbol?.let {
                 ktDeclarationSymbol.getContainingKSSymbol()
@@ -161,7 +162,7 @@ abstract class AbstractKSDeclarationImpl : KSDeclaration, Deferrable, HybridAnal
     override val docString: String?
         get() = ktDeclarationSymbol.toDocString()
 
-    internal open val originalAnnotations: Sequence<KSAnnotation> by lazyMemoizedSequence {
+    internal open val originalAnnotations: Sequence<KSAnnotation> get() = memoSequence(9) {
         if (ktDeclarationSymbol.psi is KtAnnotated) {
             (ktDeclarationSymbol.psi as KtAnnotated).annotations(ktDeclarationSymbol, this)
         } else if (
