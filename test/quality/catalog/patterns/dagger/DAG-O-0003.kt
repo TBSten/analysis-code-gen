@@ -5,7 +5,8 @@
 // OPTIONS: dagger.useBindingGraphFix=enabled
 // ORIGIN: own
 // STATUS: verified
-// NOTE: オプションが効く入力。useBindingGraphFix=enabled のとき束縛グラフの検証を修正版で行う
+// CONFLICTS: koin
+// NOTE: オプションが効く入力。useBindingGraphFix=enabled のとき束縛グラフの検証を修正版で行う。Koin も javax.inject の @Inject を定義の目印として読み、Dagger 向けの入力（Lazy・Component）から Koin の定義を生成して、生成物のコンパイルが落ちる（Cannot infer type for type parameter 'T'。同じ組に入れない）
 // FILE: main/com/example/dag/sub/SubComponents.kt
 package com.example.dag.sub
 
