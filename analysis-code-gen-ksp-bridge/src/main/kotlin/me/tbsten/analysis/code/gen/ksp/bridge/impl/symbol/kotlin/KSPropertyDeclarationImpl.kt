@@ -16,12 +16,13 @@
  */
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/symbol/kotlin/KSPropertyDeclarationImpl.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: パッケージ名を変更。@delegate: の注釈を AA 2.4.21 でも拾えるよう useSiteTargetOrSource で読む（ADR-064）
+// Modifications: パッケージ名を変更。@delegate: の注釈を AA 2.4.21 でも拾えるよう useSiteTargetOrSource で読む（ADR-064）。by lazy を BridgeSlotMemo の memo / memoSequence に置き換え（MEM-03）
 
 @file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
 
 package me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin
 
+import me.tbsten.analysis.code.gen.ksp.bridge.BridgeSlotMemo
 import me.tbsten.analysis.code.gen.ksp.bridge.useSiteTargetOrSource
 import me.tbsten.analysis.code.gen.ksp.bridge.InternalKSPException
 import com.google.devtools.ksp.closestClassDeclaration
@@ -73,6 +74,7 @@ class KSPropertyDeclarationImpl private constructor(internal val ktPropertySymbo
     AbstractKSDeclarationImpl(),
     KSExpectActual by KSExpectActualImpl(ktPropertySymbol) {
     override val ktDeclarationSymbol get() = ktPropertySymbol
+    override val slotCapacity: Int get() = 21
 
     companion object : KSObjectCache<KaPropertySymbol, KSPropertyDeclarationImpl>() {
         fun getCached(ktPropertySymbol: KaPropertySymbol) =
@@ -85,7 +87,7 @@ class KSPropertyDeclarationImpl private constructor(internal val ktPropertySymbo
     /**
      * Cache for [annotations] if backing fields are disabled.
      */
-    private val annotationsCacheCurrent: Sequence<KSAnnotation> by lazyMemoizedSequence {
+    private val annotationsCacheCurrent: Sequence<KSAnnotation> get() = memoSequence(10) {
         ktPropertySymbol.annotations.asSequence()
             .filter { !it.isUseSiteTargetAnnotation() }
             .map { KSAnnotationResolvedImpl.getCached(it, this, definitionOrigin) }
@@ -100,7 +102,7 @@ class KSPropertyDeclarationImpl private constructor(internal val ktPropertySymbo
     /**
      * Cache for [annotations] if backing fields are enabled.
      */
-    private val annotationsCacheNext: Sequence<KSAnnotation> by lazyMemoizedSequence {
+    private val annotationsCacheNext: Sequence<KSAnnotation> get() = memoSequence(11) {
         ktPropertySymbol.annotations.asSequence()
             .plus(
                 // Handle delegate use-site target
@@ -118,7 +120,7 @@ class KSPropertyDeclarationImpl private constructor(internal val ktPropertySymbo
             else
                 annotationsCacheCurrent
 
-    override val getter: KSPropertyGetter? by lazy {
+    override val getter: KSPropertyGetter? get() = memo(12) {
         if (ktPropertySymbol.psi is PsiClass) {
             null
         } else {
@@ -126,7 +128,7 @@ class KSPropertyDeclarationImpl private constructor(internal val ktPropertySymbo
         }
     }
 
-    override val setter: KSPropertySetter? by lazy {
+    override val setter: KSPropertySetter? get() = memo(13) {
         if (ktPropertySymbol.psi is PsiClass) {
             null
         } else {
@@ -134,7 +136,7 @@ class KSPropertyDeclarationImpl private constructor(internal val ktPropertySymbo
         }
     }
 
-    override val extensionReceiver: KSTypeReference? by lazy {
+    override val extensionReceiver: KSTypeReference? get() = memo(14) {
         (ktPropertySymbol.psiIfSource() as? KtProperty)?.receiverTypeReference
             ?.let {
                 // receivers are modeled as parameter in AA therefore annotations are stored in
@@ -159,7 +161,7 @@ class KSPropertyDeclarationImpl private constructor(internal val ktPropertySymbo
      * Cache for [contextParameters] if new features are enabled.
      */
     @OptIn(KaExperimentalApi::class)
-    private val contextParametersCache: List<KSContextParameter> by lazy {
+    private val contextParametersCache: List<KSContextParameter> get() = memo(15) {
         ktPropertySymbol.contextParameters.map { KSContextParameterImpl.getCached(it, this) }
     }
 
@@ -170,7 +172,7 @@ class KSPropertyDeclarationImpl private constructor(internal val ktPropertySymbo
             else
                 emptyList()
 
-    override val type: KSTypeReference by lazy {
+    override val type: KSTypeReference get() = memo(16) {
         (ktPropertySymbol.psiIfSource() as? KtProperty)?.typeReference?.let { KSTypeReferenceImpl.getCached(it, this) }
             ?: KSTypeReferenceResolvedImpl.getCached(
                 ktPropertySymbol.returnType.abbreviationOrSelf,
@@ -178,12 +180,12 @@ class KSPropertyDeclarationImpl private constructor(internal val ktPropertySymbo
             )
     }
 
-    override val isMutable: Boolean by lazy {
+    override val isMutable: Boolean get() = memo(17) {
         !ktPropertySymbol.isVal
     }
 
     @OptIn(KaExperimentalApi::class)
-    override val hasBackingField: Boolean by lazy {
+    override val hasBackingField: Boolean get() = memo(18) {
         if (origin == Origin.KOTLIN_LIB || origin == Origin.JAVA_LIB) {
             when {
                 ktPropertySymbol.receiverParameter != null -> false
@@ -192,7 +194,7 @@ class KSPropertyDeclarationImpl private constructor(internal val ktPropertySymbo
                 ktPropertySymbol.modality == KaSymbolModality.ABSTRACT -> false
                 else -> {
                     if (!ResolverAAImpl.instance.isJvm)
-                        return@lazy ktPropertySymbol.hasBackingField
+                        return@memo ktPropertySymbol.hasBackingField
                     val classId = when (
                         val containerSource =
                             (ktPropertySymbol as? KaFirKotlinPropertySymbol<*>)?.firSymbol?.containerSource
@@ -200,7 +202,7 @@ class KSPropertyDeclarationImpl private constructor(internal val ktPropertySymbo
                         is JvmPackagePartSource -> containerSource.classId
                         is KotlinJvmBinarySourceElement -> containerSource.binaryClass.classId
                         else -> null
-                    } ?: return@lazy ktPropertySymbol.hasBackingField
+                    } ?: return@memo ktPropertySymbol.hasBackingField
                     val fileManager = ResolverAAImpl.instance.javaFileManager
                     BinaryClassInfoCache.getCached(classId, fileManager)
                         ?.fieldAccFlags?.containsKey(simpleName.asString()) ?: ktPropertySymbol.hasBackingField
@@ -211,7 +213,7 @@ class KSPropertyDeclarationImpl private constructor(internal val ktPropertySymbo
         }
     }
 
-    private val backingFieldCache: KSBackingField? by lazy {
+    private val backingFieldCache: KSBackingField? get() = memo(19) {
         if (hasBackingField) {
             when (ktPropertySymbol) {
                 is KaKotlinPropertySymbol ->
@@ -262,7 +264,7 @@ class KSPropertyDeclarationImpl private constructor(internal val ktPropertySymbo
         return ResolverAAImpl.instance.computeAsMemberOf(this, containing)
     }
 
-    override val qualifiedName: KSName? by lazy {
+    override val qualifiedName: KSName? get() = memo(20) {
         ktPropertySymbol.callableId?.asSingleFqName()?.asString()?.let { KSNameImpl.getCached(it) }
     }
 

@@ -16,10 +16,11 @@
  */
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/symbol/kotlin/KSValueParameterImpl.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: パッケージ名のみ変更
+// Modifications: パッケージ名のみ変更。by lazy を BridgeSlotMemo の memo / memoSequence に置き換え（MEM-03）
 
 package me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin
 
+import me.tbsten.analysis.code.gen.ksp.bridge.BridgeSlotMemo
 import me.tbsten.analysis.code.gen.ksp.bridge.common.KSObjectCache
 import me.tbsten.analysis.code.gen.ksp.bridge.common.impl.KSNameImpl
 import me.tbsten.analysis.code.gen.ksp.bridge.common.lazyMemoizedSequence
@@ -35,13 +36,15 @@ import org.jetbrains.kotlin.analysis.api.types.abbreviationOrSelf
 class KSValueParameterImpl private constructor(
     private val ktValueParameterSymbol: KaValueParameterSymbol,
     override val parent: KSAnnotated,
-) : KSValueParameter, Deferrable {
+) : KSValueParameter, BridgeSlotMemo(), Deferrable {
+    override val slotCapacity: Int get() = 9
+
     companion object : KSObjectCache<KaValueParameterSymbol, KSValueParameterImpl>() {
         fun getCached(ktValueParameterSymbol: KaValueParameterSymbol, parent: KSAnnotated) =
             cache.getOrPut(ktValueParameterSymbol) { KSValueParameterImpl(ktValueParameterSymbol, parent) }
     }
 
-    override val name: KSName? by lazy {
+    override val name: KSName? get() = memo(0) {
         if (origin == Origin.SYNTHETIC && parent is KSPropertySetter) {
             KSNameImpl.getCached("value")
         } else {
@@ -49,7 +52,7 @@ class KSValueParameterImpl private constructor(
         }
     }
 
-    override val type: KSTypeReference by lazy {
+    override val type: KSTypeReference get() = memo(1) {
         // TODO: avoid eager resolution by using PSI.
         // KaFirValueParameterSymbol extracts and returns the element type of a vararg.
         // That logic needs to be replicated if we resolve the PSI via
@@ -60,7 +63,7 @@ class KSValueParameterImpl private constructor(
         )
     }
 
-    override val isVararg: Boolean by lazy {
+    override val isVararg: Boolean get() = memo(2) {
         ktValueParameterSymbol.isVararg
     }
 
@@ -70,7 +73,7 @@ class KSValueParameterImpl private constructor(
     override val isCrossInline: Boolean
         get() = ktValueParameterSymbol.isCrossinline
 
-    private val KaValueParameterSymbol.primaryConstructorProperty: KaPropertySymbol? by lazy {
+    private val KaValueParameterSymbol.primaryConstructorProperty: KaPropertySymbol? get() = memo(3) {
         when (ktValueParameterSymbol.origin) {
             // ktValueParameterSymbol.generatedPrimaryConstructorProperty is always null in libraries.
             // TODO: fix in AA
@@ -91,15 +94,15 @@ class KSValueParameterImpl private constructor(
     override val isVar: Boolean
         get() = ktValueParameterSymbol.primaryConstructorProperty?.isVal == false
 
-    override val hasDefault: Boolean by lazy {
+    override val hasDefault: Boolean get() = memo(4) {
         ktValueParameterSymbol.hasDefaultValue
     }
 
-    override val annotations: Sequence<KSAnnotation> by lazyMemoizedSequence {
+    override val annotations: Sequence<KSAnnotation> get() = memoSequence(5) {
         ktValueParameterSymbol.annotations(parent = this)
     }
 
-    override val origin: Origin by lazy {
+    override val origin: Origin get() = memo(6) {
         val symbolOrigin = mapAAOrigin(ktValueParameterSymbol)
         if (symbolOrigin == Origin.KOTLIN && ktValueParameterSymbol.psi == null) {
             Origin.SYNTHETIC
@@ -108,7 +111,7 @@ class KSValueParameterImpl private constructor(
         }
     }
 
-    override val location: Location by lazy {
+    override val location: Location get() = memo(7) {
         ktValueParameterSymbol.psi?.toLocation() ?: NonExistLocation
     }
 
@@ -127,7 +130,7 @@ class KSValueParameterImpl private constructor(
         }
     }
 
-    val generatedProperty: KSPropertyDeclaration? by lazy {
+    val generatedProperty: KSPropertyDeclaration? get() = memo(8) {
         ktValueParameterSymbol.primaryConstructorProperty?.toKSPropertyDeclaration()
     }
 }
