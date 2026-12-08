@@ -1,5 +1,5 @@
 # 入力パターンカタログを K（KSP2）に通して verified / rejected を決める（ADR-072・ADR-167）。手で起動する（Processor か KSP の版を上げたとき、パターンを足したとき）。
-# - 区画ごとに `:e2e-tests:verifyCatalog` を流し、判定の TSV を artifact に残す（Google Maven が要る Room や、Gradle の KMP ビルドもここなら動く。クラウドの Agent 環境は届かない）
+# - 区画ごとに `:e2e-tests:verifyCatalog` を流し、判定の TSV を artifact に残す（Google Maven が要る Room や、Gradle の KMP ビルドもここなら動く。Android の SourceSet は SDK のある CI だけ）
 # - 最後の job が TSV を束ねて `catalog.py apply-k` を流し、結果を branch `catalog-verified/run-<実行 ID>` に push する（main へは入れない。人が差分を確かめて PR にする）
 name: Verify catalog
 
