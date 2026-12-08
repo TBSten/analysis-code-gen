@@ -67,7 +67,7 @@ DELIVERABLES: list[tuple[str, list[str]]] = [
 ]
 
 
-# 成果物の短い名前（quality/design-features.csv の deliverable 列）→ DELIVERABLES の名前（ADR-166）
+# 成果物の短い名前（test/quality/design-features.csv の deliverable 列）→ DELIVERABLES の名前（ADR-166）
 DELIVERABLE_KEYS = {
     "api": "Processor 向け API",
     "eng": "解析・コード生成エンジン",
@@ -623,7 +623,7 @@ def catalog_coverage(repo: Path) -> dict[str, dict]:
 
     ADR-020 の 6 項: M1 以降の網羅率の合格条件は verified だけで数える。報告書の `coverage.md` 2 節と同じ数字を、scope 別に出す。
     """
-    dims_path, index_path = repo / "quality/catalog/dimensions.toml", repo / "quality/catalog/index.json"
+    dims_path, index_path = repo / "test/quality/catalog/dimensions.toml", repo / "test/quality/catalog/index.json"
     if not (dims_path.exists() and index_path.exists()):
         return {}
     dims = tomllib.loads(dims_path.read_text(encoding="utf-8"))["dim"]
@@ -850,7 +850,7 @@ def build_report(
 def cmd_report(a: argparse.Namespace) -> int:
     repo = Path(a.repo)
     prev = json.loads(Path(a.prev).read_text(encoding="utf-8")) if a.prev and Path(a.prev).exists() else {}
-    cases = read_cases(repo / "quality/test-cases.csv", repo / "quality/case-status.csv")
+    cases = read_cases(repo / "test/quality/test-cases.csv", repo / "test/quality/case-status.csv")
     runs = load_runs_from_dir(Path(a.runs_dir)) if a.runs_dir else load_runs_from_ref(a.data_ref, repo)
     if INFRA_OVERRIDES.exists():
         runs = apply_infra_overrides(runs, json.loads(INFRA_OVERRIDES.read_text(encoding="utf-8")))
@@ -863,7 +863,7 @@ def cmd_report(a: argparse.Namespace) -> int:
     else:
         # 指定が無ければ、Bench の実行記録（progress-data）から出す（ADR-128）。記録がまだ 1 件も無いときは「ベンチ無し」のまま
         ratios = bench_ratios(runs, now) if any(r.get("bench") for r in runs) else {}
-    out = build_report(prev, cases, runs, now, threads, ratios, read_features(repo / "quality/design-features.csv"), catalog_coverage(repo))
+    out = build_report(prev, cases, runs, now, threads, ratios, read_features(repo / "test/quality/design-features.csv"), catalog_coverage(repo))
     Path(a.out).write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     c = out["cases"]
     print(
@@ -892,7 +892,7 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("report", help="auto.json を書く")
     r.add_argument("--prev", help="前回の auto.json（マイルストーン・フェーズなどの枠と履歴を引き継ぐ）")
     r.add_argument("--out", required=True)
-    r.add_argument("--repo", default=str(REPO), help="リポジトリのルート（quality/ を読む）")
+    r.add_argument("--repo", default=str(REPO), help="リポジトリのルート（test/quality/ を読む）")
     r.add_argument("--data-ref", default="origin/progress-data", help="実行記録を積んだ branch")
     r.add_argument("--runs-dir", help="data-ref の代わりに実行記録 JSON のディレクトリを読む")
     r.add_argument("--threads", help='[{"name":"スレッド名","hours":2.1}]（hours の合計だけ使う）')

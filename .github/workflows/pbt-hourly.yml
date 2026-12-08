@@ -348,7 +348,7 @@ jobs:
         # 保留中の XD-11 の結果（passed / failed）を要約に出す。failed なら足りないラベルが message に入っている
         if: always() && steps.cycle.outputs.complete == 'true'
         run: |
-          for f in e2e-tests/build/acg/pending-runs/XD-11__*.tsv; do
+          for f in test/e2e/build/acg/pending-runs/XD-11__*.tsv; do
             [ -f "$f" ] || continue
             {
               echo "### XD-11（保留中の強制実行）"

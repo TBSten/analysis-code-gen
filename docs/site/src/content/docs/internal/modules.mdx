@@ -65,7 +65,7 @@ flowchart TD
 
 全モジュールで `explicitApi()` を有効にしています。内部モジュールの宣言には印を付けます。
 
-```kotlin title="analysis-code-gen-processor-api/src/main/kotlin/me/tbsten/analysis/code/gen/processor/Annotations.kt"
+```kotlin title="modules/analysis-code-gen-processor-api/src/main/kotlin/me/tbsten/analysis/code/gen/processor/Annotations.kt"
 @RequiresOptIn(
     message = "analysisCodeGen の内部 API です。互換性は保証されません。",
     level = RequiresOptIn.Level.ERROR,

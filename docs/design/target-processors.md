@@ -1,6 +1,6 @@
 # 移植・検証する既存 Processor（実装者向け）
 
-決定の理由と代替案は ADR-019（共有フォルダ `pm/adr/ADR-019-target-processors.md`）。版とコミットの唯一の一覧は [`fixtures/processors/processors.toml`](../../fixtures/processors/processors.toml) で、`python3 scripts/processors.py check` が CI で検査する。
+決定の理由と代替案は ADR-019（共有フォルダ `pm/adr/ADR-019-target-processors.md`）。版とコミットの唯一の一覧は [`test/fixtures/processors/processors.toml`](../../test/fixtures/processors/processors.toml) で、`python3 scripts/processors.py check` が CI で検査する。
 
 ## 対象
 

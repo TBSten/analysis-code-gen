@@ -1,10 +1,10 @@
 ---
 paths:
   - "**/src/test/**"
-  - "e2e-tests/**"
-  - "ksp-compatibility-tests/**"
-  - "analysis-code-gen-testing/**"
-  - "quality/**"
+  - "test/e2e/**"
+  - "test/ksp-compat/**"
+  - "modules/analysis-code-gen-testing/**"
+  - "test/quality/**"
 ---
 
 # 保留テスト（@PendingCase）の一方向ルール（R-01）
@@ -24,9 +24,9 @@ P1 で全テストケースを「未実装の保留」としてテストコー�
 
 ## ケース ID
 
-- すべてのテストはケース ID（例: `GRD-01`）に結び付ける。ID は `quality/test-cases.csv`（ACG-37 で移すまでは共有フォルダ `quality/`）が正
+- すべてのテストはケース ID（例: `GRD-01`）に結び付ける。ID は `test/quality/test-cases.csv`（ACG-37 で移すまでは共有フォルダ `test/quality/`）が正
 - 保留にはケース ID と担当マイルストーン（M1 / M2 / M3）を付ける
-- 実装中に気づいた新しいケースは一覧に直接足さず、`quality/case-backlog.md` に `CB-n` で溜める（分母を動かさない）。ただし「通っているケースの不具合」は既存 ID の回帰テストとしてすぐ足してよい
+- 実装中に気づいた新しいケースは一覧に直接足さず、`test/quality/case-backlog.md` に `CB-n` で溜める（分母を動かさない）。ただし「通っているケースの不具合」は既存 ID の回帰テストとしてすぐ足してよい
 - ケースの削除・マイルストーンの後ろ倒しは ADR + 報告
 
 ## 不安定なテスト

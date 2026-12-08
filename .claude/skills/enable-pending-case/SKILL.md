@@ -7,7 +7,7 @@ description: 保留（@PendingCase）にしてあるテストケースの保留�
 
 R-01（`.claude/rules/pending-case.md`）: 許される変化は 保留 → 有効 だけ。期待値は変えない。
 
-1. **ケース ID を決める**: 実装した作業（PR・スレッド）に書かれたケース ID（例: `GRD-01`）。`quality/test-cases.csv` で内容と担当マイルストーンを確かめる
+1. **ケース ID を決める**: 実装した作業（PR・スレッド）に書かれたケース ID（例: `GRD-01`）。`test/quality/test-cases.csv` で内容と担当マイルストーンを確かめる
 2. **保留を外す**: テストから `@PendingCase`（ACG-37 で入る仕組み）を外す。**アサーション・入力・期待値には手を触れない**
 3. **そのテストだけ回す**
    ```bash

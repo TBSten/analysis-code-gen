@@ -1,0 +1,21 @@
+// B: analysisCodeGen の Bridge + 元の Moshi codegen。Processor のオプションで proguard ルールの生成を止める（RW-MSH-N2）
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    id("me.tbsten.analysis.code.gen")
+}
+
+analysisCodeGen {
+    arg("moshi.generateProguardRules", "false")
+    sourceSets {
+        main { processor(rw.moshi.codegen) }
+    }
+}
+
+dependencies {
+    implementation(rw.moshi.runtime)
+    testImplementation(kotlin("test"))
+}
+
+tasks.test {
+    useJUnitPlatform()
+}

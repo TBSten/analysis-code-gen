@@ -16,7 +16,7 @@ description: 止まった作業を続きから再開する手順。スレッド�
    gh api 'repos/TBSten/analysis-code-gen/pulls?state=open&per_page=100' --jq '.[] | [.number,.head.ref,.title] | @tsv'
    ```
    関係する PR があれば状態（open / merged / CI）を確かめる
-3. **テストケースの通過状況を見る**: `quality/test-cases.csv`（または共有フォルダ `quality/`）と main の CI。担当ケース ID のうち保留のものが残りの仕事
+3. **テストケースの通過状況を見る**: `test/quality/test-cases.csv`（または共有フォルダ `test/quality/`）と main の CI。担当ケース ID のうち保留のものが残りの仕事
 4. **ADR を読む**: PR 本文・スレッドにある ADR と、`pm/28-adr.md` の索引で関係しそうなもの
 5. **着手する**: PR（無ければ draft PR）の `## 次の一手` に「これから何をするか」を 1 行書いてから手を動かす
 
