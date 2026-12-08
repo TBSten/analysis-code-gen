@@ -239,12 +239,19 @@ private const val DAEMON_MARKER = "-XX:ErrorFile=/tmp/acg-bench-daemon-"
 // （同じ daemon で別のプロジェクトを交互に流すと、daemon が保持するファイルの記録が毎回捨てられ、AA の jar を毎回ハッシュし直して遅くなる）
 private val daemonMarkers = java.util.concurrent.ConcurrentHashMap<String, String>()
 
+// ⭐️ daemon の JVM に足す引数（ディレクトリごと）。MEM-03 が若い世代の大きさを固定するのに使う
+private val daemonExtraJvmArgs = java.util.concurrent.ConcurrentHashMap<String, String>()
+
 /** [projectDir] 専用の daemon で動かす印を付ける。交互計測で、K と B のディレクトリそれぞれに呼ぶ。 */
-internal fun dedicatedDaemon(projectDir: File) {
+internal fun dedicatedDaemon(
+    projectDir: File,
+    extraJvmArgs: String = "",
+) {
     daemonMarkers[projectDir.absolutePath] =
         java.util.UUID
             .randomUUID()
             .toString()
+    daemonExtraJvmArgs[projectDir.absolutePath] = extraJvmArgs
 }
 
 /** プロジェクトを [engine] で動かす TestKit。初期化スクリプトで acgCodegen・acgHeap を足す。 */
@@ -262,7 +269,8 @@ internal fun benchRunner(
                 // 印を付けると、daemon の JVM の引数が変わって別の daemon になる（依存のキャッシュは Gradle ユーザーホームに残る）
                 listOfNotNull(
                     daemonMarkers[projectDir.absolutePath]?.let {
-                        "-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 $DAEMON_MARKER$it.log"
+                        val extra = daemonExtraJvmArgs[projectDir.absolutePath].orEmpty()
+                        "-Dorg.gradle.jvmargs=-Xmx4g $extra -Dfile.encoding=UTF-8 $DAEMON_MARKER$it.log"
                     },
                 ) +
                 gradleArgs(engine),
@@ -273,9 +281,12 @@ internal fun benchRunner(
  *
  * TestKit は `--stop` を受けないので、印（[DAEMON_MARKER]）を付けた daemon を自分で止め、別の印で次の daemon を起こす。
  */
-internal fun stopDaemons(projectDir: File) {
+internal fun stopDaemons(
+    projectDir: File,
+    extraJvmArgs: String = "",
+) {
     killMarkedDaemons()
-    dedicatedDaemon(projectDir)
+    dedicatedDaemon(projectDir, extraJvmArgs)
 }
 
 /**
