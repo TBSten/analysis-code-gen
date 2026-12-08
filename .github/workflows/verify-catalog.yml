@@ -4,10 +4,6 @@
 name: Verify catalog
 
 on:
-  # 一時: workflow は main に入るまで dispatch できないので、この branch への push で流す（main に入れる前に消す）
-  push:
-    branches: [claude/project-thread-mrwo8r]
-    paths: [".github/workflows/verify-catalog.yml"]
   workflow_dispatch:
     inputs:
       ids:

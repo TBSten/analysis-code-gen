@@ -348,7 +348,7 @@
     "kt.types=string",
     "kt.vis=private"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 0,
    "path": "patterns/common/CMN-O-0009.kt",
@@ -27624,7 +27624,7 @@
   },
   {
    "id": "KOI-O-0011",
-   "title": "名前つきスコープ・型スコープ・スコープの型（ViewModelScope / ActivityScope）",
+   "title": "名前つきスコープ・型スコープ・スコープの型（ViewModelScope）",
    "owner": "koin",
    "source": "own",
    "processors": [
@@ -27644,19 +27644,23 @@
     "kt.annot=named-arg",
     "kt.ctor=no-arg",
     "kt.decl=class",
-    "kt.layout=android",
+    "kt.decl=object",
+    "kt.layout=kmp-common",
     "kt.layout=kmp-platform",
-    "kt.layout=single-file",
+    "kt.layout=multi-file",
     "kt.outcome=ok",
+    "kt.prop=const",
+    "kt.prop=val",
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 0,
    "path": "patterns/koin/KOI-O-0011.kt",
    "files": [
-    "androidMain/com/example/scope/Scopes.kt"
+    "shared/commonMain/com/example/scope/Scopes.kt",
+    "shared/jvmMain/com/example/scope/JvmScopes.kt"
    ]
   },
   {
@@ -27782,20 +27786,25 @@
     "kt.ctor=primary",
     "kt.decl=class",
     "kt.decl=interface",
-    "kt.layout=single-file",
+    "kt.decl=object",
+    "kt.layout=kmp-common",
+    "kt.layout=kmp-platform",
+    "kt.layout=multi-file",
     "kt.outcome=ok",
+    "kt.prop=const",
     "kt.prop=val",
     "kt.types=list",
     "kt.vis=private",
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "rejected",
+   "status": "verified",
    "origin": "own",
    "shard": 15,
    "path": "patterns/koin/KOI-O-0014.kt",
    "files": [
-    "main/com/example/binds/Plugins.kt"
+    "shared/commonMain/com/example/binds/Plugins.kt",
+    "shared/jvmMain/com/example/binds/JvmPlatform.kt"
    ]
   },
   {
@@ -30014,7 +30023,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "test:InsertKoinIO/koin-annotations@1d4c1af21faa/examples/android-coffee-maker",
    "shard": 1,
    "path": "patterns/koin/KOI-T-0001.kt",
@@ -30088,7 +30097,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "test:InsertKoinIO/koin-annotations@1d4c1af21faa/examples/android-library",
    "shard": 11,
    "path": "patterns/koin/KOI-T-0002.kt",
@@ -30138,7 +30147,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "test:InsertKoinIO/koin-annotations@1d4c1af21faa/examples/android-library-other",
    "shard": 5,
    "path": "patterns/koin/KOI-T-0003.kt",
