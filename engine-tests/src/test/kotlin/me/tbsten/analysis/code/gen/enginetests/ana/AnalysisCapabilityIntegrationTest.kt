@@ -13,6 +13,8 @@ import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassKind
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolModality
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolOrigin
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
@@ -22,6 +24,7 @@ import org.jetbrains.kotlin.analysis.api.types.KaFunctionType
 import org.jetbrains.kotlin.analysis.api.types.KaStarTypeProjection
 import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.analysis.api.types.KaTypeArgumentWithVariance
+import org.jetbrains.kotlin.analysis.api.types.KaTypeParameterType
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
@@ -72,8 +75,22 @@ private fun KaSession.text(type: KaType): String {
                 }
             t.classId.asFqNameString() + (if (args.isEmpty()) "" else args.joinToString(", ", "<", ">")) + q
         }
+        // 型パラメーター（`T`・`T?`）は名前で書く
+        is KaTypeParameterType -> t.name.asString() + q
         else -> t.toString() + q
     }
+}
+
+/** 名前が [className] のクラスのプロパティを「名前 → 型」で返す（型はこの KaSession の中でだけ使える）。 */
+private fun KaSession.propsOf(
+    ctx: AnalysisCodegenRoundContext,
+    className: String,
+): Map<String, KaType> {
+    val cls = ctx.allFiles.flatMap { it.collectDescendantsOfType<KtClassOrObject>() }.first { it.name == className }
+    return (cls.symbol as KaClassSymbol)
+        .memberScope.callables
+        .filterIsInstance<KaPropertySymbol>()
+        .associate { it.name.asString() to it.returnType }
 }
 
 // 5.4 AA ネイティブな解析能力（ANA）のうち I のケース
@@ -353,5 +370,426 @@ class AnalysisCapabilityIntegrationTest : IntegrationSpec({
                 )
             }
         seen shouldBe listOf("ユーザー。", "名前", listOf("// 行コメント", "/* ブロックコメント */"))
+    }
+
+    // ---- ここから: 候補 CB-4（型解決の観点別）と CB-5（エラーを含むソースの観点別）。M は「任意」（ADR-167） ----
+
+    case("ANA-11", "ジェネリクス（境界・宣言側と使用側の variance・入れ子・型パラメーター）を解決できる") {
+        val seen =
+            analyzeRound1({
+                kotlin(
+                    "a/G.kt",
+                    """
+                    package a
+                    interface Source<out T>
+                    interface Sink<in T>
+                    class Box<T : Comparable<T>>(val value: T)
+                    class Pair2<A, B>(val a: A, val b: B)
+                    class Holder<E : Number>(
+                        val nested: Map<String, List<Pair2<Int, String>>>,
+                        val producer: Source<String>,
+                        val projectedOut: MutableList<out Number>,
+                        val projectedIn: MutableList<in Int>,
+                        val element: E,
+                        val elements: List<E>,
+                    )
+                    fun <T : CharSequence> firstOf(items: List<T>): T = items.first()
+                    """,
+                )
+            }) { ctx ->
+                val classes = ctx.allFiles.single().collectDescendantsOfType<KtClassOrObject>().associateBy { it.name }
+
+                fun typeParameters(name: String) = (classes.getValue(name).symbol as KaNamedClassSymbol).typeParameters
+
+                fun variance(type: KaType, index: Int) = ((type as KaClassType).typeArguments[index] as KaTypeArgumentWithVariance).variance.label
+                val props = propsOf(ctx, "Holder")
+                val firstOf =
+                    ctx.allFiles
+                        .single()
+                        .collectDescendantsOfType<KtNamedFunction>()
+                        .single { it.name == "firstOf" }
+                        .symbol as KaNamedFunctionSymbol
+                mapOf(
+                    "nested" to text(props.getValue("nested")),
+                    "producer" to text(props.getValue("producer")),
+                    "projectedOut" to text(props.getValue("projectedOut")) + " " + variance(props.getValue("projectedOut"), 0),
+                    "projectedIn" to text(props.getValue("projectedIn")) + " " + variance(props.getValue("projectedIn"), 0),
+                    "element" to text(props.getValue("element")),
+                    "elements" to text(props.getValue("elements")),
+                    "boxBound" to typeParameters("Box").single().upperBounds.joinToString { text(it) },
+                    "holderBound" to typeParameters("Holder").single().upperBounds.joinToString { text(it) },
+                    "sourceVariance" to typeParameters("Source").single().variance.label,
+                    "sinkVariance" to typeParameters("Sink").single().variance.label,
+                    "firstOfReturn" to text(firstOf.returnType),
+                    "firstOfBound" to firstOf.typeParameters.single().upperBounds.joinToString { text(it) },
+                )
+            }
+        seen shouldBe
+            mapOf(
+                "nested" to "kotlin.collections.Map<kotlin.String, kotlin.collections.List<a.Pair2<kotlin.Int, kotlin.String>>>",
+                "producer" to "a.Source<kotlin.String>",
+                "projectedOut" to "kotlin.collections.MutableList<kotlin.Number> out",
+                "projectedIn" to "kotlin.collections.MutableList<kotlin.Int> in",
+                "element" to "E",
+                "elements" to "kotlin.collections.List<E>",
+                "boxBound" to "kotlin.Comparable<T>",
+                "holderBound" to "kotlin.Number",
+                "sourceVariance" to "out",
+                "sinkVariance" to "in",
+                "firstOfReturn" to "T",
+                "firstOfBound" to "kotlin.CharSequence",
+            )
+    }
+
+    case("ANA-12", "型エイリアス（別名の別名・ジェネリック・関数型・nullable）を元の型まで展開でき、別名も取れる") {
+        val seen =
+            analyzeRound1({
+                kotlin(
+                    "a/Alias.kt",
+                    """
+                    package a
+                    typealias Names = List<String>
+                    typealias Strings = Names
+                    typealias StrMap<V> = Map<String, V>
+                    typealias Handler = (Int) -> Unit
+                    typealias MaybeNames = Names?
+                    class Holder(
+                        val names: Names,
+                        val strings: Strings,
+                        val map: StrMap<Int>,
+                        val handler: Handler,
+                        val maybe: MaybeNames,
+                    )
+                    """,
+                )
+            }) { ctx ->
+                val props = propsOf(ctx, "Holder")
+                val expanded = props.mapValues { text(it.value) }
+                val abbreviations = props.mapValues { it.value.abbreviation?.classId?.asFqNameString() }
+                val strings = findTypeAlias(cid("a.Strings"))!!
+                mapOf(
+                    "expanded" to expanded,
+                    "abbreviations" to abbreviations,
+                    // 別名そのものからも、右辺を最後まで展開した型が取れる
+                    "aliasExpanded" to text(strings.expandedType),
+                )
+            }
+        seen shouldBe
+            mapOf(
+                "expanded" to
+                    mapOf(
+                        "names" to "kotlin.collections.List<kotlin.String>",
+                        "strings" to "kotlin.collections.List<kotlin.String>",
+                        "map" to "kotlin.collections.Map<kotlin.String, kotlin.Int>",
+                        "handler" to "kotlin.Function1<kotlin.Int, kotlin.Unit>",
+                        "maybe" to "kotlin.collections.List<kotlin.String>?",
+                    ),
+                "abbreviations" to
+                    mapOf(
+                        "names" to "a.Names",
+                        "strings" to "a.Strings",
+                        "map" to "a.StrMap",
+                        "handler" to "a.Handler",
+                        "maybe" to "a.MaybeNames",
+                    ),
+                "aliasExpanded" to "kotlin.collections.List<kotlin.String>",
+            )
+    }
+
+    case("ANA-13", "nullable（型・型引数・型パラメーター・関数型・Java のプラットフォーム型）を区別できる") {
+        val seen =
+            analyzeRound1({
+                kotlin(
+                    "a/Nullable.kt",
+                    """
+                    package a
+                    class Holder<T>(
+                        val plain: String,
+                        val nullable: String?,
+                        val itemNullable: List<String?>,
+                        val listNullable: List<String>?,
+                        val bothNullable: List<String?>?,
+                        val param: T,
+                        val paramNullable: T?,
+                        val fn: (() -> Unit)?,
+                    )
+                    """,
+                )
+                java("j/J.java", "package j;\npublic class J {\n  public String name() { return \"\"; }\n}")
+            }) { ctx ->
+                val props = propsOf(ctx, "Holder")
+                val platform = findClass(cid("j.J"))!!.memberScope.callables(Name.identifier("name")).single().returnType as KaFlexibleType
+                props.mapValues { text(it.value) } +
+                    mapOf(
+                        // Java の `String` は「null かもしれない」と「null ではない」の間（下限は非 null、上限は nullable）
+                        "platformLower" to platform.lowerBound.isMarkedNullable.toString(),
+                        "platformUpper" to platform.upperBound.isMarkedNullable.toString(),
+                    )
+            }
+        seen shouldBe
+            mapOf(
+                "plain" to "kotlin.String",
+                "nullable" to "kotlin.String?",
+                "itemNullable" to "kotlin.collections.List<kotlin.String?>",
+                "listNullable" to "kotlin.collections.List<kotlin.String>?",
+                "bothNullable" to "kotlin.collections.List<kotlin.String?>?",
+                "param" to "T",
+                "paramNullable" to "T?",
+                "fn" to "kotlin.Function0<kotlin.Unit>?",
+                "platformLower" to "false",
+                "platformUpper" to "true",
+            )
+    }
+
+    case("ANA-14", "star projection（複数の型引数・境界つき・Array・in 側）を解決できる") {
+        val seen =
+            analyzeRound1({
+                kotlin(
+                    "a/Star.kt",
+                    """
+                    package a
+                    class Box<T : Comparable<T>>(val v: T)
+                    interface Sink<in T>
+                    class Holder(
+                        val list: List<*>,
+                        val map: Map<String, *>,
+                        val allStar: Map<*, *>,
+                        val box: Box<*>,
+                        val sink: Sink<*>,
+                        val array: Array<*>,
+                    )
+                    """,
+                )
+            }) { ctx ->
+                val props = propsOf(ctx, "Holder")
+                val starCounts = props.mapValues { (it.value as KaClassType).typeArguments.count { a -> a is KaStarTypeProjection } }
+                mapOf("text" to props.mapValues { text(it.value) }, "starCounts" to starCounts)
+            }
+        seen shouldBe
+            mapOf(
+                "text" to
+                    mapOf(
+                        "list" to "kotlin.collections.List<*>",
+                        "map" to "kotlin.collections.Map<kotlin.String, *>",
+                        "allStar" to "kotlin.collections.Map<*, *>",
+                        "box" to "a.Box<*>",
+                        "sink" to "a.Sink<*>",
+                        "array" to "kotlin.Array<*>",
+                    ),
+                "starCounts" to mapOf("list" to 1, "map" to 1, "allStar" to 2, "box" to 1, "sink" to 1, "array" to 1),
+            )
+    }
+
+    case("ANA-15", "関数型（レシーバー・suspend・nullable・戻り値が関数型）の引数・戻り値・レシーバーを取れる") {
+        val seen =
+            analyzeRound1({
+                kotlin(
+                    "a/Fn.kt",
+                    """
+                    package a
+                    class Holder(
+                        val plain: (Int, String) -> Boolean,
+                        val receiver: String.(Int) -> Int,
+                        val susp: suspend (Int) -> String,
+                        val nullableFn: ((Int) -> Unit)?,
+                        val curried: (Int) -> (String) -> Boolean,
+                        val generic: (List<String>) -> Map<String, Int>,
+                        val noArgs: () -> Unit,
+                    )
+                    """,
+                )
+            }) { ctx ->
+                fun fnText(type: KaType): String {
+                    val fn = type as KaFunctionType
+                    val receiver = fn.receiverType?.let { text(it) + "." }.orEmpty()
+                    val params = fn.parameterTypes.joinToString { text(it) }
+                    val ret = fn.returnType.let { if (it is KaFunctionType) fnText(it) else text(it) }
+                    val body = "${if (fn.isSuspend) "suspend " else ""}$receiver($params) -> $ret"
+                    return if (fn.isMarkedNullable) "($body)?" else body
+                }
+                propsOf(ctx, "Holder").mapValues { fnText(it.value) }
+            }
+        seen shouldBe
+            mapOf(
+                "plain" to "(kotlin.Int, kotlin.String) -> kotlin.Boolean",
+                "receiver" to "kotlin.String.(kotlin.Int) -> kotlin.Int",
+                "susp" to "suspend (kotlin.Int) -> kotlin.String",
+                "nullableFn" to "((kotlin.Int) -> kotlin.Unit)?",
+                "curried" to "(kotlin.Int) -> (kotlin.String) -> kotlin.Boolean",
+                "generic" to "(kotlin.collections.List<kotlin.String>) -> kotlin.collections.Map<kotlin.String, kotlin.Int>",
+                "noArgs" to "() -> kotlin.Unit",
+            )
+    }
+
+    case("ANA-16", "未解決の参照（import・アノテーション・スーパータイプ・型引数・関数の型）があっても、ほかの宣言は解決できる") {
+        val seen =
+            analyzeRound1({
+                kotlin(
+                    "a/Unresolved.kt",
+                    """
+                    package a
+                    import missing.pkg.Thing
+                    @MissingAnnotation class Annotated
+                    class Child : MissingBase()
+                    class Holder(val a: Missing, val b: List<Missing>, val c: Thing, val ok: Int)
+                    fun usesMissing(x: Missing): Missing = x
+                    fun healthy(x: Int): String = x.toString()
+                    """,
+                )
+            }) { ctx ->
+                val file = ctx.allFiles.single()
+                val classes = file.collectDescendantsOfType<KtClassOrObject>().associateBy { it.name }
+                val functions = file.collectDescendantsOfType<KtNamedFunction>().associateBy { it.name }
+                val props = propsOf(ctx, "Holder")
+                val uses = functions.getValue("usesMissing").symbol
+                val healthy = functions.getValue("healthy").symbol
+                val child = classes.getValue("Child").symbol as KaClassSymbol
+                mapOf(
+                    "holder" to props.mapValues { text(it.value) },
+                    "usesParam" to text(uses.valueParameters.single().returnType),
+                    "usesReturn" to text(uses.returnType),
+                    "healthy" to text(healthy.valueParameters.single().returnType) + " -> " + text(healthy.returnType),
+                    // 解決できないスーパークラスはエラー型として見え、宣言そのものは取れる
+                    "childIsClass" to (child.classKind == KaClassKind.CLASS).toString(),
+                    "childSuperIsError" to child.superTypes.any { it is KaErrorType }.toString(),
+                    "annotatedResolved" to (classes.getValue("Annotated").symbol as KaClassSymbol).classKind.name,
+                )
+            }
+        seen shouldBe
+            mapOf(
+                "holder" to
+                    mapOf(
+                        "a" to "<error>",
+                        "b" to "kotlin.collections.List<<error>>",
+                        "c" to "<error>",
+                        "ok" to "kotlin.Int",
+                    ),
+                "usesParam" to "<error>",
+                "usesReturn" to "<error>",
+                "healthy" to "kotlin.Int -> kotlin.String",
+                "childIsClass" to "true",
+                "childSuperIsError" to "true",
+                "annotatedResolved" to "CLASS",
+            )
+    }
+
+    case("ANA-17", "構文エラーのあるファイルがあっても、解析が落ちず、ほかのファイルは普通に解決できる") {
+        var processed = false
+        val seen =
+            analyzeRound1({
+                kotlin("a/Good.kt", "package a\nclass Good(val x: Int)")
+                // 引数リストが閉じない・本体が途中で終わる
+                kotlin("a/Bad.kt", "package a\nclass Bad(val n: Int) {\n    fun broken( {\n")
+            }) { ctx ->
+                processed = true
+                val bad = ctx.allFiles.single { it.name == "Bad.kt" }
+                val good = ctx.allFiles.single { it.name == "Good.kt" }
+                val badClass = bad.collectDescendantsOfType<KtClassOrObject>().single()
+                mapOf(
+                    "badHasErrorElements" to bad.collectDescendantsOfType<com.intellij.psi.PsiErrorElement>().isNotEmpty().toString(),
+                    "goodHasErrorElements" to good.collectDescendantsOfType<com.intellij.psi.PsiErrorElement>().isNotEmpty().toString(),
+                    // 壊れたファイルの中でも、壊れていない部分（クラス名・コンストラクターの引数）は読める
+                    "badClassName" to badClass.name,
+                    "badClassProps" to (badClass.symbol as KaClassSymbol).memberScope.callables.filterIsInstance<KaPropertySymbol>().joinToString {
+                        it.name.asString() + ":" + text(it.returnType)
+                    },
+                    "goodProps" to propsOf(ctx, "Good").mapValues { text(it.value) }.toString(),
+                )
+            }
+        processed shouldBe true
+        seen shouldBe
+            mapOf(
+                "badHasErrorElements" to "true",
+                "goodHasErrorElements" to "false",
+                "badClassName" to "Bad",
+                "badClassProps" to "n:kotlin.Int",
+                "goodProps" to "{x=kotlin.Int}",
+            )
+    }
+
+    case("ANA-18", "循環（スーパータイプ・型エイリアス・型パラメーターの境界）があっても、解析が止まらず落ちない") {
+        var processed = false
+        val seen =
+            analyzeRound1({
+                kotlin(
+                    "a/Cycle.kt",
+                    """
+                    package a
+                    open class A : B()
+                    open class B : A()
+                    interface I1 : I2
+                    interface I2 : I1
+                    typealias X = Y
+                    typealias Y = X
+                    class Bounded<P : P>
+                    class Use(val x: X, val a: A, val ok: Int)
+                    """,
+                )
+            }) { ctx ->
+                processed = true
+                val classes = ctx.allFiles.single().collectDescendantsOfType<KtClassOrObject>().associateBy { it.name }
+
+                // 循環の中でも、たどる操作が戻ってくること自体が確かめたいこと（無限ループ・StackOverflow にならない）
+                fun supers(name: String) = (classes.getValue(name).symbol as KaClassSymbol).defaultType.allSupertypes.toList().size >= 0
+                val bounded = (classes.getValue("Bounded").symbol as KaNamedClassSymbol).typeParameters.single()
+                val props = propsOf(ctx, "Use")
+                mapOf(
+                    "superA" to supers("A").toString(),
+                    "superI1" to supers("I1").toString(),
+                    "boundReturns" to (bounded.upperBounds.size >= 0).toString(),
+                    // 循環した別名はエラー型として扱われる。循環と無関係な宣言は影響を受けない
+                    "aliasX" to text(props.getValue("x")),
+                    "ok" to text(props.getValue("ok")),
+                )
+            }
+        processed shouldBe true
+        seen["ok"] shouldBe "kotlin.Int"
+        seen["superA"] shouldBe "true"
+        seen["superI1"] shouldBe "true"
+        seen["boundReturns"] shouldBe "true"
+        seen["aliasX"] shouldBe "<error>"
+    }
+
+    case("ANA-19", "エラー型が推論の結果・型引数・戻り値に伝わっても、ほかの宣言は壊れない") {
+        val seen =
+            analyzeRound1({
+                kotlin(
+                    "a/Propagate.kt",
+                    """
+                    package a
+                    class Holder {
+                        val inferred = missingCall()
+                        val chained = missingCall().foo.bar
+                        val mapped: Map<String, Missing> = emptyMap()
+                        val fine = 1
+                        fun f() = listOf(missingValue)
+                        fun g(): Int = 2
+                    }
+                    """,
+                )
+            }) { ctx ->
+                val holder =
+                    ctx.allFiles
+                        .single()
+                        .collectDescendantsOfType<KtClassOrObject>()
+                        .single()
+                        .symbol as KaClassSymbol
+                val props = propsOf(ctx, "Holder")
+                val functions = holder.memberScope.callables.filterIsInstance<KaNamedFunctionSymbol>().associateBy { it.name.asString() }
+                props.mapValues { text(it.value) } +
+                    mapOf(
+                        "f" to text(functions.getValue("f").returnType),
+                        "g" to text(functions.getValue("g").returnType),
+                    )
+            }
+        seen shouldBe
+            mapOf(
+                "inferred" to "<error>",
+                "chained" to "<error>",
+                "mapped" to "kotlin.collections.Map<kotlin.String, <error>>",
+                "fine" to "kotlin.Int",
+                "f" to "kotlin.collections.List<<error>>",
+                "g" to "kotlin.Int",
+            )
     }
 })
