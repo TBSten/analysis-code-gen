@@ -16,10 +16,11 @@
  */
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/symbol/kotlin/KSClassDeclarationImpl.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: パッケージ名のみ変更
+// Modifications: パッケージ名のみ変更。by lazy を BridgeSlotMemo の memo / memoSequence に置き換え（MEM-03）
 
 package me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin
 
+import me.tbsten.analysis.code.gen.ksp.bridge.BridgeSlotMemo
 import me.tbsten.analysis.code.gen.ksp.bridge.common.KSObjectCache
 import me.tbsten.analysis.code.gen.ksp.bridge.common.errorTypeOnInconsistentArguments
 import me.tbsten.analysis.code.gen.ksp.bridge.common.impl.KSNameImpl
@@ -46,7 +47,8 @@ class KSClassDeclarationImpl private constructor(internal val ktClassOrObjectSym
     KSClassDeclaration,
     AbstractKSDeclarationImpl(),
     KSExpectActual by KSExpectActualImpl(ktClassOrObjectSymbol) {
-    private val isExperimentalPsiResolutionEnabled: Boolean by lazy {
+    override val slotCapacity: Int get() = 17
+    private val isExperimentalPsiResolutionEnabled: Boolean get() = memo(10) {
         ResolverAAImpl.kspConfig.experimentalPsiResolution
     }
 
@@ -57,11 +59,11 @@ class KSClassDeclarationImpl private constructor(internal val ktClassOrObjectSym
             cache.getOrPut(ktClassOrObjectSymbol) { KSClassDeclarationImpl(ktClassOrObjectSymbol) }
     }
 
-    override val qualifiedName: KSName? by lazy {
+    override val qualifiedName: KSName? get() = memo(11) {
         ktClassOrObjectSymbol.classId?.asFqNameString()?.let { KSNameImpl.getCached(it) }
     }
 
-    override val classKind: ClassKind by lazy {
+    override val classKind: ClassKind get() = memo(12) {
         when (ktClassOrObjectSymbol.classKind) {
             KaClassKind.CLASS -> ClassKind.CLASS
             KaClassKind.ENUM_CLASS -> ClassKind.ENUM_CLASS
@@ -71,7 +73,7 @@ class KSClassDeclarationImpl private constructor(internal val ktClassOrObjectSym
         }
     }
 
-    override val primaryConstructor: KSFunctionDeclaration? by lazy {
+    override val primaryConstructor: KSFunctionDeclaration? get() = memo(13) {
         if (ktClassOrObjectSymbol.origin == KaSymbolOrigin.JAVA_SOURCE) {
             null
         } else {
@@ -83,7 +85,7 @@ class KSClassDeclarationImpl private constructor(internal val ktClassOrObjectSym
         }
     }
 
-    override val superTypes: Sequence<KSTypeReference> by lazyMemoizedSequence {
+    override val superTypes: Sequence<KSTypeReference> get() = memoSequence(14) {
         (ktClassOrObjectSymbol.psiIfSource() as? KtClassOrObject)?.let { classOrObject ->
             if (classKind == ClassKind.ANNOTATION_CLASS || classKind == ClassKind.ENUM_CLASS) {
                 null
@@ -111,7 +113,7 @@ class KSClassDeclarationImpl private constructor(internal val ktClassOrObjectSym
         }
     }
 
-    override val isCompanionObject: Boolean by lazy {
+    override val isCompanionObject: Boolean get() = memo(15) {
         ktClassOrObjectSymbol.classKind == KaClassKind.COMPANION_OBJECT
     }
 
@@ -191,12 +193,12 @@ class KSClassDeclarationImpl private constructor(internal val ktClassOrObjectSym
         return visitor.visitClassDeclaration(this, data)
     }
 
-    override val declarations: Sequence<KSDeclaration> by lazyMemoizedSequence {
+    override val declarations: Sequence<KSDeclaration> get() = memoSequence(16) {
         // FAST PATH: Use PSI directly for Java classes
         if (isExperimentalPsiResolutionEnabled) {
             ktClassOrObjectSymbol.psi?.let { psi ->
                 if (psi is PsiClass && canUsePsiResolution()) {
-                    return@lazyMemoizedSequence psi.getDeclarationsFromPsi()
+                    return@memoSequence psi.getDeclarationsFromPsi()
                 }
             }
         }

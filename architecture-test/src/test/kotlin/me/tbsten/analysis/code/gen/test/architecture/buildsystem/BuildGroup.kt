@@ -79,32 +79,4 @@ fun DeclarationContainerScope.buildGroup() {
             layout { "porting" / "README.md".file() }
         }
     }
-
-    "Poc".group {
-        summary = "P0〜P1 の PoC（ADR-009、ADR-010）。結論は ADR にあり、コードは記録として残す"
-        documented = false
-
-        "PocSource".role {
-            summary = "PoC のコード"
-            layout { "poc/p*" / "**/src" / "**" / "*".ktFile() }
-        }
-        independentBuildFiles("Poc", "poc/p*", withGradleProperties = true, withWrapper = true)
-        "PocRecord".role {
-            summary = "PoC の説明と結果の記録"
-            layout {
-                "poc/p*" {
-                    "README.md".file()
-                    "results" / "*.md".file()
-                }
-            }
-        }
-        "PocPythonScript".role {
-            summary = "PoC の結果を比べる・整える Python スクリプト"
-            layout { "poc/p*" / "**" / "*.py".file() }
-        }
-        "PocShellScript".role {
-            summary = "PoC をまとめて実行する・正解を作るシェルスクリプト"
-            layout { "poc/p*" / "**" / "*.sh".file() }
-        }
-    }
 }

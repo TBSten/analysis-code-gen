@@ -4,7 +4,7 @@ import me.tbsten.katachi.dsl.DeclarationContainerScope
 import me.tbsten.katachi.dsl.kotlin.ktsFile
 
 /**
- * ルートの settings に含まれない独立した Gradle ビルド（フィクスチャ・PoC）の Gradle のファイルを、種類ごとの Role にする。
+ * ルートの settings に含まれない独立した Gradle ビルド（フィクスチャ）の Gradle のファイルを、種類ごとの Role にする。
  * katachi の gradle() はルートのビルドだけを受け持つため、こちらで書く。
  * [roots] はビルドのルートディレクトリの glob（例: `fixtures/projects/{jvm,kmp}`）
  */

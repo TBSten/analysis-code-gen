@@ -16,10 +16,11 @@
  */
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/symbol/kotlin/KSPropertyAccessorImpl.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: パッケージ名のみ変更
+// Modifications: パッケージ名のみ変更。by lazy を BridgeSlotMemo の memo / memoSequence に置き換え（MEM-03）
 
 package me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin
 
+import me.tbsten.analysis.code.gen.ksp.bridge.BridgeSlotMemo
 import me.tbsten.analysis.code.gen.ksp.bridge.common.KSObjectCache
 import me.tbsten.analysis.code.gen.ksp.bridge.common.lazyMemoizedSequence
 import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.resolved.KSAnnotationResolvedImpl
@@ -39,25 +40,27 @@ import org.jetbrains.kotlin.psi.KtPropertyAccessor
 abstract class KSPropertyAccessorImpl(
     internal val ktPropertyAccessorSymbol: KaPropertyAccessorSymbol,
     override val receiver: KSPropertyDeclaration
-) : KSPropertyAccessor, Deferrable {
+) : KSPropertyAccessor, BridgeSlotMemo(), Deferrable {
+    override val slotCapacity: Int get() = 9
 
-    override val annotations: Sequence<KSAnnotation> by lazyMemoizedSequence {
+
+    override val annotations: Sequence<KSAnnotation> get() = memoSequence(0) {
         // (ktPropertyAccessorSymbol.psi as? KtPropertyAccessor)?.annotations(ktPropertyAccessorSymbol, this) ?:
         ktPropertyAccessorSymbol.annotations.asSequence()
             .filter { it.useSiteTarget != AnnotationUseSiteTarget.SETTER_PARAMETER }
             .map { KSAnnotationResolvedImpl.getCached(it, this, definitionOrigin) }
     }
 
-    internal val originalAnnotations: Sequence<KSAnnotation> by lazyMemoizedSequence {
+    internal val originalAnnotations: Sequence<KSAnnotation> get() = memoSequence(1) {
         // (ktPropertyAccessorSymbol.psi as? KtPropertyAccessor)?.annotations(ktPropertyAccessorSymbol, this) ?:
         ktPropertyAccessorSymbol.annotations(this)
     }
 
-    override val location: Location by lazy {
+    override val location: Location get() = memo(2) {
         ktPropertyAccessorSymbol.psi?.toLocation() ?: NonExistLocation
     }
 
-    override val modifiers: Set<Modifier> by lazy {
+    override val modifiers: Set<Modifier> get() = memo(3) {
         (
             if (origin == Origin.JAVA_LIB || origin == Origin.KOTLIN_LIB || origin == Origin.SYNTHETIC) {
                 (ktPropertyAccessorSymbol.toModifiers())
@@ -75,7 +78,7 @@ abstract class KSPropertyAccessorImpl(
         }
     }
 
-    override val origin: Origin by lazy {
+    override val origin: Origin get() = memo(4) {
         val symbolOrigin = mapAAOrigin(ktPropertyAccessorSymbol)
         if (symbolOrigin == Origin.KOTLIN && ktPropertyAccessorSymbol.psi == null) {
             Origin.SYNTHETIC
@@ -87,8 +90,8 @@ abstract class KSPropertyAccessorImpl(
     override val parent: KSNode?
         get() = ktPropertyAccessorSymbol.getContainingKSSymbol()
 
-    override val declarations: Sequence<KSDeclaration> by lazyMemoizedSequence {
-        val psi = ktPropertyAccessorSymbol.psi as? KtPropertyAccessor ?: return@lazyMemoizedSequence emptySequence()
+    override val declarations: Sequence<KSDeclaration> get() = memoSequence(5) {
+        val psi = ktPropertyAccessorSymbol.psi as? KtPropertyAccessor ?: return@memoSequence emptySequence()
         if (!psi.hasBlockBody()) {
             emptySequence()
         } else {
@@ -103,14 +106,14 @@ abstract class KSPropertyAccessorImpl(
 
 class KSPropertySetterImpl private constructor(
     owner: KSPropertyDeclaration,
-    setter: KaPropertySetterSymbol
+    private val setter: KaPropertySetterSymbol
 ) : KSPropertyAccessorImpl(setter, owner), KSPropertySetter {
     companion object : KSObjectCache<Pair<KSPropertyDeclaration, KaPropertySetterSymbol>, KSPropertySetterImpl>() {
         fun getCached(owner: KSPropertyDeclaration, setter: KaPropertySetterSymbol) =
             cache.getOrPut(Pair(owner, setter)) { KSPropertySetterImpl(owner, setter) }
     }
 
-    override val parameter: KSValueParameter by lazy {
+    override val parameter: KSValueParameter get() = memo(8) {
         KSValueParameterImpl.getCached(setter.parameter, this)
     }
 
@@ -132,15 +135,15 @@ class KSPropertySetterImpl private constructor(
 }
 
 class KSPropertyGetterImpl private constructor(
-    owner: KSPropertyDeclaration,
-    getter: KaPropertyGetterSymbol
+    private val owner: KSPropertyDeclaration,
+    private val getter: KaPropertyGetterSymbol
 ) : KSPropertyAccessorImpl(getter, owner), KSPropertyGetter {
     companion object : KSObjectCache<Pair<KSPropertyDeclaration, KaPropertyGetterSymbol>, KSPropertyGetterImpl>() {
         fun getCached(owner: KSPropertyDeclaration, getter: KaPropertyGetterSymbol) =
             cache.getOrPut(Pair(owner, getter)) { KSPropertyGetterImpl(owner, getter) }
     }
 
-    override val returnType: KSTypeReference? by lazy {
+    override val returnType: KSTypeReference? get() = memo(8) {
         ((owner as? KSPropertyDeclarationImpl)?.ktPropertySymbol?.psiIfSource() as? KtProperty)?.typeReference
             ?.let { KSTypeReferenceImpl.getCached(it, this) }
             ?: KSTypeReferenceResolvedImpl.getCached(getter.returnType.abbreviationOrSelf, this@KSPropertyGetterImpl)

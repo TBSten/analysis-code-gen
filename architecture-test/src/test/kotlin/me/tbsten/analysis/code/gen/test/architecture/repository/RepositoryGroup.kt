@@ -133,7 +133,6 @@ fun DeclarationContainerScope.repositoryGroup() = "Repository".group {
             layout {
                 ".gitignore".file()
                 "docs/site" / ".gitignore".file()
-                "poc/p*" / "**" / ".gitignore".file()
             }
         }
         "GitAttributes".role {
