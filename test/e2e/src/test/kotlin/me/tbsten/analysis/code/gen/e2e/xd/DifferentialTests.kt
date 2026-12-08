@@ -186,19 +186,26 @@ class DifferentialE2ETest : E2ESpec({
 })
 
 class DifferentialXd02RegressionTest : E2ESpec({
-    // XD-02 の回帰（毎時の PBT が見つけた。ADR-172）。KIN-O-0002 は kotlin-inject だけなら K で通るが、koin と同じ組に入れると
-    // Koin も javax.inject の @Singleton を読み、abstract な Component で落ちる。CONFLICTS で、ランダム層がその組で選ばないようにしている。
-    // Koin が無視するようになってこのテストが落ちたら、KIN-O-0002 の CONFLICTS を外す
-    "XD-02 の回帰: KIN-O-0002 は koin と同じ組では K で通らないので、ランダム層は選ばない" {
-        val pattern = catalog.verified.first { it.id == "KIN-O-0002" }
-        val set = ProcessorSet(listOf(ProcessorId.KIN, ProcessorId.KOI))
-        pattern.conflicts shouldBe setOf(ProcessorId.KOI)
-        pattern.fits(set) shouldBe true
-        pattern.composesWith(set) shouldBe false
-        val run = harness().runEngine(EngineKind.K, pattern.toDiffInput(set))
-        run.shouldBeInstanceOf<EngineRun.Completed>().output.success shouldBe false
-        val alone = harness().runEngine(EngineKind.K, pattern.toDiffInput(ProcessorSet(listOf(ProcessorId.KIN))))
-        alone.shouldBeInstanceOf<EngineRun.Completed>().output.success shouldBe true
+    // XD-02 の回帰（毎時の PBT が見つけた。ADR-172）。ほかの Processor と同じ組に入れると、そちらも同じ入力を読んで K が落ちるパターン。
+    // KIN-O-0002 は koin と同じ組だと、Koin も javax.inject の @Singleton を読んで abstract な Component で落ちる。
+    // DAG-O-0001〜0003 は koin と同じ組だと、Koin が @Inject から定義を作ってコンパイルが落ちる（run 174、seed=8116985607169461111）。
+    // CONFLICTS で、ランダム層がその組で選ばないようにしている。Koin が無視するようになってこのテストが落ちたら、そのパターンの CONFLICTS を外す
+    listOf(
+        "KIN-O-0002" to ProcessorSet(listOf(ProcessorId.KIN, ProcessorId.KOI)),
+        "DAG-O-0001" to ProcessorSet(listOf(ProcessorId.DAG, ProcessorId.KOI)),
+        "DAG-O-0002" to ProcessorSet(listOf(ProcessorId.KOI, ProcessorId.DAG)),
+        "DAG-O-0003" to ProcessorSet(listOf(ProcessorId.DAG, ProcessorId.KOI)),
+    ).forEach { (id, set) ->
+        "XD-02 の回帰: $id は koin と同じ組では K で通らないので、ランダム層は選ばない" {
+            val pattern = catalog.verified.first { it.id == id }
+            pattern.conflicts shouldBe setOf(ProcessorId.KOI)
+            pattern.fits(set) shouldBe true
+            pattern.composesWith(set) shouldBe false
+            val run = harness().runEngine(EngineKind.K, pattern.toDiffInput(set))
+            run.shouldBeInstanceOf<EngineRun.Completed>().output.success shouldBe false
+            val alone = harness().runEngine(EngineKind.K, pattern.toDiffInput(ProcessorSet(set.order.filter { it != ProcessorId.KOI })))
+            alone.shouldBeInstanceOf<EngineRun.Completed>().output.success shouldBe true
+        }
     }
 })
 

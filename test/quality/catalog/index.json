@@ -27095,6 +27095,9 @@
    "path": "patterns/dagger/DAG-O-0001.kt",
    "files": [
     "main/com/example/dag/basic/AppComponent.kt"
+   ],
+   "conflicts": [
+    "koin"
    ]
   },
   {
@@ -27146,6 +27149,9 @@
    "path": "patterns/dagger/DAG-O-0002.kt",
    "files": [
     "main/com/example/dag/binds/BindsComponent.kt"
+   ],
+   "conflicts": [
+    "koin"
    ]
   },
   {
@@ -27195,6 +27201,9 @@
    "path": "patterns/dagger/DAG-O-0003.kt",
    "files": [
     "main/com/example/dag/sub/SubComponents.kt"
+   ],
+   "conflicts": [
+    "koin"
    ]
   },
   {
