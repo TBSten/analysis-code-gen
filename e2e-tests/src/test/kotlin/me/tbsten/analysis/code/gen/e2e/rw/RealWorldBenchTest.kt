@@ -18,6 +18,16 @@ private fun bridgeShouldNotBeSlowerThanKsp2(
     shouldNotBeSlowerThan("RW-ALL-P1", b, k)
 }
 
+private fun nativeShouldNotBeSlowerThanKsp2(
+    processorId: String,
+    sample: String,
+) {
+    val dir = RealWorldSample.open(processorId, sample).projectDir
+    val k = measureFullCodegen(dir, SampleEngine.Ksp2, "$processorId/$sample/K")
+    val n = measureFullCodegen(dir, SampleEngine.Native, "$processorId/$sample/N")
+    shouldNotBeSlowerThan("RW-ALL-P2", n, k)
+}
+
 class RealWorldBenchTest : BenchSpec({
     case(
         "RW-ALL-P1",
@@ -34,5 +44,10 @@ class RealWorldBenchTest : BenchSpec({
         bridgeShouldNotBeSlowerThanKsp2("ROM", "android")
         bridgeShouldNotBeSlowerThanKsp2("DAG", "jvm")
         bridgeShouldNotBeSlowerThanKsp2("DAG", "hilt-android")
+    }
+
+    // 候補 CB-7（ADR-169）。Native の書き直し版（cream.kt・Moshi・Koin）を、KSP2 と同じサンプルで比べる（設計書 13.3）。M は「任意」
+    case("RW-ALL-P2", "cream.kt・Moshi・Koin の Native 版で全件処理の時間が KSP2 以下（end-to-end の KSP2 比）") {
+        listOf("CRM", "MSH", "KOI").forEach { nativeShouldNotBeSlowerThanKsp2(it, "jvm") }
     }
 })

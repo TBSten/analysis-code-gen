@@ -77,6 +77,25 @@ class RealWorldE2ETest : E2ESpec({
         RealWorldSample.open("MSH", "jvm").shouldPassSameTestsAs(SampleEngine.Native)
     }
 
+    case("RW-MSH-N2", "Moshi（Native）: Processor のオプション（moshi.generateProguardRules）が K と同じように効く") {
+        // 候補 CB-8（ADR-169）。オプションで proguard ルールの生成を止めたサンプルが、K と同じテストを通る
+        val options = RealWorldSample.open("MSH", "options")
+        options.shouldPassSameTestsAs(SampleEngine.Native)
+        // 止めると proguard ルール（META-INF/proguard/*.pro）は作られず、止めない（既定）サンプルでは作られる
+        options.generated(SampleEngine.Native).keys.none { it.endsWith(".pro") } shouldBe true
+        val default = RealWorldSample.open("MSH", "jvm")
+        default.build(SampleEngine.Native, "classes")
+        default.generated(SampleEngine.Native).keys.any { it.endsWith(".pro") } shouldBe true
+    }
+
+    case("RW-MSH-N3", "Moshi（Native）: 複数モジュールでモジュールごとに adapter を作り、モジュールをまたぐ入れ子の JSON 往復テストが通る") {
+        // 候補 CB-8（ADR-169）。:core の Address と :app の Person（Address を持つ）は別のモジュールで、それぞれが自分の adapter を作る
+        val sample = RealWorldSample.open("MSH", "multi")
+        sample.shouldPassSameTestsAs(SampleEngine.Native, module = "app")
+        sample.generated(SampleEngine.Native, module = "core").keys.any { it.endsWith("AddressJsonAdapter.kt") } shouldBe true
+        sample.generated(SampleEngine.Native, module = "app").keys.any { it.endsWith("PersonJsonAdapter.kt") } shouldBe true
+    }
+
     // ---- kotlin-inject ----
     case("RW-KIN-B1", "kotlin-inject（Bridge）: JVM のサンプルがビルドでき、DI の実行時テストが通る") {
         val sample = RealWorldSample.open("KIN", "jvm")

@@ -68,6 +68,11 @@ API-11,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.api.NativeApiInte
 API-12,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.api.NativeApiIntegrationTest
 API-13,U,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.api.NativeApiUnitTest
 API-14,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.api.NativeApiIntegrationTest
+API-16,I,任意,enabled,,1,me.tbsten.analysis.code.gen.enginetests.api.NativeApiIntegrationTest
+API-17,I,任意,enabled,,1,me.tbsten.analysis.code.gen.enginetests.api.NativeApiIntegrationTest
+API-18,I,任意,enabled,,1,me.tbsten.analysis.code.gen.enginetests.api.NativeApiIntegrationTest
+API-19,I,任意,enabled,,1,me.tbsten.analysis.code.gen.enginetests.api.NativeApiIntegrationTest
+API-20,I,任意,enabled,,1,me.tbsten.analysis.code.gen.enginetests.api.NativeApiIntegrationTest
 API-15,U,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.api.ApiCompatibilityUnitTest
 ANA-01,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.ana.AnaE2ETest
 ANA-02,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
@@ -79,6 +84,15 @@ ANA-07,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapab
 ANA-08,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
 ANA-09,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.ana.AnaE2ETest
 ANA-10,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
+ANA-11,I,任意,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
+ANA-12,I,任意,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
+ANA-13,I,任意,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
+ANA-14,I,任意,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
+ANA-15,I,任意,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
+ANA-16,I,任意,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
+ANA-17,I,任意,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
+ANA-18,I,任意,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
+ANA-19,I,任意,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ana.AnalysisCapabilityIntegrationTest
 RND-01,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.rnd.RoundsIntegrationTest
 RND-02,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.rnd.RndE2ETest
 RND-03,I,M1,enabled,,1,me.tbsten.analysis.code.gen.enginetests.rnd.RoundsIntegrationTest
@@ -140,6 +154,7 @@ FAIL-02,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.fail.FailureRecoveryE2ET
 FAIL-03,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.fail.FailureRecoveryE2ETest
 FAIL-04,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.fail.RoundFailureTest
 FAIL-05,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.fail.FailureRecoveryE2ETest
+FAIL-06,P,任意,enabled,,1,me.tbsten.analysis.code.gen.enginetests.pbt.IncrementalPropertyTest
 GCC-01,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.gcc.GradleCacheE2ETest
 GCC-02,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.gcc.GradleCacheE2ETest
 GCC-03,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.gcc.GradleCacheE2ETest
@@ -178,6 +193,7 @@ BKMP-04,D,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.bkmp.BridgeKmpModeDiffTe
 BIN-01,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.bin.BinaryCompatibilityTest
 BIN-02,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.bin.BinaryCompatibilityTest
 BIN-03,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.bin.BinaryCompatibilityTest
+BIN-04,E,任意,enabled,,1,me.tbsten.analysis.code.gen.e2e.bin.BinaryCompatibilityTest
 HYB-01,I,M3,enabled,,1,me.tbsten.analysis.code.gen.enginetests.hyb.HybridProcessorTest
 HYB-02,I,M3,enabled,,1,me.tbsten.analysis.code.gen.enginetests.hyb.HybridProcessorTest
 HYB-03,I,M3,enabled,,1,me.tbsten.analysis.code.gen.enginetests.hyb.HybridProcessorTest
@@ -192,6 +208,8 @@ RW-MSH-B1,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
 RW-MSH-B2,D,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldDiffTest
 RW-MSH-B3,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldUpstreamSuiteE2ETest
 RW-MSH-N1,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
+RW-MSH-N2,E,任意,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
+RW-MSH-N3,E,任意,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
 RW-KIN-B1,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETest
 RW-KIN-B2,D,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldDiffTest
 RW-KIN-B3,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldUpstreamSuiteE2ETest
@@ -218,6 +236,7 @@ RW-DAG-N1,E,任意,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldE2ETes
 RW-DAG-N2,D,任意,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldDiffTest
 RW-ALL-I1,P,M2,enabled,,9,me.tbsten.analysis.code.gen.e2e.rw.RealWorldIncrementalPbtTest
 RW-ALL-P1,B,M2,enabled,,2,me.tbsten.analysis.code.gen.e2e.rw.RealWorldBenchTest
+RW-ALL-P2,B,任意,enabled,,1,me.tbsten.analysis.code.gen.e2e.rw.RealWorldBenchTest
 TST-01,E,M1,enabled,,2,me.tbsten.analysis.code.gen.enginetests.tst.TestingNativeE2ETest
 TST-02,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.tst.TestingFrameworkE2ETest
 TST-03,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.tst.TestingFrameworkE2ETest
@@ -229,6 +248,9 @@ TST-08,E,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.tst.TestingFrameworkE2ETe
 CLI-01,D,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.cli.CliDiffTest
 CLI-02,I,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.cli.CliIntegrationTest
 CLI-03,U,M2,enabled,,3,me.tbsten.analysis.code.gen.e2e.cli.CliUnitTest
+CLI-04,D,任意,enabled,,1,me.tbsten.analysis.code.gen.e2e.cli.CliDiffTest
+CLI-05,E,任意,enabled,,1,me.tbsten.analysis.code.gen.e2e.cli.CliE2ETest
+CLI-06,E,任意,enabled,,1,me.tbsten.analysis.code.gen.e2e.cli.CliE2ETest
 VER-01,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.ver.VersionCompatibilityE2ETest
 VER-02,I,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.ver.ProcessorApiCompatibilityIntegrationTest
 VER-03,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.ver.VersionCompatibilityE2ETest
@@ -249,6 +271,7 @@ PERF-07,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTes
 PERF-08,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
 PERF-09,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
 PERF-10,B,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
+PERF-11,B,任意,enabled,,1,me.tbsten.analysis.code.gen.e2e.perf.PerformanceBenchTest
 DOC-01,U,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.doc.DocumentationUnitTest
 DOC-02,E,M1,enabled,,1,me.tbsten.analysis.code.gen.e2e.doc.DocumentationE2ETest
 DOC-03,E,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.doc.DocumentationE2ETest
