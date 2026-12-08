@@ -652,7 +652,7 @@ KSP2 の AA 実装のテスト（対象リビジョンで固定）を取り込�
 - 1 ケースは上流の 1 テストメソッド。ID は `KSPT-` + メソッド名から `test` を除いたもの（ADR-024）。4 つの API 機能の組（backing field・context parameter の有無）すべてで期待値どおりになったら通過
 
 <!-- kspt:start -->
-取り込み元: google/ksp 2.3.14（`a3aaaabae570`）の `kotlin-analysis-api/src/test/kotlin/com/google/devtools/ksp/test/KSPUnitTestSuite.kt`（AA 構成）。取り込み 165 件・除外 12 件。この節は `porting/ksp/import_kspt.py` が書く（手で直さない）。
+取り込み元: google/ksp 2.3.15（`eea26e6677b7`）の `kotlin-analysis-api/src/test/kotlin/com/google/devtools/ksp/test/KSPUnitTestSuite.kt`（AA 構成）。取り込み 166 件・除外 12 件。この節は `porting/ksp/import_kspt.py` が書く（手で直さない）。
 
 ### 6.1 取り込んだテスト（KSPT）
 
@@ -811,6 +811,7 @@ KSP2 の AA 実装のテスト（対象リビジョンで固定）を取り込�
 | KSPT-Multipleround | KSP 公式テスト `testMultipleround`（`multipleround.kt`）が、4 つの API 機能の組すべてで期待どおりの出力になる | D | M2 | マルチラウンド・deferred |
 | KSPT-DeferredSymbols | KSP 公式テスト `testDeferredSymbols`（`deferredSymbols.kt`）が、4 つの API 機能の組すべてで期待どおりの出力になる | D | M2 | マルチラウンド・deferred |
 | KSPT-DeferredJavaSymbols | KSP 公式テスト `testDeferredJavaSymbols`（`deferredJavaSymbols.kt`）が、4 つの API 機能の組すべてで期待どおりの出力になる | D | M2 | マルチラウンド・deferred |
+| KSPT-DeferredBackingFields | KSP 公式テスト `testDeferredBackingFields`（`deferredBackingFields.kt`）が、4 つの API 機能の組すべてで期待どおりの出力になる | D | M3 | 試験的な API 機能（backing field・context parameter） |
 | KSPT-ExitCode | KSP 公式テスト `testExitCode`（`exitCode.kt`）が、4 つの API 機能の組すべてで期待どおりの出力になる | D | M2 | マルチラウンド・deferred |
 | KSPT-PackageProviderForGenerated | KSP 公式テスト `testPackageProviderForGenerated`（`packageProviderForGenerated.kt`）が、4 つの API 機能の組すべてで期待どおりの出力になる | D | M2 | マルチラウンド・deferred |
 | KSPT-TypeAnnotationClassReference | KSP 公式テスト `testTypeAnnotationClassReference`（`typeAnnotationClassReference.kt`）が、4 つの API 機能の組すべてで期待どおりの出力になる | D | M2 | Java ソース |
@@ -851,7 +852,7 @@ KSP2 の AA 実装のテスト（対象リビジョンで固定）を取り込�
 |---|---|---|
 | M1 | 138 | 138 |
 | M2 | 234 | 372 |
-| M3 | 66 | 438 |
+| M3 | 67 | 439 |
 
 ほかに「任意」（余力があれば作る。合格ラインに含めない）が 6 件。
 
@@ -860,11 +861,11 @@ KSP2 の AA 実装のテスト（対象リビジョンで固定）を取り込�
 | U | 16 |
 | I | 70 |
 | E | 138 |
-| D | 196 |
+| D | 197 |
 | P | 11 |
 | B | 13 |
 
-合計 444 件（うち KSPT 165 件）。E2E 系（E / D / P）は 345 件で全体の 77%。
+合計 445 件（うち KSPT 166 件）。E2E 系（E / D / P）は 346 件で全体の 77%。
 
 備考: BRG-07（KSPT）と RW-ALL-P1 は M が分かれるため、最初の M で数えている。
 <!-- summary:end -->

@@ -14,7 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/test/kotlin/com/google/devtools/ksp/processor/HelloProcessor.kt
+// Ported-From: google/ksp@eea26e6677b76b566c2fdff4fd03ce171fef761d:kotlin-analysis-api/src/test/kotlin/com/google/devtools/ksp/processor/HelloProcessor.kt
 // Modified-By: analysis-code-gen contributors, 2026
 // Modifications: なし（そのまま）
 

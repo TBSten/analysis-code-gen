@@ -17,7 +17,7 @@
       enabled: false,
     },
     {
-      // KSP は移植元として 2.3.14 に固定（ADR-018）。上げるときは ADR を書く
+      // KSP は移植元として 2.3.15 に固定（ADR-018）。上げるときは ADR を書く
       description: 'KSP は移植元に固定',
       matchPackageNames: ['com.google.devtools.ksp{/,}**'],
       enabled: false,

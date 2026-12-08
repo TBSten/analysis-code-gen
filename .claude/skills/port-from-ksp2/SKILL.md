@@ -7,7 +7,7 @@ description: KSP2（google/ksp）などの上流からコードを移植する�
 
 出所の書式は `porting/README.md` と `.claude/rules/porting.md`（ADR-018、LIC-01）。
 
-1. **対象を確かめる**: `porting/ksp/port-map.csv` で対象行の `target_module` と `strategy` を見る。移植元は `porting/ksp/UPSTREAM.properties` の固定コミット（KSP 2.3.14）だけ
+1. **対象を確かめる**: `porting/ksp/port-map.csv` で対象行の `target_module` と `strategy` を見る。移植元は `porting/ksp/UPSTREAM.properties` の固定コミット（KSP 2.3.15）だけ
 2. **上流を取得する**（固定コミットで）
    ```bash
    git clone --filter=blob:none https://github.com/google/ksp.git /tmp/ksp

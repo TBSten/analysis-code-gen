@@ -12,11 +12,11 @@
 package me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.bridge
 
 import com.google.devtools.ksp.ApiFeatures
-import com.google.devtools.ksp.processor.AbstractTestProcessor
 import com.google.devtools.ksp.getClassDeclarationByName
-import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.KSTypeImpl
 import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.processor.AbstractTestProcessor
 import com.google.devtools.ksp.symbol.KSAnnotated
+import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.KSTypeImpl
 
 class DefaultKClassValueProcessor(override val apiFeatures: ApiFeatures) : AbstractTestProcessor() {
     val results = mutableListOf<String>()

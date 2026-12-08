@@ -431,6 +431,7 @@ KSPT-Visibilities,取り込んだテスト（KSPT）,KSP 公式テスト `testVi
 KSPT-Multipleround,取り込んだテスト（KSPT）,KSP 公式テスト `testMultipleround`（`multipleround.kt`）が、4 つの API 機能の組すべてで期待どおりの出力になる,D,M2,マルチラウンド・deferred
 KSPT-DeferredSymbols,取り込んだテスト（KSPT）,KSP 公式テスト `testDeferredSymbols`（`deferredSymbols.kt`）が、4 つの API 機能の組すべてで期待どおりの出力になる,D,M2,マルチラウンド・deferred
 KSPT-DeferredJavaSymbols,取り込んだテスト（KSPT）,KSP 公式テスト `testDeferredJavaSymbols`（`deferredJavaSymbols.kt`）が、4 つの API 機能の組すべてで期待どおりの出力になる,D,M2,マルチラウンド・deferred
+KSPT-DeferredBackingFields,取り込んだテスト（KSPT）,KSP 公式テスト `testDeferredBackingFields`（`deferredBackingFields.kt`）が、4 つの API 機能の組すべてで期待どおりの出力になる,D,M3,試験的な API 機能（backing field・context parameter）
 KSPT-ExitCode,取り込んだテスト（KSPT）,KSP 公式テスト `testExitCode`（`exitCode.kt`）が、4 つの API 機能の組すべてで期待どおりの出力になる,D,M2,マルチラウンド・deferred
 KSPT-PackageProviderForGenerated,取り込んだテスト（KSPT）,KSP 公式テスト `testPackageProviderForGenerated`（`packageProviderForGenerated.kt`）が、4 つの API 機能の組すべてで期待どおりの出力になる,D,M2,マルチラウンド・deferred
 KSPT-TypeAnnotationClassReference,取り込んだテスト（KSPT）,KSP 公式テスト `testTypeAnnotationClassReference`（`typeAnnotationClassReference.kt`）が、4 つの API 機能の組すべてで期待どおりの出力になる,D,M2,Java ソース

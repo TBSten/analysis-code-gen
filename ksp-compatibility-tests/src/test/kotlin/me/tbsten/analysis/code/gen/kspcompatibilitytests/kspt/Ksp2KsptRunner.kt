@@ -17,7 +17,7 @@ import javax.tools.ToolProvider
  * テスト用 Processor の toResult() を返す。
  */
 object Ksp2KsptRunner {
-    /** KSP2 2.3.14 の AA（2.4.20-dev）が既定で使う言語バージョン。上流のテストもこの値になる。 */
+    /** KSP2 2.3.15 の AA（2.4.20-dev）が既定で使う言語バージョン。上流のテストもこの値になる。 */
     const val LANGUAGE_VERSION = "2.4"
 
     /** KSP2 の実装型に依存する Processor を Bridge の型に替えた版の置き場（src/kspt、ADR-078）。 */

@@ -1,7 +1,7 @@
 [versions]
 # Kotlin: 最新 stable。対応範囲（2.4.0 以降の全 stable + 最新プレリリース）の切り替えは ADR-011 で決める
 kotlin = "2.4.21"
-ksp = "2.3.14"
+ksp = "2.3.15"
 kotest = "6.2.7"
 ktlint-gradle = "14.2.0"
 # Analysis API（ADR-011）。いまは全モジュールを最新 stable でコンパイルする。analysis-code-gen-processor-api を最小版（2.4.0）でコンパイルする切り替えは ACG-28 の版マトリクスで足す
@@ -24,7 +24,7 @@ kotlininject-kotlinpoet = "2.0.0"
 agp = "9.0.0"
 katachi = "0.4.0"
 junit = "5.14.4"
-# AA Standalone を実行するときに IntelliJ Platform と一緒に要るライブラリ（KSP2 2.3.14 の kotlin-analysis-api と同じ版。collections-immutable だけ AA 2.4.21 が要る 0.5.0（PersistentList.adding）。ADR-060）
+# AA Standalone を実行するときに IntelliJ Platform と一緒に要るライブラリ（KSP2 2.3.15 の kotlin-analysis-api と同じ版。collections-immutable だけ AA 2.4.21 が要る 0.5.0（PersistentList.adding）。ADR-060）
 aa-guava = "33.2.0-jre"
 aa-asm = "9.0"
 aa-stax2 = "4.2.1"

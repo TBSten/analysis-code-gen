@@ -36,6 +36,6 @@ class A {
     }
 }
 
-// Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/testData/jvmModifiersCompanionObject.kt
+// Ported-From: google/ksp@eea26e6677b76b566c2fdff4fd03ce171fef761d:kotlin-analysis-api/testData/jvmModifiersCompanionObject.kt
 // Modified-By: analysis-code-gen contributors, 2026
 // Modifications: なし（行番号を変えないよう、出所の行を末尾に追記しただけ）

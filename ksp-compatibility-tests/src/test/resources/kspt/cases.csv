@@ -152,6 +152,7 @@ KSPT-Visibilities,testVisibilities,visibilities.kt,M1,シンボル・アノテ�
 KSPT-Multipleround,testMultipleround,multipleround.kt,M2,マルチラウンド・deferred,positive
 KSPT-DeferredSymbols,testDeferredSymbols,deferredSymbols.kt,M2,マルチラウンド・deferred,positive
 KSPT-DeferredJavaSymbols,testDeferredJavaSymbols,deferredJavaSymbols.kt,M2,マルチラウンド・deferred,positive
+KSPT-DeferredBackingFields,testDeferredBackingFields,deferredBackingFields.kt,M3,試験的な API 機能（backing field・context parameter）,positive
 KSPT-ExitCode,testExitCode,exitCode.kt,M2,マルチラウンド・deferred,positive
 KSPT-PackageProviderForGenerated,testPackageProviderForGenerated,packageProviderForGenerated.kt,M2,マルチラウンド・deferred,positive
 KSPT-TypeAnnotationClassReference,testTypeAnnotationClassReference,typeAnnotationClassReference.kt,M2,Java ソース,positive

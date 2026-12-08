@@ -14,7 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/symbol/kotlin/KSBackingFieldJavaImpl.kt
+// Ported-From: google/ksp@eea26e6677b76b566c2fdff4fd03ce171fef761d:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/symbol/kotlin/KSBackingFieldJavaImpl.kt
 // Modified-By: analysis-code-gen contributors, 2026
 // Modifications: パッケージ名のみ変更
 
@@ -24,7 +24,6 @@ import me.tbsten.analysis.code.gen.ksp.bridge.InternalKSPException
 import me.tbsten.analysis.code.gen.ksp.bridge.common.KSObjectCache
 import me.tbsten.analysis.code.gen.ksp.bridge.common.impl.KSNameImpl
 import me.tbsten.analysis.code.gen.ksp.bridge.common.toKSModifiers
-import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.KSPropertyDeclarationJavaImpl.Companion.getCached
 import me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin.resolved.KSTypeReferenceResolvedImpl
 import com.google.devtools.ksp.symbol.KSBackingField
 import com.google.devtools.ksp.symbol.KSDeclaration
@@ -122,5 +121,7 @@ class KSBackingFieldJavaImpl private constructor(
         else -> visitor.visitDeclaration(this, data)
     }
 
-    override fun defer(): Restorable = ktJavaFieldSymbol.defer(::getCached)
+    override fun defer(): Restorable = ktJavaFieldSymbol.defer {
+        getCached(it to KSPropertyDeclarationJavaImpl.getCached(it))
+    }
 }

@@ -167,3 +167,4 @@ KSPT-NativePackageDeclarationsMultiRound
 KSPT-NativeAnnotationDefaultValue
 KSPT-NativeAnnotationDefaultValueTypes
 KSPT-PluginProblemReporter
+KSPT-DeferredBackingFields

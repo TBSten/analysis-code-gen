@@ -5,7 +5,7 @@ fixture: .
 ---
 
 :::note[レビューで判断してほしいこと]
-- KSP API の実装を KSP2 2.3.14 から移植し、エンジンとは analysis-code-gen-engine-spi だけでつなぐ方式でよいか
+- KSP API の実装を KSP2 2.3.15 から移植し、エンジンとは analysis-code-gen-engine-spi だけでつなぐ方式でよいか
 :::
 
 KSP Bridge は、公式の KSP API（`Resolver` や `KSClassDeclaration`）を analysisCodeGen のエンジンの上に実装したものです。
@@ -78,7 +78,7 @@ analysisCodeGen {
 
 ## 移植元と出所
 
-KSP API の実装は、KSP2 2.3.14 から移植します。移植したファイルは、上流のヘッダの直後に出所の 3 行を書き、`porting/ksp/port-map.csv` に記録します。
+KSP API の実装は、KSP2 2.3.15 から移植します。移植したファイルは、上流のヘッダの直後に出所の 3 行を書き、`porting/ksp/port-map.csv` に記録します。
 
 ```kotlin title="analysis-code-gen-ksp-bridge/src/main/kotlin/me/tbsten/analysis/code/gen/ksp/bridge/common/PersistentMap.kt"
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/common/PersistentMap.kt
