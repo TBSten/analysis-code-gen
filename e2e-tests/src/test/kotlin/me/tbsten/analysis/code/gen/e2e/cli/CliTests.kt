@@ -2,8 +2,8 @@ package me.tbsten.analysis.code.gen.e2e.cli
 
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainAll
-import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.maps.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -191,7 +191,7 @@ class CliDiffTest : DiffSpec({
         "CLI-04",
         "複数の実行単位（KMP の commonMain と jvmMain）を 1 回の呼び出しで生成でき、単位ごとの生成物が Gradle と一致し、モデルの順に出る",
     ) {
-        // 候補 CB-9（ADR-167）。--unit を繰り返して指定し、同じ単位を 2 回書いても 1 回だけ流す（ADR-040 の selectUnits）
+        // 候補 CB-9（ADR-169）。--unit を繰り返して指定し、同じ単位を 2 回書いても 1 回だけ流す（ADR-040 の selectUnits）
         val project = fixtureProject(Fixture.KMP)
         val models = project.buildAndCaptureModels("compileKotlinJvm")
         val dir = tempDir("acg-cli-04")
@@ -199,9 +199,17 @@ class CliDiffTest : DiffSpec({
         val (modelFile, edited) = merged.rewritten(dir)
         val run =
             runCli(
-                "generate", "--model", modelFile.absolutePath,
-                "--unit", "commonMain", "--unit", "jvmMain", "--unit", "commonMain",
-                "--format", "json",
+                "generate",
+                "--model",
+                modelFile.absolutePath,
+                "--unit",
+                "commonMain",
+                "--unit",
+                "jvmMain",
+                "--unit",
+                "commonMain",
+                "--format",
+                "json",
             )
         withClue("stdout:\n${run.stdout}\nstderr:\n${run.stderr}") {
             run.exitCode shouldBe 0
@@ -214,7 +222,14 @@ class CliDiffTest : DiffSpec({
                 val expected = models.single { it.unit == unit }.gradleOutputs()
                 val actual =
                     outputsOf(
-                        edited.getValue("units").jsonArray.map { it.jsonObject }.single { it.str("name") == unit }.getValue("outputDirs").jsonObject,
+                        edited
+                            .getValue(
+                                "units",
+                            ).jsonArray
+                            .map { it.jsonObject }
+                            .single { it.str("name") == unit }
+                            .getValue("outputDirs")
+                            .jsonObject,
                         merged.rootDir,
                     )
                 withClue(unit) {
@@ -452,7 +467,10 @@ private fun JsonObject.planOf(unit: String): String =
 
 private fun JsonObject.unit(name: String): JsonObject = getValue("units").jsonArray.map { it.jsonObject }.single { it.str("name") == name }
 
-private fun JsonObject.generatedFiles(name: String): List<String> = unit(name).getValue("generatedFiles").jsonArray.map { it.jsonPrimitive.content }
+private fun JsonObject.generatedFiles(name: String): List<String> =
+    unit(name).getValue("generatedFiles").jsonArray.map {
+        it.jsonPrimitive.content
+    }
 
 /** モデルの [sourceSet] の Kotlin ソースルート（ディスク上の絶対パス）。 */
 private fun GradleModel.kotlinRoot(sourceSet: String): File =
@@ -484,7 +502,7 @@ private fun JsonObject.failingUnit(unit: String): JsonObject =
 
 class CliE2ETest : E2ESpec({
     case("CLI-05", "複数の実行単位のうち 1 つが失敗しても、ほかの単位は最後まで生成し、終了コードは 1・集計は成功した単位だけを数える") {
-        // 候補 CB-9（ADR-167）。commonMain は成功し、jvmMain は TP-Bad の error で失敗する
+        // 候補 CB-9（ADR-169）。commonMain は成功し、jvmMain は TP-Bad の error で失敗する
         val project = fixtureProject(Fixture.KMP)
         val model = mergedModel(project.buildAndCaptureModels("compileKotlinJvm"))
         model.kotlinRoot("jvmMain").resolve("fixture/kmp/Broken.kt").apply {
@@ -511,8 +529,14 @@ class CliE2ETest : E2ESpec({
             r.exitCode shouldBe 1
             val root = Json.parseToJsonElement(r.stdout).jsonObject
             root.getValue("success").jsonPrimitive.boolean shouldBe false
-            root.unit("commonMain").getValue("success").jsonPrimitive.boolean shouldBe true
-            root.unit("jvmMain").getValue("success").jsonPrimitive.boolean shouldBe false
+            root
+                .unit("commonMain")
+                .getValue("success")
+                .jsonPrimitive.boolean shouldBe true
+            root
+                .unit("jvmMain")
+                .getValue("success")
+                .jsonPrimitive.boolean shouldBe false
             root.generatedFiles("commonMain").shouldNotBeEmpty()
             // 失敗した単位は生成物を残さない（ADR-014）
             root.generatedFiles("jvmMain") shouldBe emptyList()
@@ -521,7 +545,14 @@ class CliE2ETest : E2ESpec({
         // 成功した単位の生成物はディスクにも出ている。失敗した単位の出力ディレクトリは空
         fun outputs(unit: String) =
             outputsOf(
-                edited.getValue("units").jsonArray.map { it.jsonObject }.single { it.str("name") == unit }.getValue("outputDirs").jsonObject,
+                edited
+                    .getValue(
+                        "units",
+                    ).jsonArray
+                    .map { it.jsonObject }
+                    .single { it.str("name") == unit }
+                    .getValue("outputDirs")
+                    .jsonObject,
                 model.rootDir,
             )
         outputs("commonMain").shouldNotBeEmpty()
@@ -529,7 +560,7 @@ class CliE2ETest : E2ESpec({
     }
 
     case("CLI-06", "同じモデルで続けて流すと 2 回目からは増分になり、ソースの追加が反映され（前回の出力は引き継ぐ）、--force-full で全件に戻せる") {
-        // 候補 CB-9（ADR-167）。増分の判断は --format json の診断（analysisCodeGen[<unit>]: plan=…、ADR-039）で見る
+        // 候補 CB-9（ADR-169）。増分の判断は --format json の診断（analysisCodeGen[<unit>]: plan=…、ADR-039）で見る
         val model = jvmMainModel()
         val (modelFile, edited) = model.rewritten(tempDir("acg-cli-06"))
         val args = arrayOf("generate", "--model", modelFile.absolutePath, "--unit", "main", "--format", "json")
@@ -542,7 +573,14 @@ class CliE2ETest : E2ESpec({
 
         fun diskOutputs() =
             outputsOf(
-                edited.getValue("units").jsonArray.map { it.jsonObject }.single { it.str("name") == "main" }.getValue("outputDirs").jsonObject,
+                edited
+                    .getValue(
+                        "units",
+                    ).jsonArray
+                    .map { it.jsonObject }
+                    .single { it.str("name") == "main" }
+                    .getValue("outputDirs")
+                    .jsonObject,
                 model.rootDir,
             )
 
@@ -579,7 +617,14 @@ class CliE2ETest : E2ESpec({
         // --force-full は前回の状態を使わず全件。結果は同じ
         val forced = run("--force-full")
         // --force-full の実行は増分の計画を立てない（観察ログの plan=incremental が出ない）
-        forced.unit("main").getValue("diagnostics").jsonArray.map { it.jsonObject.str("message") }.none { it.contains("plan=incremental") } shouldBe true
+        forced
+            .unit(
+                "main",
+            ).getValue("diagnostics")
+            .jsonArray
+            .map { it.jsonObject.str("message") }
+            .none { it.contains("plan=incremental") } shouldBe
+            true
         diskOutputs() shouldBe thirdOutputs
     }
 })

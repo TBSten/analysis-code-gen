@@ -372,7 +372,7 @@ class AnalysisCapabilityIntegrationTest : IntegrationSpec({
         seen shouldBe listOf("ユーザー。", "名前", listOf("// 行コメント", "/* ブロックコメント */"))
     }
 
-    // ---- ここから: 候補 CB-4（型解決の観点別）と CB-5（エラーを含むソースの観点別）。M は「任意」（ADR-167） ----
+    // ---- ここから: 候補 CB-4（型解決の観点別）と CB-5（エラーを含むソースの観点別）。M は「任意」（ADR-169） ----
 
     case("ANA-11", "ジェネリクス（境界・宣言側と使用側の variance・入れ子・型パラメーター）を解決できる") {
         val seen =
@@ -397,11 +397,18 @@ class AnalysisCapabilityIntegrationTest : IntegrationSpec({
                     """,
                 )
             }) { ctx ->
-                val classes = ctx.allFiles.single().collectDescendantsOfType<KtClassOrObject>().associateBy { it.name }
+                val classes =
+                    ctx.allFiles
+                        .single()
+                        .collectDescendantsOfType<KtClassOrObject>()
+                        .associateBy { it.name }
 
                 fun typeParameters(name: String) = (classes.getValue(name).symbol as KaNamedClassSymbol).typeParameters
 
-                fun variance(type: KaType, index: Int) = ((type as KaClassType).typeArguments[index] as KaTypeArgumentWithVariance).variance.label
+                fun variance(
+                    type: KaType,
+                    index: Int,
+                ) = ((type as KaClassType).typeArguments[index] as KaTypeArgumentWithVariance).variance.label
                 val props = propsOf(ctx, "Holder")
                 val firstOf =
                     ctx.allFiles
@@ -421,7 +428,11 @@ class AnalysisCapabilityIntegrationTest : IntegrationSpec({
                     "sourceVariance" to typeParameters("Source").single().variance.label,
                     "sinkVariance" to typeParameters("Sink").single().variance.label,
                     "firstOfReturn" to text(firstOf.returnType),
-                    "firstOfBound" to firstOf.typeParameters.single().upperBounds.joinToString { text(it) },
+                    "firstOfBound" to
+                        firstOf.typeParameters
+                            .single()
+                            .upperBounds
+                            .joinToString { text(it) },
                 )
             }
         seen shouldBe
@@ -465,7 +476,12 @@ class AnalysisCapabilityIntegrationTest : IntegrationSpec({
             }) { ctx ->
                 val props = propsOf(ctx, "Holder")
                 val expanded = props.mapValues { text(it.value) }
-                val abbreviations = props.mapValues { it.value.abbreviation?.classId?.asFqNameString() }
+                val abbreviations =
+                    props.mapValues {
+                        it.value.abbreviation
+                            ?.classId
+                            ?.asFqNameString()
+                    }
                 val strings = findTypeAlias(cid("a.Strings"))!!
                 mapOf(
                     "expanded" to expanded,
@@ -518,7 +534,12 @@ class AnalysisCapabilityIntegrationTest : IntegrationSpec({
                 java("j/J.java", "package j;\npublic class J {\n  public String name() { return \"\"; }\n}")
             }) { ctx ->
                 val props = propsOf(ctx, "Holder")
-                val platform = findClass(cid("j.J"))!!.memberScope.callables(Name.identifier("name")).single().returnType as KaFlexibleType
+                val platform =
+                    findClass(cid("j.J"))!!
+                        .memberScope
+                        .callables(Name.identifier("name"))
+                        .single()
+                        .returnType as KaFlexibleType
                 props.mapValues { text(it.value) } +
                     mapOf(
                         // Java の `String` は「null かもしれない」と「null ではない」の間（下限は非 null、上限は nullable）
@@ -690,9 +711,10 @@ class AnalysisCapabilityIntegrationTest : IntegrationSpec({
                     "goodHasErrorElements" to good.collectDescendantsOfType<com.intellij.psi.PsiErrorElement>().isNotEmpty().toString(),
                     // 壊れたファイルの中でも、壊れていない部分（クラス名・コンストラクターの引数）は読める
                     "badClassName" to badClass.name,
-                    "badClassProps" to (badClass.symbol as KaClassSymbol).memberScope.callables.filterIsInstance<KaPropertySymbol>().joinToString {
-                        it.name.asString() + ":" + text(it.returnType)
-                    },
+                    "badClassProps" to
+                        (badClass.symbol as KaClassSymbol).memberScope.callables.filterIsInstance<KaPropertySymbol>().joinToString {
+                            it.name.asString() + ":" + text(it.returnType)
+                        },
                     "goodProps" to propsOf(ctx, "Good").mapValues { text(it.value) }.toString(),
                 )
             }
@@ -727,10 +749,18 @@ class AnalysisCapabilityIntegrationTest : IntegrationSpec({
                 )
             }) { ctx ->
                 processed = true
-                val classes = ctx.allFiles.single().collectDescendantsOfType<KtClassOrObject>().associateBy { it.name }
+                val classes =
+                    ctx.allFiles
+                        .single()
+                        .collectDescendantsOfType<KtClassOrObject>()
+                        .associateBy { it.name }
 
                 // 循環の中でも、たどる操作が戻ってくること自体が確かめたいこと（無限ループ・StackOverflow にならない）
-                fun supers(name: String) = (classes.getValue(name).symbol as KaClassSymbol).defaultType.allSupertypes.toList().size >= 0
+                fun supers(name: String) =
+                    (classes.getValue(name).symbol as KaClassSymbol)
+                        .defaultType.allSupertypes
+                        .toList()
+                        .size >= 0
                 val bounded = (classes.getValue("Bounded").symbol as KaNamedClassSymbol).typeParameters.single()
                 val props = propsOf(ctx, "Use")
                 mapOf(
@@ -775,7 +805,10 @@ class AnalysisCapabilityIntegrationTest : IntegrationSpec({
                         .single()
                         .symbol as KaClassSymbol
                 val props = propsOf(ctx, "Holder")
-                val functions = holder.memberScope.callables.filterIsInstance<KaNamedFunctionSymbol>().associateBy { it.name.asString() }
+                val functions =
+                    holder.memberScope.callables
+                        .filterIsInstance<KaNamedFunctionSymbol>()
+                        .associateBy { it.name.asString() }
                 props.mapValues { text(it.value) } +
                     mapOf(
                         "f" to text(functions.getValue("f").returnType),

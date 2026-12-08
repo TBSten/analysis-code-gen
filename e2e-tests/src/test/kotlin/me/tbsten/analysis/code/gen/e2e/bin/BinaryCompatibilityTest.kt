@@ -162,7 +162,7 @@ class BinaryCompatibilityTest : E2ESpec({
     }
 
     case("BIN-04", "KSP API の最古と最新の間（KSP 1.9 系・2.0 系・2.1 系）でビルドされた Processor もそれぞれ動く") {
-        // 候補 CB-11（ADR-167）。BIN-02 の最古（KSP 1.7）と最新の間を、kotlin-inject のリリースで埋める
+        // 候補 CB-11（ADR-169）。BIN-02 の最古（KSP 1.7）と最新の間を、kotlin-inject のリリースで埋める
         kotlinInjectProject("0.6.3").shouldGenerateKotlinInjectComponent()
         kotlinInjectProject("0.7.2").shouldGenerateKotlinInjectComponent()
         kotlinInjectProject("0.8.0").shouldGenerateKotlinInjectComponent()

@@ -8,6 +8,7 @@ import com.google.devtools.ksp.processing.SymbolProcessorEnvironment
 import com.google.devtools.ksp.processing.SymbolProcessorProvider
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
 import me.tbsten.analysis.code.gen.engine.AnalysisCodegenEngine
@@ -95,7 +96,8 @@ class IncrementalPropertyTest : PbtSpec({
     }
 
     case("FAIL-06", "ランダムな変更履歴の途中に失敗（ラウンド 2 の error・例外・強制終了の跡）を混ぜても、失敗中の出力は前のまま、回復後の増分結果がクリーンビルドと一致する") {
-        // 候補 CB-6（ADR-167）。履歴の各ステップで、ops[i].pick の値により、そのステップを一度失敗させてから同じ入力で流し直す
+        // 候補 CB-6（ADR-169）。履歴の各ステップで、ops[i].pick の値により、そのステップを一度失敗させてから同じ入力で流し直す
+        FailureSwitch.injected.set(0)
         acgCheckAll("FAIL-06 失敗を混ぜた増分 = クリーン（Native）", Arb.changeHistory()) { history ->
             val states = history.states()
             val project = EngineProject().apply { nativeProcessor(FailableShapeProvider::class) }
@@ -121,7 +123,11 @@ class IncrementalPropertyTest : PbtSpec({
                         parentFile.mkdirs()
                         writeText("commit-start main\n")
                     }
-                    project.outputDir().walkTopDown().firstOrNull { it.isFile }?.delete()
+                    project
+                        .outputDir()
+                        .walkTopDown()
+                        .firstOrNull { it.isFile }
+                        ?.delete()
                 }
                 check(project.run(engine).success) { "回復のビルドが失敗した（ステップ $i）" }
                 File(project.root, "build/analysisCodeGen/caches/main/commit-journal").exists() shouldBe false
@@ -131,6 +137,8 @@ class IncrementalPropertyTest : PbtSpec({
             check(clean.run().success) { "クリーンビルドが失敗した" }
             project.generated() shouldBe clean.generated()
         }
+        // 失敗が実際に混ざっていた（混ざらないまま通っただけではない）
+        FailureSwitch.injected.get() shouldBeGreaterThan 0
     }
 
     case("BINC-04", "Bridge 版でも、ランダムな変更履歴のあとの増分結果がクリーンビルドと一致する") {
@@ -165,6 +173,11 @@ object FailureSwitch {
     enum class Mode { None, LogError, Throw }
 
     @Volatile var mode: Mode = Mode.None
+
+    /** 実際に失敗を起こした回数（PBT が失敗を 1 度も混ぜずに通ってしまうのを防ぐ）。 */
+    val injected =
+        java.util.concurrent.atomic
+            .AtomicInteger()
 }
 
 /** FAIL-06: [NativeShapeProvider] と同じ出力を作り、[FailureSwitch] が入っていればラウンド 2 で失敗する Processor。 */
@@ -177,8 +190,14 @@ class FailableShapeProvider : AnalysisCodegenProcessorProvider {
                 if (context.round != 2) return
                 when (FailureSwitch.mode) {
                     FailureSwitch.Mode.None -> Unit
-                    FailureSwitch.Mode.LogError -> context.logger.error("FAIL-06: 注入した失敗")
-                    FailureSwitch.Mode.Throw -> error("FAIL-06: 注入した例外")
+                    FailureSwitch.Mode.LogError -> {
+                        FailureSwitch.injected.incrementAndGet()
+                        context.logger.error("FAIL-06: 注入した失敗")
+                    }
+                    FailureSwitch.Mode.Throw -> {
+                        FailureSwitch.injected.incrementAndGet()
+                        error("FAIL-06: 注入した例外")
+                    }
                 }
             }
         }

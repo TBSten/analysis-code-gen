@@ -277,7 +277,7 @@ Kotlin は 1 つに固定しない。**2.4.0 以降のすべての stable と、
 | API-12 | Processor インスタンスが実行単位の間で同じもの（ラウンドごとに作り直されない） | I | M1 | |
 | API-13 | 生成ファイルの文字コードが UTF-8、改行が LF に固定される | U | M1 | |
 | API-14 | Native と KSP の Provider を両方含む JAR で、ADR で決めた規則どおりに片方だけ実行される（二重実行しない） | I | M2 | |
-| API-16 | logger の warn・info・logging は出力されてもビルドは成功し、element を渡すとファイル名と行番号が付く（候補 CB-10、ADR-167） | I | 任意 | API-04 の観点別 |
+| API-16 | logger の warn・info・logging は出力されてもビルドは成功し、element を渡すとファイル名と行番号が付く（候補 CB-10、ADR-169） | I | 任意 | API-04 の観点別 |
 | API-17 | 複数の Processor が同じラウンドで error を出したら、全部の error が出て、後ろの Processor も同じラウンドで実行される（候補 CB-10） | I | 任意 | API-09 の観点別 |
 | API-18 | 同じパスへの書き込み: 後のラウンドで同じ内容なら何もせず、違う内容や同じラウンドの 2 回目はエラー（リソースも同じ）（候補 CB-10） | I | 任意 | TRM-04・05 のリソース版 |
 | API-19 | バイナリのリソースは 1 バイトも変わらずに出力される（UTF-8 に読み替えず、改行も変えない）（候補 CB-10） | I | 任意 | API-13 のバイナリ版 |
@@ -300,12 +300,12 @@ KSP では難しく、analysisCodeGen の存在理由にあたる部分。
 | ANA-08 | 対応する各 Kotlin バージョンの言語機能（context parameters、value class、sealed interface、data object など）を含むソースを解析できる | I | M2 | |
 | ANA-09 | kotlinx.serialization と Compose の Compiler Plugin を有効にしたプロジェクトで解析が落ちず、plugin が作る宣言（`serializer()` など）の扱いが ADR どおり | E | M2 | |
 | ANA-10 | KDoc とコメントを取得できる | I | M2 | |
-| ANA-11 | ジェネリクス（境界・宣言側と使用側の variance・入れ子・型パラメーター）を解決できる（候補 CB-4、ADR-167） | I | 任意 | ANA-04 の観点別 |
+| ANA-11 | ジェネリクス（境界・宣言側と使用側の variance・入れ子・型パラメーター）を解決できる（候補 CB-4、ADR-169） | I | 任意 | ANA-04 の観点別 |
 | ANA-12 | 型エイリアス（別名の別名・ジェネリック・関数型・nullable）を元の型まで展開でき、別名も取れる（候補 CB-4） | I | 任意 | ANA-04 の観点別 |
 | ANA-13 | nullable（型・型引数・型パラメーター・関数型・Java のプラットフォーム型）を区別できる（候補 CB-4） | I | 任意 | ANA-04 の観点別 |
 | ANA-14 | star projection（複数の型引数・境界つき・Array・in 側）を解決できる（候補 CB-4） | I | 任意 | ANA-04 の観点別 |
 | ANA-15 | 関数型（レシーバー・suspend・nullable・戻り値が関数型）の引数・戻り値・レシーバーを取れる（候補 CB-4） | I | 任意 | ANA-04 の観点別 |
-| ANA-16 | 未解決の参照（import・アノテーション・スーパータイプ・型引数・関数の型）があっても、ほかの宣言は解決できる（候補 CB-5、ADR-167） | I | 任意 | ANA-06 の観点別 |
+| ANA-16 | 未解決の参照（import・アノテーション・スーパータイプ・型引数・関数の型）があっても、ほかの宣言は解決できる（候補 CB-5、ADR-169） | I | 任意 | ANA-06 の観点別 |
 | ANA-17 | 構文エラーのあるファイルがあっても、解析が落ちず、ほかのファイルは普通に解決できる（候補 CB-5） | I | 任意 | ANA-06 の観点別 |
 | ANA-18 | 循環（スーパータイプ・型エイリアス・型パラメーターの境界）があっても、解析が止まらず落ちない（候補 CB-5） | I | 任意 | ANA-06 の観点別 |
 | ANA-19 | エラー型が推論の結果・型引数・戻り値に伝わっても、ほかの宣言は壊れない（候補 CB-5） | I | 任意 | ANA-06 の観点別 |
@@ -412,7 +412,7 @@ KSP では難しく、analysisCodeGen の存在理由にあたる部分。
 | FAIL-03 | ビルドを強制終了（kill -9）したあとの次のビルドで、出力とキャッシュが整合している | E | M2 | |
 | FAIL-04 | ラウンド 2 で失敗したとき、永続キャッシュは前回成功時のまま（ラウンドの commit と永続の commit が分かれている） | I | M2 | |
 | FAIL-05 | 生成物が原因でコンパイルエラーになったとき、生成物が残って原因を追える | E | M1 | |
-| FAIL-06 | ランダムな変更履歴の途中に失敗（ラウンド 2 の error・例外・強制終了の跡）を混ぜても、失敗中の出力は前のまま、回復後の増分結果がクリーンビルドと一致する（候補 CB-6、ADR-167） | P | 任意 | FAIL-01〜04 の履歴版 |
+| FAIL-06 | ランダムな変更履歴の途中に失敗（ラウンド 2 の error・例外・強制終了の跡）を混ぜても、失敗中の出力は前のまま、回復後の増分結果がクリーンビルドと一致する（候補 CB-6、ADR-169） | P | 任意 | FAIL-01〜04 の履歴版 |
 
 ### 5.13 Gradle のキャッシュ（GCC）
 
@@ -483,7 +483,7 @@ BINC-02・04・05 は M3 から M2 へ前倒しした（ADR-054、G0 項目 3）
 | BIN-01 | Maven Central で公開済みの Processor JAR を、再ビルドせずに Bridge で実行できる | E | M1 | Moshi など |
 | BIN-02 | 対応する KSP API バージョンの最古と最新でビルドされた Processor がどちらも動く | E | M3 | |
 | BIN-03 | KSP の内部実装クラスに依存する Processor では、原因が分かる診断が出る | E | M3 | |
-| BIN-04 | KSP API の最古と最新の間（KSP 1.9 系・2.0 系・2.1 系）でビルドされた Processor もそれぞれ動く（候補 CB-11、ADR-167） | E | 任意 | kotlin-inject 0.6.3 / 0.7.2 / 0.8.0 |
+| BIN-04 | KSP API の最古と最新の間（KSP 1.9 系・2.0 系・2.1 系）でビルドされた Processor もそれぞれ動く（候補 CB-11、ADR-169） | E | 任意 | kotlin-inject 0.6.3 / 0.7.2 / 0.8.0 |
 
 ### 5.19 Hybrid Processor（HYB）
 
@@ -512,7 +512,7 @@ BINC-02・04・05 は M3 から M2 へ前倒しした（ADR-054、G0 項目 3）
 | RW-MSH-B2 | Moshi（Bridge）: 生成物が KSP2 と一致する | D | M2 | |
 | RW-MSH-B3 | Moshi（Bridge）: Moshi の KSP 向けテストスイートが Bridge 上で通る | E | M3 | |
 | RW-MSH-N1 | Moshi（Native）: 書き直し版が元と同じ JSON 往復テストを通る | E | M2 | |
-| RW-MSH-N2 | Moshi（Native）: Processor のオプション（moshi.generateProguardRules）が K と同じように効く（候補 CB-8、ADR-167） | E | 任意 | |
+| RW-MSH-N2 | Moshi（Native）: Processor のオプション（moshi.generateProguardRules）が K と同じように効く（候補 CB-8、ADR-169） | E | 任意 | |
 | RW-MSH-N3 | Moshi（Native）: 複数モジュールでモジュールごとに adapter を作り、モジュールをまたぐ入れ子の JSON 往復テストが通る（候補 CB-8） | E | 任意 | |
 | RW-KIN-B1 | kotlin-inject（Bridge）: JVM のサンプルがビルドでき、DI の実行時テストが通る | E | M1 | |
 | RW-KIN-B2 | kotlin-inject（Bridge）: 生成物が KSP2 と一致する | D | M2 | |
@@ -540,6 +540,7 @@ BINC-02・04・05 は M3 から M2 へ前倒しした（ADR-054、G0 項目 3）
 | RW-DAG-N2 | Dagger / Hilt（Native）: 生成物が KSP2 と三者差分テストの基準（XD-05・XD-12）で一致する | D | 任意 | P3 で余力があれば作る |
 | RW-ALL-I1 | 上の各 Processor について、代表的な変更履歴（20 履歴）のあとの増分結果がクリーンビルドと一致する（Native 版・Bridge 版とも。Bridge 版は M3 から M2 へ前倒し、ADR-054） | P | M2 | |
 | RW-ALL-P1 | 各 Processor の Bridge 版で全件処理の時間が KSP2 以下 | B | M2 | Room / Dagger は M3 |
+| RW-ALL-P2 | cream.kt・Moshi・Koin の Native 版で全件処理の時間が KSP2 以下（end-to-end の KSP2 比）（候補 CB-7、ADR-169） | B | 任意 | 設計書 13.3 |
 
 ### 5.21 テストフレームワーク（kct fork、TST）
 
@@ -563,7 +564,7 @@ BINC-02・04・05 は M3 から M2 へ前倒しした（ADR-054、G0 項目 3）
 | CLI-01 | JVM のプロジェクトモデル（JSON）を渡して CLI で生成すると、Gradle の生成物と一致する | D | M2 | |
 | CLI-02 | KMP のプロジェクトモデルでも CLI で生成できる | I | M2 | |
 | CLI-03 | 終了コードと診断の出力形式が仕様どおり | U | M2 | |
-| CLI-04 | 複数の実行単位（KMP の commonMain と jvmMain）を 1 回の呼び出しで生成でき、単位ごとの生成物が Gradle と一致し、モデルの順に出る（候補 CB-9、ADR-167） | D | 任意 | CLI-02 の複数単位版 |
+| CLI-04 | 複数の実行単位（KMP の commonMain と jvmMain）を 1 回の呼び出しで生成でき、単位ごとの生成物が Gradle と一致し、モデルの順に出る（候補 CB-9、ADR-169） | D | 任意 | CLI-02 の複数単位版 |
 | CLI-05 | 複数の実行単位のうち 1 つが失敗しても、ほかの単位は最後まで生成し、終了コードは 1・集計は成功した単位だけを数える（候補 CB-9） | E | 任意 | CLI-03 の複数単位版 |
 | CLI-06 | 同じモデルで続けて流すと 2 回目からは増分になり、ソースの追加が反映され（前回の出力は引き継ぐ）、--force-full で全件に戻せる（候補 CB-9） | E | 任意 | CLI の増分 |
 
@@ -603,6 +604,7 @@ BINC-02・04・05 は M3 から M2 へ前倒しした（ADR-054、G0 項目 3）
 | PERF-08 | no-op ビルドのオーバーヘッドが KSP2 以下 | B | M2 | |
 | PERF-09 | 同じ処理を Native 版で書いたとき、Bridge 版より速い（Bridge のオーバーヘッドを計測して表示） | B | M2 | |
 | PERF-10 | CI で前回の基準より 10% 以上遅くなったら失敗する（退行検出が動いている） | B | M2 | |
+| PERF-11 | Native 版の全件処理（F-LARGE 1,000 ファイル）が KSP2 以下（end-to-end の KSP2 比）（候補 CB-7、ADR-169） | B | 任意 | PERF-09 は Native と Bridge の比較 |
 
 ### 5.26 ドキュメント（DOC）
 
@@ -875,7 +877,7 @@ KSP2 の AA 実装のテスト（対象リビジョンで固定）を取り込�
 | M2 | 234 | 372 |
 | M3 | 67 | 439 |
 
-ほかに「任意」（余力があれば作る。合格ラインに含めない）が 27 件。
+ほかに「任意」（余力があれば作る。合格ラインに含めない）が 29 件。
 
 | 種別 | 件数 |
 |---|---|
@@ -884,9 +886,9 @@ KSP2 の AA 実装のテスト（対象リビジョンで固定）を取り込�
 | E | 143 |
 | D | 198 |
 | P | 12 |
-| B | 13 |
+| B | 15 |
 
-合計 466 件（うち KSPT 166 件）。E2E 系（E / D / P）は 353 件で全体の 75%。
+合計 468 件（うち KSPT 166 件）。E2E 系（E / D / P）は 353 件で全体の 75%。
 
 備考: BRG-07（KSPT）と RW-ALL-P1 は M が分かれるため、最初の M で数えている。
 <!-- summary:end -->

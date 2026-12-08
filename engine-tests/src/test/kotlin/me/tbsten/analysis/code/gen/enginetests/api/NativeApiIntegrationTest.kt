@@ -11,9 +11,6 @@ import io.kotest.matchers.string.shouldStartWith
 import me.tbsten.analysis.code.gen.engine.AnalysisCodegenEngine
 import me.tbsten.analysis.code.gen.enginetests.support.EngineProject
 import me.tbsten.analysis.code.gen.enginetests.support.EngineSourceSet
-import me.tbsten.analysis.code.gen.model.PlatformKind
-import me.tbsten.analysis.code.gen.testing.CodegenDiagnostic
-import java.io.File
 import me.tbsten.analysis.code.gen.enginetests.support.KSP_SERVICE
 import me.tbsten.analysis.code.gen.enginetests.support.NATIVE_SERVICE
 import me.tbsten.analysis.code.gen.enginetests.support.generateOnceProvider
@@ -21,6 +18,7 @@ import me.tbsten.analysis.code.gen.enginetests.support.names
 import me.tbsten.analysis.code.gen.enginetests.support.processorProvider
 import me.tbsten.analysis.code.gen.enginetests.support.runNative
 import me.tbsten.analysis.code.gen.enginetests.support.serviceJar
+import me.tbsten.analysis.code.gen.model.PlatformKind
 import me.tbsten.analysis.code.gen.processor.AnalysisCodegenProcessor
 import me.tbsten.analysis.code.gen.processor.AnalysisCodegenProcessorProvider
 import me.tbsten.analysis.code.gen.processor.AnalysisCodegenRoundContext
@@ -30,7 +28,9 @@ import me.tbsten.analysis.code.gen.testfoundation.IntegrationSpec
 import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import me.tbsten.analysis.code.gen.testfoundation.UnitSpec
+import me.tbsten.analysis.code.gen.testing.CodegenDiagnostic
 import org.jetbrains.kotlin.platform.jvm.isJvm
+import java.io.File
 
 private val M2 = PendingCase(Milestone.M2)
 
@@ -271,7 +271,7 @@ class NativeApiIntegrationTest : IntegrationSpec({
         result.diagnostics.any { it.message.contains(DualKspProvider::class.java.name) } shouldBe true
     }
 
-    // ---- ここから: 候補 CB-10（診断と CodeGenerator の観点別）。M は「任意」（ADR-167） ----
+    // ---- ここから: 候補 CB-10（診断と CodeGenerator の観点別）。M は「任意」（ADR-169） ----
 
     case("API-16", "logger の warn・info・logging は出力されてもビルドは成功し、element を渡すとファイル名と行番号が付く") {
         val result =
@@ -280,7 +280,11 @@ class NativeApiIntegrationTest : IntegrationSpec({
                 native(
                     processorProvider { ctx ->
                         if (ctx.round != 1) return@processorProvider
-                        val cls = ctx.allFiles.single().declarations.single()
+                        val cls =
+                            ctx.allFiles
+                                .single()
+                                .declarations
+                                .single()
                         ctx.logger.warn("WARN-MARK", cls)
                         ctx.logger.info("INFO-MARK", cls)
                         ctx.logger.logging("LOGGING-MARK")
@@ -291,7 +295,8 @@ class NativeApiIntegrationTest : IntegrationSpec({
         result.isSuccess shouldBe true
         result.errors.shouldBeEmpty()
         // 診断（severity と本文）に warn と info が載り、場所（ファイル名と行）は出力の行に付く（ADR-013、API-04 の E2E と同じ書式）
-        result.warnings.map { it.message }.filter { it.endsWith("-MARK") || it.endsWith("-NO-ELEMENT") } shouldBe listOf("WARN-MARK", "WARN-NO-ELEMENT")
+        result.warnings.map { it.message }.filter { it.endsWith("-MARK") || it.endsWith("-NO-ELEMENT") } shouldBe
+            listOf("WARN-MARK", "WARN-NO-ELEMENT")
         result.diagnostics.any { it.severity == CodegenDiagnostic.Severity.Info && it.message == "INFO-MARK" } shouldBe true
         result.diagnostics.any { it.message == "LOGGING-MARK" && it.severity != CodegenDiagnostic.Severity.Error } shouldBe true
         val lines = result.messages.lines()
@@ -344,7 +349,14 @@ class NativeApiIntegrationTest : IntegrationSpec({
             first: List<String>,
             second: List<String>,
         ) = processorProvider { ctx ->
-            val contents = if (ctx.round == 1) first else if (ctx.round == 2) second else emptyList()
+            val contents =
+                if (ctx.round == 1) {
+                    first
+                } else if (ctx.round == 2) {
+                    second
+                } else {
+                    emptyList()
+                }
             contents.forEach { ctx.codeGenerator.generateResource("META-INF/x.txt", Dependencies.all, it.toByteArray()) }
             // ラウンド 2 に進ませるため、ラウンド 1 で別の Kotlin ファイルを 1 つ作る
             if (ctx.round == 1) ctx.codeGenerator.generateKotlin("g", "Next", Dependencies.all, "package g\nobject Next")

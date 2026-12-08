@@ -78,7 +78,7 @@ class RealWorldE2ETest : E2ESpec({
     }
 
     case("RW-MSH-N2", "Moshi（Native）: Processor のオプション（moshi.generateProguardRules）が K と同じように効く") {
-        // 候補 CB-8（ADR-167）。オプションで proguard ルールの生成を止めたサンプルが、K と同じテストを通る
+        // 候補 CB-8（ADR-169）。オプションで proguard ルールの生成を止めたサンプルが、K と同じテストを通る
         val options = RealWorldSample.open("MSH", "options")
         options.shouldPassSameTestsAs(SampleEngine.Native)
         // 止めると proguard ルール（META-INF/proguard/*.pro）は作られず、止めない（既定）サンプルでは作られる
@@ -89,7 +89,7 @@ class RealWorldE2ETest : E2ESpec({
     }
 
     case("RW-MSH-N3", "Moshi（Native）: 複数モジュールでモジュールごとに adapter を作り、モジュールをまたぐ入れ子の JSON 往復テストが通る") {
-        // 候補 CB-8（ADR-167）。:core の Address と :app の Person（Address を持つ）は別のモジュールで、それぞれが自分の adapter を作る
+        // 候補 CB-8（ADR-169）。:core の Address と :app の Person（Address を持つ）は別のモジュールで、それぞれが自分の adapter を作る
         val sample = RealWorldSample.open("MSH", "multi")
         sample.shouldPassSameTestsAs(SampleEngine.Native, module = "app")
         sample.generated(SampleEngine.Native, module = "core").keys.any { it.endsWith("AddressJsonAdapter.kt") } shouldBe true
