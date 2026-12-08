@@ -25,7 +25,7 @@ import shutil
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 ANNOTATIONS = ROOT / "test/fixtures/projects/jvm/src/main/kotlin/me/tbsten/analysis/code/gen/tp/TpAnnotations.kt"
 BUILD_SUPPORT = ROOT / "test/fixtures/projects/build-support"
 DEPS_FILE = ROOT / "test/fixtures/large/deps-300.txt"
