@@ -7,7 +7,7 @@ dokka {
     dokkaSourceSets.configureEach {
         sourceLink {
             localDirectory.set(file("src/main/kotlin"))
-            remoteUrl("https://github.com/TBSten/analysis-code-gen/tree/main/${project.name}/src/main/kotlin")
+            remoteUrl("https://github.com/TBSten/analysis-code-gen/tree/main/modules/${project.name}/src/main/kotlin")
             remoteLineSuffix.set("#L")
         }
     }

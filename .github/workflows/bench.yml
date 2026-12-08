@@ -129,7 +129,7 @@ jobs:
               head -90 "$f"
               echo '```'
             done
-            for f in e2e-tests/build/acg/pending-runs/*.tsv; do
+            for f in test/e2e/build/acg/pending-runs/*.tsv; do
               [ -f "$f" ] || continue
               echo "### $f"
               echo '```'
@@ -168,8 +168,8 @@ jobs:
           name: bench-${{ github.run_id }}
           path: |
             build/acg/bench/**
-            e2e-tests/build/acg/pending-runs/**
-            e2e-tests/build/acg/unexpected-pass/**
+            test/e2e/build/acg/pending-runs/**
+            test/e2e/build/acg/unexpected-pass/**
             **/build/test-results/**/*.xml
           if-no-files-found: ignore
           retention-days: 30

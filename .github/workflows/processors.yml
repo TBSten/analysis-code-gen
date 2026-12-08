@@ -1,10 +1,10 @@
 name: processors
 on:
   pull_request:
-    paths: ["fixtures/processors/**", "scripts/processors.py", ".github/workflows/processors.yml"]
+    paths: ["test/fixtures/processors/**", "scripts/processors.py", ".github/workflows/processors.yml"]
   push:
     branches: [main]
-    paths: ["fixtures/processors/**", "scripts/processors.py", ".github/workflows/processors.yml"]
+    paths: ["test/fixtures/processors/**", "scripts/processors.py", ".github/workflows/processors.yml"]
 jobs:
   check:
     runs-on: ubuntu-latest

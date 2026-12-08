@@ -4,7 +4,7 @@
 // - -Pacg.runPending=true で保留中のケースも中身を実行し、結果を build/acg/pending-runs/ に、予想外に通ったものを build/acg/unexpected-pass/ に書く（夜間の強制実行、ADR-026）
 //   -Pacg.pendingTimeoutSeconds=<秒>（既定 300）で保留ケース 1 件の持ち時間、-Pacg.pendingShard=i/n で保留ケースの分割を決める（ADR-057）
 // OS 別のケース（os = CaseOs.…）は、その OS で動いているときだけ流れる（ADR-089）
-// 適用したモジュールは quality/build.gradle.kts の acgCases にも足すこと
+// 適用したモジュールは test/quality/build.gradle.kts の acgCases にも足すこと
 plugins {
     id("acg.jvm")
 }

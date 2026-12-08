@@ -6,7 +6,7 @@ name: kspt
 on:
   pull_request:
     paths:
-      - "ksp-compatibility-tests/**"
+      - "test/ksp-compat/**"
       - "porting/ksp/**"
       - "gradle/libs.versions.toml"
       - ".github/workflows/kspt.yml"
@@ -67,5 +67,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kspt-reports
-          path: ksp-compatibility-tests/build/test-results/**/*.xml
+          path: test/ksp-compat/build/test-results/**/*.xml
           if-no-files-found: ignore

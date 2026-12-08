@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        提案は quality/case-backlog.md の候補として扱い、マイルストーン達成時か振り返りで取り込みを判断します。
+        提案は test/quality/case-backlog.md の候補として扱い、マイルストーン達成時か振り返りで取り込みを判断します。
         すでに通っているケースが壊れている場合は「不具合」で出してください。
   - type: textarea
     id: case

@@ -75,11 +75,11 @@ jobs:
           python3 scripts/doclint/doc_lint.py --stats > "$RUNNER_TEMP/stats.md" || true
           { echo "## Doc lint"; echo; cat "$RUNNER_TEMP/stats.md"; } >> "$GITHUB_STEP_SUMMARY"
           python3 scripts/doclint/doc_lint.py --format github
-      # quality/test-cases.csv は test-case-inventory.md から生成する。手で直した・再生成し忘れたら落とす（ADR-030）
+      # test/quality/test-cases.csv は test-case-inventory.md から生成する。手で直した・再生成し忘れたら落とす（ADR-030）
       - name: test-cases.csv が一覧から生成されたものか
         run: |
-          python3 quality/scripts/gen_csv.py > /dev/null
-          git diff --exit-code -- quality/
+          python3 test/quality/scripts/gen_csv.py > /dev/null
+          git diff --exit-code -- test/quality/
       # 進捗レポートのコマンド（ACG-30、ADR-032）
       - name: progress_report の自己テスト
         run: python3 scripts/progress/test_progress_report.py
@@ -191,7 +191,7 @@ jobs:
         run: |
           # setsid + nohup: step が終わっても残り、step の終了を待たせない
           setsid nohup python3 scripts/ci/mem_monitor.py 30 > "$RUNNER_TEMP/mem.log" 2>&1 &
-      # 外側の Gradle にもミラーを先に見させる。TestKit の中のビルドには e2e-tests/build.gradle.kts が同じ init script を渡す（ADR-121）
+      # 外側の Gradle にもミラーを先に見させる。TestKit の中のビルドには test/e2e/build.gradle.kts が同じ init script を渡す（ADR-121）
       - name: Maven のミラーの init script（ADR-121）
         run: |
           mkdir -p "$HOME/.gradle/init.d"

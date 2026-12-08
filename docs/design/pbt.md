@@ -1,6 +1,6 @@
 # PBT 基盤（実装者向け）
 
-決定の理由は ADR-022（共有フォルダ `pm/adr/ADR-022-pbt-foundation.md`）。コードは `pbt/`、全体の設計は `quality/pbt-differential-design.md`。
+決定の理由は ADR-022（共有フォルダ `pm/adr/ADR-022-pbt-foundation.md`）。コードは `test/pbt/`、全体の設計は `test/quality/pbt-differential-design.md`。
 
 ## 性質を書く
 

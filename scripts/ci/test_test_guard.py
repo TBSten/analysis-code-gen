@@ -7,8 +7,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_guard as g  # noqa: E402
 
-DIFF = """diff --git a/e2e-tests/src/test/kotlin/A.kt b/e2e-tests/src/test/kotlin/A.kt
-+++ b/e2e-tests/src/test/kotlin/A.kt
+DIFF = """diff --git a/test/e2e/src/test/kotlin/A.kt b/test/e2e/src/test/kotlin/A.kt
++++ b/test/e2e/src/test/kotlin/A.kt
 @@ -10,0 +11,2 @@
 +    xcase("INC-14", "t") { }
 +    case("INC-15", "t", pending = PendingCase(Milestone.M2)) { }
@@ -40,11 +40,11 @@ class DisableTest(unittest.TestCase):
 
     def test_diff_parsing_only_test_sources(self):
         lines = g.added_lines(DIFF)
-        self.assertEqual([(f, n) for f, n, _ in lines], [("e2e-tests/src/test/kotlin/A.kt", 11), ("e2e-tests/src/test/kotlin/A.kt", 12)])
+        self.assertEqual([(f, n) for f, n, _ in lines], [("test/e2e/src/test/kotlin/A.kt", 11), ("test/e2e/src/test/kotlin/A.kt", 12)])
         self.assertEqual(len(g.find_disables(lines)), 1)
 
     def test_test_path(self):
-        for p in ["e2e-tests/src/test/kotlin/A.kt", "x/src/integrationTest/java/B.java", "analysis-code-gen-testing/src/testFixtures/kotlin/C.kt"]:
+        for p in ["test/e2e/src/test/kotlin/A.kt", "x/src/integrationTest/java/B.java", "modules/analysis-code-gen-testing/src/testFixtures/kotlin/C.kt"]:
             self.assertTrue(g.TEST_PATH_RE.search(p), p)
         self.assertFalse(g.TEST_PATH_RE.search("x/src/main/kotlin/A.kt"))
 

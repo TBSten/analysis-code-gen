@@ -322,9 +322,9 @@ class DesignFeatureTest(unittest.TestCase):
 
     def test_feature_map_matches_inventory(self) -> None:
         # 機能マップのケース ID・成果物・証拠の種類が、実際の一覧と合っている（書き間違いで穴が隠れない）
-        cases = pr.read_cases(pr.REPO / "quality/test-cases.csv", pr.REPO / "quality/case-status.csv")
+        cases = pr.read_cases(pr.REPO / "test/quality/test-cases.csv", pr.REPO / "test/quality/case-status.csv")
         ids = {c.id for c in cases}
-        features = pr.read_features(pr.REPO / "quality/design-features.csv")
+        features = pr.read_features(pr.REPO / "test/quality/design-features.csv")
         self.assertGreater(len(features), 50)
         seen = set()
         for f in features:
@@ -340,7 +340,7 @@ class DesignFeatureTest(unittest.TestCase):
         self.assertEqual({f["deliverable"] for f in features}, set(pr.DELIVERABLE_KEYS))
 
     def test_perf_scope_matches_inventory(self) -> None:
-        cases = pr.read_cases(pr.REPO / "quality/test-cases.csv", pr.REPO / "quality/case-status.csv")
+        cases = pr.read_cases(pr.REPO / "test/quality/test-cases.csv", pr.REPO / "test/quality/case-status.csv")
         kinds = {c.id: c.kind for c in cases}
         names = {n for n, _ in pr.DELIVERABLES}
         for name, scope in pr.PERF_SCOPE.items():
@@ -355,7 +355,7 @@ class DesignFeatureTest(unittest.TestCase):
 class CatalogCoverageTest(unittest.TestCase):
     def test_counts_verified_required_values(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            q = Path(tmp) / "quality" / "catalog"
+            q = Path(tmp) / "test" / "quality" / "catalog"
             q.mkdir(parents=True)
             (q / "dimensions.toml").write_text(
                 '[dim."kt.decl"]\ntitle="x"\nscope="all"\nvalues=[{id="class",required=true},{id="object",required=true},{id="data",required=false}]\n'
@@ -425,7 +425,7 @@ class BenchRatioTest(unittest.TestCase):
 
 class DeliverableTest(unittest.TestCase):
     def test_every_inventory_case_has_one_deliverable(self) -> None:
-        cases = pr.read_cases(pr.REPO / "quality/test-cases.csv", pr.REPO / "quality/case-status.csv")
+        cases = pr.read_cases(pr.REPO / "test/quality/test-cases.csv", pr.REPO / "test/quality/case-status.csv")
         self.assertGreater(len(cases), 200)
         missing = [c.id for c in cases if pr.deliverable_of(c.id) is None]
         self.assertEqual(missing, [], "DELIVERABLES に区分を足す")
@@ -442,7 +442,7 @@ class DeliverableTest(unittest.TestCase):
 
 class DesignAreaTest(unittest.TestCase):
     def test_every_inventory_case_has_one_design_area(self) -> None:
-        cases = pr.read_cases(pr.REPO / "quality/test-cases.csv", pr.REPO / "quality/case-status.csv")
+        cases = pr.read_cases(pr.REPO / "test/quality/test-cases.csv", pr.REPO / "test/quality/case-status.csv")
         missing = [c.id for c in cases if pr.design_area_of(c.id) is None]
         self.assertEqual(missing, [], "DESIGN_AREAS に区分を足す")
 

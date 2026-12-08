@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_provenance as cp  # noqa: E402
 
 UP_PATH = "kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/FileCache.kt"
-TARGET = "analysis-code-gen-analysis-engine/src/main/kotlin/example/FileCache.kt"
+TARGET = "modules/analysis-code-gen-analysis-engine/src/main/kotlin/example/FileCache.kt"
 
 UPSTREAM_HEADER = textwrap.dedent("""\
     /*
@@ -201,7 +201,7 @@ class CheckProvenanceTest(unittest.TestCase):
         self.assertRule(self.run_check(), "R4", "Copied.java")
 
     def test_import_of_ksp_api_is_not_a_copy(self) -> None:
-        self.fx.write("analysis-code-gen-ksp-bridge/src/Adapter.kt",
+        self.fx.write("modules/analysis-code-gen-ksp-bridge/src/Adapter.kt",
                       "package example\nimport com.google.devtools.ksp.processing.SymbolProcessor\n")
         self.assertEqual(self.run_check(), [])
 
@@ -237,7 +237,7 @@ class CheckProvenanceTest(unittest.TestCase):
             notice_marker=kotlin-compile-testing
             """))
         self.fx.write("NOTICE", f"Kotlin Symbol Processing (KSP) 2.3.14 kotlin-compile-testing 0.14.0 {self.sha} Apache License\n")
-        target = "analysis-code-gen-testing-kct/src/main/kotlin/example/SourceFile.kt"
+        target = "modules/analysis-code-gen-testing-kct/src/main/kotlin/example/SourceFile.kt"
         up_path = "core/src/main/kotlin/com/tschuchort/compiletesting/SourceFile.kt"
         header = ",".join(cp.PORT_MAP_COLUMNS)
         self.fx.write("porting/kct/port-map.csv", f"{header}\n{up_path},1,,analysis-code-gen-testing-kct,as-is,P1,ported,{target},\n")
@@ -264,7 +264,7 @@ class CheckProvenanceTest(unittest.TestCase):
         self.assertRule(self.run_check(), "R2", "MPL-2.0")
 
     def test_unrecorded_kct_copy(self) -> None:
-        self.fx.write("analysis-code-gen-testing/src/main/kotlin/Copied.kt", "package com.tschuchort.compiletesting\n\nclass X\n")
+        self.fx.write("modules/analysis-code-gen-testing/src/main/kotlin/Copied.kt", "package com.tschuchort.compiletesting\n\nclass X\n")
         self.assertRule(self.run_check(), "R4", "Ported-From 行が無い")
 
     # --- 実リポジトリ ---
