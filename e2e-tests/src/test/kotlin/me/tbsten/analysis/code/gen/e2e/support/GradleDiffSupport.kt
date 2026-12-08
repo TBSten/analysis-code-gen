@@ -194,9 +194,10 @@ internal class GradleLayout private constructor(
                 appendLine("    compilations {")
                 appliedTargets.forEach { t ->
                     appendLine(
+                        // ⭐️ 文の区切りは `; `。空白だけだと `processor(a) processor(b)` が中置の呼び出しになり、2 つ目以降の Processor が登録されない（XD-06 の Gradle の組）
                         "        named(\"${t.dir}\") { ${processorsOn(
                             t,
-                        ).joinToString(" ") { "processor(${GRADLE_PROCESSORS.getValue(it).dep})" }} }",
+                        ).joinToString("; ") { "processor(${GRADLE_PROCESSORS.getValue(it).dep})" }} }",
                     )
                 }
                 appendLine("    }")

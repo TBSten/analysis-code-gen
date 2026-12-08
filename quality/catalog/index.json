@@ -30654,6 +30654,9 @@
    "path": "patterns/kotlin-inject/KIN-O-0002.kt",
    "files": [
     "main/com/example/kin/javax/JavaxComponent.kt"
+   ],
+   "conflicts": [
+    "koin"
    ]
   },
   {

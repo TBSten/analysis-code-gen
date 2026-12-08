@@ -53,6 +53,7 @@ fun Arb.Companion.userProject(set: ProcessorSet): Arb<UserProject> = arbitrary(
 - `EXPECT: error` / `compile-error` のパターンは 1 プロジェクトに 1 個まで。混ぜたら全体の期待結果はそのエラーになる
 - 宣言するパッケージがぶつかるパターンは混ぜない（付け替えはしない。ADR-073）
 - `OPTIONS` があるパターンは、その組を優先して使う。組の違うパターンは混ぜない（ADR-073）。無ければ `Arb<Options>` から引く
+- `CONFLICTS` に挙げた Processor が組に居るとき、ランダム層はそのパターンを使わない（`composesWith`。`verified` は `PROCESSORS` だけで K に通した結果のため。網羅層は `fits` のまま。ADR-172）
 - 縮小（shrinking）はパターン単位、次にファイル単位で外していく
 
 ## パターンの状態と K での確認

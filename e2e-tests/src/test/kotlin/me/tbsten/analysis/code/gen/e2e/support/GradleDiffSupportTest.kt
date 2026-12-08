@@ -83,6 +83,19 @@ class GradleDiffSupportTest : FreeSpec({
         layout.tasks(EngineKind.B) shouldContainExactly listOf("compileKotlinJvm", "analysisCodeGenJsMainCompilation")
     }
 
+    // 毎時 PBT の XD-06 を Gradle で流したときに見つけた（ADR-172）。空白区切りだと `processor(a) processor(b)` が中置の呼び出しになり、B は生成物 0 件で「成功」した
+    "B のビルドスクリプトは、組の Processor を文として区切って登録する" {
+        val input =
+            input(
+                "shared/commonMain/com/example/P.kt" to "package com.example",
+                "shared/jvmMain/com/example/J.kt" to "package com.example",
+            )
+        val ids = listOf(ProcessorId.CRM, ProcessorId.KOI)
+        val layout = GradleLayout.of(input, ids).shouldNotBeNullValue()
+        layout.buildScript(EngineKind.B, ids, emptyMap()) shouldContain
+            "named(\"jvmMain\") { processor(rw.cream.ksp); processor(rw.koin.compiler) }"
+    }
+
     "Gradle の出力からコンパイラのエラーと警告を位置つきで集める" {
         val out =
             """

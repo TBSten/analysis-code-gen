@@ -39,7 +39,7 @@ KNOWN_PROCESSORS = {"*", "cream", "moshi", "koin", "kotlin-inject", "dagger", "r
 SRC_LETTER = {"test": "T", "real": "R", "own": "O"}
 KNOWN_HEADERS = {
     "PATTERN", "TITLE", "PROCESSORS", "EXPECT", "EXPECT_MESSAGE", "OPTIONS", "TAGS",
-    "ORIGIN", "LICENSE", "STATUS", "NOTE",
+    "ORIGIN", "LICENSE", "STATUS", "NOTE", "CONFLICTS",
 }
 SOURCE_SET_PLATFORM = {"jvmMain", "androidMain", "iosMain", "iosArm64Main", "iosX64Main",
                        "iosSimulatorArm64Main", "jsMain", "wasmJsMain", "macosMain", "linuxMain",
@@ -83,6 +83,8 @@ class Pattern:
     license: str = ""
     status: str = "candidate"       # candidate / verified（K で EXPECT どおりと確かめた）/ rejected（K で EXPECT と違った。NOTE に理由）
     note: str = ""
+    # 同じ組に入れると、そちらの Processor が入力を読んで結果が変わる Processor（ADR-172）。K での確認（STATUS）は PROCESSORS だけで行うので、混ぜた組での成否は保証しない
+    conflicts: list[str] = field(default_factory=list)
     files: list[SrcFile] = field(default_factory=list)
     path: Path | None = None
 
@@ -108,6 +110,8 @@ class Pattern:
         if self.license:
             out.append(f"// LICENSE: {self.license}")
         out.append(f"// STATUS: {self.status}")
+        if self.conflicts:
+            out.append(f"// CONFLICTS: {', '.join(self.conflicts)}")
         if self.note:
             out.append(f"// NOTE: {one_line(self.note)}")
         for f in self.files:
@@ -160,7 +164,8 @@ def parse_pattern(path: Path) -> Pattern:
         expect_message=" ".join(headers.get("EXPECT_MESSAGE", [])), options=opts,
         tags=[t for h in headers.get("TAGS", []) for t in split_list(h)],
         origin=headers["ORIGIN"][0], license=" ".join(headers.get("LICENSE", [])),
-        status=headers["STATUS"][0], note=" ".join(headers.get("NOTE", [])), files=files, path=path,
+        status=headers["STATUS"][0], note=" ".join(headers.get("NOTE", [])),
+        conflicts=[c for h in headers.get("CONFLICTS", []) for c in split_list(h)], files=files, path=path,
     )
 
 
@@ -868,6 +873,9 @@ def build(write: bool = True):
         for pr in p.processors:
             if pr not in KNOWN_PROCESSORS:
                 errors.append(f"{p.id}: 未知の Processor 名です: {pr}（{', '.join(sorted(KNOWN_PROCESSORS))}）")
+        for c in p.conflicts:
+            if c not in KNOWN_PROCESSORS - {"*"} or c in p.processors:
+                errors.append(f"{p.id}: CONFLICTS は PROCESSORS に無い既知の Processor 名だけ書けます: {c}")
         if p.expect not in ("ok", "error", "warning", "compile-error"):
             errors.append(f"{p.id}: EXPECT が不正です: {p.expect}")
         if p.status not in ("candidate", "verified", "rejected"):
@@ -893,6 +901,7 @@ def build(write: bool = True):
             "shard": zlib.crc32(p.id.encode()) % SHARDS,
             "path": p.path.relative_to(ROOT).as_posix() if p.path else "",
             "files": [f.path for f in p.files],
+            **({"conflicts": p.conflicts} if p.conflicts else {}),
         })
     gaps = []
     for dname, d in dims.items():
