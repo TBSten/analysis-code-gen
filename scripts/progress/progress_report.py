@@ -583,7 +583,7 @@ def build_report(
 def cmd_report(a: argparse.Namespace) -> int:
     repo = Path(a.repo)
     prev = json.loads(Path(a.prev).read_text(encoding="utf-8")) if a.prev and Path(a.prev).exists() else {}
-    cases = read_cases(repo / "quality/test-cases.csv", repo / "quality/case-status.csv")
+    cases = read_cases(repo / "test/quality/test-cases.csv", repo / "test/quality/case-status.csv")
     runs = load_runs_from_dir(Path(a.runs_dir)) if a.runs_dir else load_runs_from_ref(a.data_ref, repo)
     if INFRA_OVERRIDES.exists():
         runs = apply_infra_overrides(runs, json.loads(INFRA_OVERRIDES.read_text(encoding="utf-8")))
@@ -625,7 +625,7 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("report", help="auto.json を書く")
     r.add_argument("--prev", help="前回の auto.json（マイルストーン・フェーズなどの枠と履歴を引き継ぐ）")
     r.add_argument("--out", required=True)
-    r.add_argument("--repo", default=str(REPO), help="リポジトリのルート（quality/ を読む）")
+    r.add_argument("--repo", default=str(REPO), help="リポジトリのルート（test/quality/ を読む）")
     r.add_argument("--data-ref", default="origin/progress-data", help="実行記録を積んだ branch")
     r.add_argument("--runs-dir", help="data-ref の代わりに実行記録 JSON のディレクトリを読む")
     r.add_argument("--threads", help='[{"name":"スレッド名","hours":2.1}]（hours の合計だけ使う）')

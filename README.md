@@ -21,10 +21,23 @@ Kotlin Analysis API を直接使うコード生成基盤（KSP2 の代替を目�
 | `engine-tests` | テスト | エンジン内部（AA の型）に触れる I / U テスト。CI でだけコンパイルできる（ADR-034） |
 | `pbt` | テスト | PBT 基盤（Arb・縮小・seed・試行数の自動調整、ADR-022） |
 | `differential` | テスト | 三者差分ハーネス（K / B / N・正規化・K 結果キャッシュ、ADR-023） |
-| `test-processors:core` / `:ksp` / `:native` | テスト | テスト用 Processor TP-*（`test-processors/README.md`） |
+| `test-processors:core` / `:ksp` / `:native` | テスト | テスト用 Processor TP-*（`test/processors/README.md`） |
 | `architecture-test` | テスト | katachi によるファイルの置き場所の定義と検査（ADR-041） |
 
 境界は ADR-012〜017 で確定する（設計文書 16 章の案が元）。
+
+## ディレクトリ構成
+
+```text
+analysis-code-gen-*/   製品のモジュール（公開・内部）
+test/                  テスト・検査用のモジュール（Gradle 名との対応は settings.gradle.kts の testModuleDirs）
+  e2e/ engine/ differential/ pbt/ foundation/ quality/ ksp-compat/ bench/ architecture/
+  processors/ real-world-ports/
+fixtures/              フィクスチャ（独立した Gradle ビルド）
+porting/               移植元の固定と出所記録
+build-logic/ gradle/   ビルドの共通設定・バージョン
+scripts/ docs/         CI・検査の script、設計メモと docs サイト
+```
 
 ## ビルド
 

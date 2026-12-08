@@ -1,6 +1,6 @@
 # 入力パターンカタログ（実装者向け）
 
-決定の理由と代替案は ADR-020（共有フォルダ `pm/adr/ADR-020-input-pattern-catalog.md`）。データと script は [`quality/catalog/`](../../quality/catalog/README.md)。三者差分テスト全体の設計は共有フォルダの `quality/pbt-differential-design.md`（2 章・4 章）。
+決定の理由と代替案は ADR-020（共有フォルダ `pm/adr/ADR-020-input-pattern-catalog.md`）。データと script は [`test/quality/catalog/`](../../test/quality/catalog/README.md)。三者差分テスト全体の設計は共有フォルダの `test/quality/pbt-differential-design.md`（2 章・4 章）。
 
 ## 何をするものか
 
@@ -27,14 +27,14 @@ flowchart LR
 | Moshi（MSH） | 135 | 38 | 4 | 177 |
 | Koin（KOI） | 9 | 53 | 14 | 76 |
 
-必須の値 157 個はすべて 1 件以上のパターンで覆った。最新の数字は [coverage.md](../../quality/catalog/coverage.md)。kotlin-inject・Dagger・Room は、オプションが効く専用パターンを自作（③）で持つ（ID 接頭辞 KIN・DAG・ROM、ADR-162。Room 3 は RMT）。取り込む源（①②）はまだ無い。
+必須の値 157 個はすべて 1 件以上のパターンで覆った。最新の数字は [coverage.md](../../test/quality/catalog/coverage.md)。kotlin-inject・Dagger・Room は、オプションが効く専用パターンを自作（③）で持つ（ID 接頭辞 KIN・DAG・ROM、ADR-162。Room 3 は RMT）。取り込む源（①②）はまだ無い。
 
 ## kotest からの使い方
 
 読み込み口は `index.json` だけにする。パターンのソースは `path` から読む。下は PBT 基盤（ACG-40）で作る API の形の決め打ち。
 
 ```kotlin
-val catalog = PatternCatalog.load()                     // quality/catalog/index.json
+val catalog = PatternCatalog.load()                     // test/quality/catalog/index.json
 val usable = catalog.patterns.filter { it.status != Status.Rejected }
 
 // 決定的な網羅層: 1 時間ごとに 24 分割の区画を回す。版ごとの一巡は 版の数 × 24 時間の窓の中に全区画の記録がそろうこと（ADR-055・158）
@@ -71,7 +71,7 @@ fun Arb.Companion.userProject(set: ProcessorSet): Arb<UserProject> = arbitrary(
 
 ```sh
 ./gradlew :e2e-tests:verifyCatalog -Pacg.catalog.out=/tmp/k.tsv      # 全パターンを K で動かす（約 8 分。止まっても同じコマンドで続きから）
-python3 quality/catalog/scripts/catalog.py apply-k /tmp/k.tsv           # verified / rejected と NOTE を書き、index を作り直す
+python3 test/quality/catalog/scripts/catalog.py apply-k /tmp/k.tsv           # verified / rejected と NOTE を書き、index を作り直す
 ```
 
 - 判定は XD-02 のアサーションと同じ（`ok`・`warning` はビルドが通る、`error`・`compile-error` は失敗して `EXPECT_MESSAGE` を含む）。入力も XD-02 と同じ `toDiffInput` で作る

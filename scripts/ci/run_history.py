@@ -106,7 +106,7 @@ def cmd_record(args: argparse.Namespace) -> int:
 
 
 def read_timing(d: Path) -> dict[str, int]:
-    """TimingStore（pbt/run/Stores.kt）の `<名前>\\t1 試行の ns\\t累計試行数\\t...` から累計試行数を読む。"""
+    """TimingStore（test/pbt/run/Stores.kt）の `<名前>\\t1 試行の ns\\t累計試行数\\t...` から累計試行数を読む。"""
     samples: dict[str, int] = {}
     for f in sorted(d.glob("*.tsv")) if d.is_dir() else []:
         cols = f.read_text(encoding="utf-8").strip().split("\t")

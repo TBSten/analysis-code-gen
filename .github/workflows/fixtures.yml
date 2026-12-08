@@ -6,7 +6,7 @@ on:
   pull_request:
     paths: &paths
       - "fixtures/**"
-      - "test-processors/**"
+      - "test/processors/**"
       - "gradle/**"
       - "build-logic/**"
       - "settings.gradle.kts"

@@ -1,6 +1,6 @@
 # 三者差分ハーネス（実装者向け）
 
-決定の理由と代替案は ADR-023（共有フォルダ `pm/adr/ADR-023-differential-harness.md`）、全体の設計は [`quality/pbt-differential-design.md`](../../quality/pbt-differential-design.md)。コードは内部モジュール `:differential`。
+決定の理由と代替案は ADR-023（共有フォルダ `pm/adr/ADR-023-differential-harness.md`）、全体の設計は [`test/quality/pbt-differential-design.md`](../../test/quality/pbt-differential-design.md)。コードは内部モジュール `:differential`。
 
 ## 使い方
 

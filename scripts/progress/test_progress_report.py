@@ -312,7 +312,7 @@ class BenchRatioTest(unittest.TestCase):
 
 class DeliverableTest(unittest.TestCase):
     def test_every_inventory_case_has_one_deliverable(self) -> None:
-        cases = pr.read_cases(pr.REPO / "quality/test-cases.csv", pr.REPO / "quality/case-status.csv")
+        cases = pr.read_cases(pr.REPO / "test/quality/test-cases.csv", pr.REPO / "test/quality/case-status.csv")
         self.assertGreater(len(cases), 200)
         missing = [c.id for c in cases if pr.deliverable_of(c.id) is None]
         self.assertEqual(missing, [], "DELIVERABLES に区分を足す")
@@ -329,7 +329,7 @@ class DeliverableTest(unittest.TestCase):
 
 class DesignAreaTest(unittest.TestCase):
     def test_every_inventory_case_has_one_design_area(self) -> None:
-        cases = pr.read_cases(pr.REPO / "quality/test-cases.csv", pr.REPO / "quality/case-status.csv")
+        cases = pr.read_cases(pr.REPO / "test/quality/test-cases.csv", pr.REPO / "test/quality/case-status.csv")
         missing = [c.id for c in cases if pr.design_area_of(c.id) is None]
         self.assertEqual(missing, [], "DESIGN_AREAS に区分を足す")
 

@@ -147,7 +147,7 @@ jobs:
       - name: メモリの記録を始める（ACG-86）
         run: |
           setsid nohup python3 scripts/ci/mem_monitor.py 30 > "$RUNNER_TEMP/mem.log" 2>&1 &
-      # 外側の Gradle にもミラーを先に見させる。TestKit の中のビルドには e2e-tests/build.gradle.kts が同じ init script を渡す（ADR-121・136）
+      # 外側の Gradle にもミラーを先に見させる。TestKit の中のビルドには test/e2e/build.gradle.kts が同じ init script を渡す（ADR-121・136）
       - name: Maven のミラーの init script（ADR-136）
         shell: bash
         run: |
@@ -201,7 +201,7 @@ jobs:
       # 同じタスクをもう一度流すと前の結果の XML が消えるので、先に退避する
       - name: 結果を退避
         if: always()
-        run: mkdir -p mac-results/os && cp -R e2e-tests/build/test-results/. mac-results/os/ || true
+        run: mkdir -p mac-results/os && cp -R test/e2e/build/test-results/. mac-results/os/ || true
       - name: KMP の E2E（Apple ターゲットを含む）を流す
         if: always()
         # ⭐️ 保留中の KMP-06・KMP-18（mac が要る）も流して結果を残す。通れば保留を外せる（保留の失敗は job を落とさない）
@@ -213,8 +213,8 @@ jobs:
           path: |
             **/build/test-results/**/*.xml
             mac-results/**/*.xml
-            e2e-tests/build/acg/pending-runs/**
-            e2e-tests/build/acg/unexpected-pass/**
+            test/e2e/build/acg/pending-runs/**
+            test/e2e/build/acg/unexpected-pass/**
           if-no-files-found: ignore
           retention-days: 30
 

@@ -48,19 +48,19 @@ and porting/kct/patches/.
 Third-party test data
 ------------------------------------------------------------------------
 
-The input pattern catalog under quality/catalog/patterns/ (files named
+The input pattern catalog under test/quality/catalog/patterns/ (files named
 *-T-*.kt and *-R-*.kt) contains test inputs and source excerpts copied from
 third-party projects licensed under the Apache License, Version 2.0 or the
 MIT License. They are used only as test data and are not part of any
 published artifact. Each file names its upstream repository, path, commit and
 license in its ORIGIN and LICENSE header lines and keeps any copyright notice
 the original file had. The list of upstream projects is in
-quality/catalog/THIRD_PARTY.md and their license texts are in
-quality/catalog/licenses/.
+test/quality/catalog/THIRD_PARTY.md and their license texts are in
+test/quality/catalog/licenses/.
 
 ------------------------------------------------------------------------
 
-The real-world-ports/cream module (an internal test module, not published)
+The test/real-world-ports/cream module (an internal test module, not published)
 is a rewrite of cream.kt for the analysisCodeGen Native API,
 https://github.com/TBSten/cream
   Copyright cream.kt contributors
@@ -68,14 +68,14 @@ https://github.com/TBSten/cream
   Written with reference to tag v0.10.0 (commit 2162ec8d5261e3cb047de6825545f589102caab5).
   The code generation layer (cream-ksp/.../{core,feature,options,util} and
   ProcessContext.kt) is copied with only its package name and imports changed,
-  under real-world-ports/cream/src/main/kotlin/me/tbsten/analysis/code/gen/port/cream/;
+  under test/real-world-ports/cream/src/main/kotlin/me/tbsten/analysis/code/gen/port/cream/;
   each copied file carries a "Ported-From:" line. The rest (the entry point and
   the part that reads Kotlin declarations) is written for the Analysis API;
   the referenced upstream paths are listed in porting/cream/port-map.csv.
 
 ------------------------------------------------------------------------
 
-The real-world-ports/moshi module (an internal test module, not published)
+The test/real-world-ports/moshi module (an internal test module, not published)
 is a rewrite of the Moshi Kotlin codegen (moshi-kotlin-codegen) for the
 analysisCodeGen Native API, https://github.com/square/moshi
   Copyright Square, Inc.
@@ -83,7 +83,7 @@ analysisCodeGen Native API, https://github.com/square/moshi
   Written with reference to tag 1.15.2 (commit 7f957b18ea123b7bb2ffc9d3c079e680eecf15e1).
   The code generation layer (moshi-kotlin-codegen/.../codegen/api/*) is copied
   with only its package name changed, under
-  real-world-ports/moshi/src/main/kotlin/me/tbsten/analysis/code/gen/port/moshi/api/;
+  test/real-world-ports/moshi/src/main/kotlin/me/tbsten/analysis/code/gen/port/moshi/api/;
   each copied file keeps its upstream header and a "Ported-From:" line. The
   rest (the part that reads Kotlin declarations) is rewritten for the Analysis
   API; the referenced upstream paths are listed in porting/moshi/port-map.csv
@@ -91,7 +91,7 @@ analysisCodeGen Native API, https://github.com/square/moshi
 
 ------------------------------------------------------------------------
 
-The real-world-ports/koin module (an internal test module, not published)
+The test/real-world-ports/koin module (an internal test module, not published)
 contains code adapted from the Koin Annotations KSP compiler (koin-ksp-compiler),
 https://github.com/InsertKoinIO/koin-annotations
   Copyright 2017-present the original author or authors (Koin Annotations contributors).
@@ -103,7 +103,7 @@ https://github.com/InsertKoinIO/koin-annotations
 
 ------------------------------------------------------------------------
 
-The real-world-ports/dagger module (an internal test module, not published)
+The test/real-world-ports/dagger module (an internal test module, not published)
 is a rewrite of the Dagger compiler (dagger-compiler) for the
 analysisCodeGen Native API, https://github.com/google/dagger
   Copyright The Dagger Authors
@@ -115,7 +115,7 @@ analysisCodeGen Native API, https://github.com/google/dagger
 
 ------------------------------------------------------------------------
 
-The real-world-ports/kotlin-inject module (an internal test module, not published)
+The test/real-world-ports/kotlin-inject module (an internal test module, not published)
 is a rewrite of the kotlin-inject KSP compiler for the analysisCodeGen Native API,
 https://github.com/evant/kotlin-inject
   Copyright kotlin-inject contributors
@@ -123,7 +123,7 @@ https://github.com/evant/kotlin-inject
   Written with reference to tag v0.9.0 (commit 5314482de3c7a12369daf8384a3a5a3894a72313).
   The code generation layer (kotlin-inject-compiler/core and ast/core) is copied
   with only its package name and imports changed, under
-  real-world-ports/kotlin-inject/src/main/kotlin/me/tbsten/analysis/code/gen/port/kotlininject/{core,ast}/;
+  test/real-world-ports/kotlin-inject/src/main/kotlin/me/tbsten/analysis/code/gen/port/kotlininject/{core,ast}/;
   each copied file carries a "Ported-From:" line. The rest (the entry point and
   the part that reads Kotlin declarations and types) is rewritten for the Analysis
   API; the referenced upstream paths are listed in porting/kotlin-inject/port-map.csv.

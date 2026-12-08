@@ -1,4 +1,4 @@
-// テスト用 Processor（TP-*）が読むアノテーション。正は test-processors/core の TpAnnotationsSource（ADR-027）
+// テスト用 Processor（TP-*）が読むアノテーション。正は test/processors/core の TpAnnotationsSource（ADR-027）
 package me.tbsten.analysis.code.gen.tp
 
 /** TP-Mapper: プライマリコンストラクタの val / var から `<Class>Mapper` を作る。 */
