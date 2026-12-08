@@ -245,6 +245,17 @@ class CorrectnessTest(unittest.TestCase):
         self.assertEqual(self.score((4, 4), (2, 2), (20, 20)), 9.0)  # PBT が 24 時間緑でない
         self.assertEqual(self.score((4, 4), (2, 2), (20, 20), pbt=True, bench=3), 10.0)
 
+    def test_no_cliff_between_stages(self) -> None:
+        # M2 が 1 件欠けても、M3 が全部通っていれば M3 の点が M2 の通過率を掛けて入る（以前は 5.0 未満に固定。ADR-166）
+        self.assertEqual(self.score((9, 9), (15, 16), (6, 6), pbt=True), 8.62)
+        # 満点は全段 100% と定期 PBT 緑のときだけ。1 件欠ければ 10.0 にならない
+        self.assertLess(self.score((9, 9), (15, 16), (6, 6), pbt=True), 9.0)
+        # M1 が欠ければ M2・M3 は M1 の通過率で割り引かれる
+        self.assertLess(self.score((8, 9), (16, 16), (6, 6), pbt=True), 8.0)
+        # 単調: 通るケースが増えて点が下がらない
+        for a in range(0, 16):
+            self.assertLessEqual(self.score((9, 9), (a, 16), (6, 6)), self.score((9, 9), (a + 1, 16), (6, 6)))
+
     def test_nothing_enabled_is_zero(self) -> None:
         self.assertEqual(pr.correctness([case("A-01", status="pending")], {"A-01": "pending"}, True), 0.0)
 
@@ -254,6 +265,108 @@ class CorrectnessTest(unittest.TestCase):
         self.assertEqual(pr.performance(5, [1.0, 1.0, 1.0]), 4.0)
         self.assertEqual(pr.performance(5, [0.5] * 10), 10.0)
         self.assertAlmostEqual(pr.performance(5, [0.5] * 9 + [1.2]), 8.0)
+
+
+class ScopedPerformanceTest(unittest.TestCase):
+    def test_not_applicable_deliverable(self) -> None:
+        self.assertEqual(pr.scoped_performance("Processor 向け API", 10.0, {"PERF-01": 0.5}, {}), (None, None))
+
+    def test_flaky_measured_case_caps_the_score(self) -> None:
+        # PERF-01〜10・MEM-02/03 のうち 2 件が flaky なら、速くても 10/12 → 8.3（flaky が満点に混ざらない）
+        ids = [f"PERF-{i:02d}" for i in range(1, 11)] + ["MEM-02", "MEM-03"]
+        state = {i: "passing" for i in ids}
+        state["MEM-03"] = state["PERF-05"] = "flaky"
+        ratios = {f"PERF-0{i}": 0.8 for i in range(1, 9)}
+        score, detail = pr.scoped_performance("解析・コード生成エンジン", 10.0, ratios, state)
+        self.assertAlmostEqual(score, 10 * 10 / 12, places=3)
+        self.assertEqual(detail["gate"]["passed"], 10)
+        self.assertEqual({x["id"] for x in detail["gate"]["notPassing"]}, {"MEM-03", "PERF-05"})
+        # すべて通っていれば満点
+        state = {i: "passing" for i in ids}
+        self.assertEqual(pr.scoped_performance("解析・コード生成エンジン", 10.0, ratios, state)[0], 10.0)
+
+    def test_no_ksp2_ratio_stops_at_eight(self) -> None:
+        score, detail = pr.scoped_performance("既存 Processor 移植 (Rewrite)", 10.0, {}, {"PERF-09": "passing"})
+        self.assertEqual(score, 8.0)
+        self.assertIn("測っていない", detail["note"])
+
+    def test_correctness_below_three_has_no_performance(self) -> None:
+        self.assertEqual(pr.scoped_performance("KSP Bridge", 2.0, {"PERF-03": 0.5}, {"PERF-03": "passing"})[0], 0.0)
+
+
+class DesignFeatureTest(unittest.TestCase):
+    CASES = [case("A-01", kind="E"), case("A-02", kind="D"), case("RW-X-B1", kind="E"), case("A-03", kind="E")]
+
+    def status(self, spec: str, tiers: str, want: int, st: dict[str, str]) -> dict:
+        by_id = {c.id: c for c in self.CASES}
+        return pr.feature_status({"id": "FT-T", "chapter": "x", "feature": "t", "cases": spec, "tiers": tiers, "want_cases": str(want)}, by_id, st)
+
+    def test_tiers_and_thin(self) -> None:
+        all_pass = {c.id: "passing" for c in self.CASES}
+        self.assertEqual(self.status("A-01 A-02", "e+d", 2, all_pass)["score"], 1.0)
+        # 差分のケースが通っていなければ、例示だけで半分
+        self.assertEqual(self.status("A-01 A-02", "e+d", 2, {**all_pass, "A-02": "flaky"})["score"], 0.5)
+        # 実用 Processor のケースが定義に無い → 定義なしとして穴に出る
+        got = self.status("A-01", "e+r", 1, all_pass)
+        self.assertEqual(got["score"], 0.5)
+        self.assertIn("「実用 Processor」のケース未定義", got["gap"])
+        # 望ましい数より薄い
+        thin = self.status("A-01", "e", 4, all_pass)
+        self.assertEqual(thin["score"], 0.25)
+        self.assertTrue(any("薄い" in g for g in thin["gap"]))
+        # ケース 0 件は「ケース未定義」で 0
+        self.assertEqual(self.status("", "b", 1, all_pass)["gap"][0], "ケース未定義")
+
+    def test_glob_expands_prefix(self) -> None:
+        self.assertEqual(pr.expand_cases("A-01 KSPT-*", ["A-01", "KSPT-X", "KSPT-Y", "B-01"]), ["A-01", "KSPT-X", "KSPT-Y"])
+
+    def test_feature_map_matches_inventory(self) -> None:
+        # 機能マップのケース ID・成果物・証拠の種類が、実際の一覧と合っている（書き間違いで穴が隠れない）
+        cases = pr.read_cases(pr.REPO / "quality/test-cases.csv", pr.REPO / "quality/case-status.csv")
+        ids = {c.id for c in cases}
+        features = pr.read_features(pr.REPO / "quality/design-features.csv")
+        self.assertGreater(len(features), 50)
+        seen = set()
+        for f in features:
+            self.assertNotIn(f["id"], seen)
+            seen.add(f["id"])
+            self.assertIn(f["deliverable"], pr.DELIVERABLE_KEYS, f["id"])
+            for t in f["tiers"].split("+"):
+                self.assertIn(t, pr.FEATURE_TIERS, f["id"])
+            for i in pr.expand_cases(f["cases"], sorted(ids)):
+                self.assertIn(i, ids, f"{f['id']}: 一覧に無いケース {i}")
+            self.assertGreaterEqual(int(f["want_cases"]), 1, f["id"])
+        # すべての成果物に 1 つ以上の機能がある
+        self.assertEqual({f["deliverable"] for f in features}, set(pr.DELIVERABLE_KEYS))
+
+    def test_perf_scope_matches_inventory(self) -> None:
+        cases = pr.read_cases(pr.REPO / "quality/test-cases.csv", pr.REPO / "quality/case-status.csv")
+        kinds = {c.id: c.kind for c in cases}
+        names = {n for n, _ in pr.DELIVERABLES}
+        for name, scope in pr.PERF_SCOPE.items():
+            self.assertIn(name, names)
+            for i in scope["gate"]:
+                self.assertEqual(kinds.get(i), "B", f"{name}: {i} は種別 B のケースでない")
+            for i in scope["ratio"]:
+                self.assertIn(i, scope["gate"])
+                self.assertIn(i, pr.BENCH_KSP2_CASES)
+
+
+class CatalogCoverageTest(unittest.TestCase):
+    def test_counts_verified_required_values(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            q = Path(tmp) / "quality" / "catalog"
+            q.mkdir(parents=True)
+            (q / "dimensions.toml").write_text(
+                '[dim."kt.decl"]\ntitle="x"\nscope="all"\nvalues=[{id="class",required=true},{id="object",required=true},{id="data",required=false}]\n'
+                '[dim."room.feature"]\ntitle="y"\nscope="room"\nvalues=[{id="Dao",required=true}]\n', encoding="utf-8")
+            (q / "index.json").write_text(json.dumps({"schema": 1, "patterns": [
+                {"id": "A", "status": "verified", "tags": ["kt.decl=class"]},
+                {"id": "B", "status": "candidate", "tags": ["kt.decl=object", "room.feature=Dao"]}]}), encoding="utf-8")
+            got = pr.catalog_coverage(Path(tmp))
+        self.assertEqual((got["all"]["covered"], got["all"]["total"]), (1, 2))  # candidate は数えない
+        self.assertEqual(got["all"]["missing"], ["kt.decl=object"])
+        self.assertEqual((got["room"]["covered"], got["room"]["total"]), (0, 1))
 
 
 class BenchRatioTest(unittest.TestCase):
@@ -420,8 +533,13 @@ class ReportTest(unittest.TestCase):
         det = api["detail"]
         self.assertEqual(det["correct"]["m1"]["total"], 2)
         self.assertIn("M1", det["correct"]["limit"])
-        self.assertEqual(det["perf"]["bench"], 0)
-        self.assertIn("0.0 点", det["perf"]["note"])
+        # API には性能の測定が無い（対象外）。states には B を含めず、B は measured に分ける（ADR-166）
+        self.assertFalse(det["perf"]["applicable"])
+        self.assertTrue(api["pNA"])
+        self.assertEqual(det["measured"], {"passed": 0, "total": 0, "states": det["measured"]["states"], "notPassing": []})
+        # 性能の対象の成果物（エンジン）は、ベンチが無ければ 0.0 点
+        eng = next(d for d in out["deliverables"] if d["name"] == "解析・コード生成エンジン")
+        self.assertEqual(eng["p"], 0.0)
 
     def test_previous_milestones_for_diff(self) -> None:
         # マイルストーンの通過数の差分用。前回の passed / total だけを持ち、予定の値は持たない
