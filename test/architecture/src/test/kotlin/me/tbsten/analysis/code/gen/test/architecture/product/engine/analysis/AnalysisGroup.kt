@@ -17,7 +17,7 @@ fun DeclarationContainerScope.analysisGroup() = "Analysis".group {
 
     "AnalysisEngine".role {
         summary = "AA Standalone の環境構築・Module Graph・無効化（ADR-011）"
-        layout { mainKotlin("analysis-code-gen-analysis-engine", "analysis") / "*".ktFile() }
+        layout { mainKotlin("modules/analysis-code-gen-analysis-engine", "analysis") / "*".ktFile() }
         "ラウンド制御（processing-engine）を知らない".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
@@ -35,6 +35,6 @@ fun DeclarationContainerScope.analysisGroup() = "Analysis".group {
     }
     "AnalysisEngineCoroutinesShim".role {
         summary = "IntelliJ Platform が JetBrains 版 kotlinx-coroutines にだけある前提で呼ぶクラスの代替（ADR-060）"
-        layout { "analysis-code-gen-analysis-engine/src/main/kotlin/kotlinx/coroutines/internal/intellij" / "IntellijCoroutines".ktFile() }
+        layout { "modules/analysis-code-gen-analysis-engine/src/main/kotlin/kotlinx/coroutines/internal/intellij" / "IntellijCoroutines".ktFile() }
     }
 }

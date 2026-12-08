@@ -7,8 +7,8 @@ import me.tbsten.katachi.ExperimentalKatachiApi
 import me.tbsten.katachi.dsl.DeclarationContainerScope
 import me.tbsten.katachi.dsl.kotlin.ktFile
 
-/** 実用 Processor のサンプル（fixtures/real-world/<Processor>/<サンプル>、ADR-037） */
-private const val REAL_WORLD_SAMPLES = "fixtures/real-world/*/*"
+/** 実用 Processor のサンプル（test/fixtures/real-world/<Processor>/<サンプル>、ADR-037） */
+private const val REAL_WORLD_SAMPLES = "test/fixtures/real-world/*/*"
 
 fun DeclarationContainerScope.realWorldSampleGroup() = "RealWorldSample".group {
     summary = "実用 Processor（ADR-019）のサンプル。RW の E2E が K・B・N で同じ実行時テストを流す独立したビルド（ADR-037）"

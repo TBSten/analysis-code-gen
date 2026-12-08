@@ -29,12 +29,11 @@ Kotlin Analysis API を直接使うコード生成基盤（KSP2 の代替を目�
 ## ディレクトリ構成
 
 ```text
-analysis-code-gen-*/   製品のモジュール（公開・内部）
+modules/               製品のモジュール analysis-code-gen-*（公開・内部）
 test/                  テスト・検査用のモジュール（Gradle 名との対応は settings.gradle.kts の testModuleDirs）
   e2e/ engine/ differential/ pbt/ foundation/ quality/ ksp-compat/ bench/ architecture/
-  processors/ real-world-ports/
-fixtures/              フィクスチャ（独立した Gradle ビルド）
-porting/               移植元の固定と出所記録
+  processors/ real-world-ports/ fixtures/（フィクスチャ。独立した Gradle ビルド）
+test/porting/               移植元の固定と出所記録
 build-logic/ gradle/   ビルドの共通設定・バージョン
 scripts/ docs/         CI・検査の script、設計メモと docs サイト
 ```

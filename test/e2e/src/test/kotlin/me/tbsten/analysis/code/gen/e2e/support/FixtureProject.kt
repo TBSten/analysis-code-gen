@@ -6,7 +6,7 @@ import java.io.File
 import java.nio.file.Files
 
 /**
- * 共通フィクスチャ F-*（`fixtures/projects/<name>`）を一時ディレクトリへ複製して、TestKit でビルドする（ADR-027・032）。
+ * 共通フィクスチャ F-*（`test/fixtures/projects/<name>`）を一時ディレクトリへ複製して、TestKit でビルドする（ADR-027・032）。
  *
  * ```
  * val p = fixtureProject(Fixture.JVM)
@@ -124,7 +124,7 @@ class GeneratedDir(val root: File) {
             }.map { it.substringAfterLast('/').substringBeforeLast('.') }
 }
 
-/** F-* の名前と置き場（`fixtures/README.md`）。 */
+/** F-* の名前と置き場（`test/fixtures/README.md`）。 */
 enum class Fixture(val dirName: String) {
     JVM("jvm"),
     JVM_MULTI("jvm-multi"),
@@ -182,10 +182,10 @@ fun emptyProject(
 
 /** テスト用 Processor のアノテーション（F-JVM に置いてあるものと同じ）。 */
 fun tpAnnotationsSource(): String =
-    E2EEnvironment.repoRoot.resolve("fixtures/projects/jvm/src/main/kotlin/me/tbsten/analysis/code/gen/tp/TpAnnotations.kt").readText()
+    E2EEnvironment.repoRoot.resolve("test/fixtures/projects/jvm/src/main/kotlin/me/tbsten/analysis/code/gen/tp/TpAnnotations.kt").readText()
 
 private fun copyFixture(name: String): FixtureProject {
-    val source = E2EEnvironment.repoRoot.resolve("fixtures/projects/$name")
+    val source = E2EEnvironment.repoRoot.resolve("test/fixtures/projects/$name")
     check(source.resolve("settings.gradle.kts").isFile) { "フィクスチャ $name が無い: $source" }
     // macOS の /var は /private/var への symlink。Gradle は実パスで報告するので、実パスで作って期待値と揃える
     val root = Files.createTempDirectory("acg-e2e").toRealPath().toFile()
@@ -201,7 +201,7 @@ private fun copyFixture(name: String): FixtureProject {
 }
 
 private fun copyBuildSupport(root: File) {
-    val buildSupport = E2EEnvironment.repoRoot.resolve("fixtures/projects/build-support")
+    val buildSupport = E2EEnvironment.repoRoot.resolve("test/fixtures/projects/build-support")
     buildSupport.copyRecursively(root.resolve("build-support")) { _, e -> throw e }
     root
         .resolve("build-support")
@@ -225,7 +225,7 @@ object E2EEnvironment {
     /** リポジトリのルート。system property `acg.repoRoot`（無ければ作業ディレクトリから上へたどる）。 */
     val repoRoot: File by lazy {
         System.getProperty("acg.repoRoot")?.let(::File)
-            ?: generateSequence(File("").absoluteFile) { it.parentFile }.first { it.resolve("fixtures/projects/build-support").isDirectory }
+            ?: generateSequence(File("").absoluteFile) { it.parentFile }.first { it.resolve("test/fixtures/projects/build-support").isDirectory }
     }
 
     /** フィクスチャの Kotlin（ADR-011）。null なら catalog の版。 */

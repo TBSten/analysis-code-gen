@@ -3,7 +3,7 @@ package me.tbsten.analysis.code.gen.e2e.support
 import java.io.File
 
 /**
- * docs のコード例の出所（fixtures/docs/<ページ>、ADR-031）を、公開前の手元の成果物でビルドするための init script（ACG-67、ADR-066）。
+ * docs のコード例の出所（test/fixtures/docs/<ページ>、ADR-031）を、公開前の手元の成果物でビルドするための init script（ACG-67、ADR-066）。
  *
  * 出所は利用者が書くとおりの形（公開版 `0.1.0`・Maven Central）のまま保つ。ページの例と一字一句一致させるため、
  * テスト用のリポジトリや版をフィクスチャ側には書かない。代わりにこの init script が次を足す:

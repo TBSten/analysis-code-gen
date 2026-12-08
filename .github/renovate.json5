@@ -8,7 +8,7 @@
   schedule: ['after 9am and before 11pm'],
   labels: ['dependencies'],
   prConcurrentLimit: 5,
-  ignorePaths: ['fixtures/**', 'porting/**'],
+  ignorePaths: ['test/fixtures/**', 'porting/**'],
   packageRules: [
     {
       // Kotlin は gradle/kotlin-versions.txt と毎朝の上流リリース確認で管理する（ADR-008 / ADR-011）

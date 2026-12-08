@@ -7,5 +7,5 @@ plugins {
 tasks.test {
     // TpAnnotationsSourceTest がフィクスチャのコピーを読む
     systemProperty("acg.repoRoot", rootProject.layout.projectDirectory.asFile.absolutePath)
-    inputs.files(rootProject.fileTree("fixtures/projects") { include("**/TpAnnotations.kt") }).withPropertyName("tpAnnotationCopies")
+    inputs.files(rootProject.fileTree("test/fixtures/projects") { include("**/TpAnnotations.kt") }).withPropertyName("tpAnnotationCopies")
 }

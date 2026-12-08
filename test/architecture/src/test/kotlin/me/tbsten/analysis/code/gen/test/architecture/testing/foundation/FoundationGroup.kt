@@ -58,7 +58,7 @@ fun DeclarationContainerScope.foundationGroup() = "Foundation".group {
     "ModuleTest".role {
         summary = "基盤・テスト補助のモジュール自身の単体テスト（ケース ID を持たない素の FreeSpec を含む）"
         layout {
-            testKotlin("analysis-code-gen-testing", "testing") / "**" / "*Test".ktFile()
+            testKotlin("modules/analysis-code-gen-testing", "testing") / "**" / "*Test".ktFile()
             testKotlin("test/foundation", "testfoundation") / "**" / "*Test".ktFile()
             testKotlin("test/pbt", "pbt") / "**" / "*Test".ktFile()
             testKotlin("test/differential", "differential") / "*Test".ktFile()
@@ -68,7 +68,7 @@ fun DeclarationContainerScope.foundationGroup() = "Foundation".group {
     "ModuleTestInput".role {
         summary = "単体テストが読む入力（テスト用の Processor・入力の組・サンプルの spec）"
         layout {
-            testKotlin("analysis-code-gen-testing", "testing") / "*Provider".ktFile()
+            testKotlin("modules/analysis-code-gen-testing", "testing") / "*Provider".ktFile()
             testKotlin("test/differential", "differential") / "*Inputs".ktFile()
             testKotlin("test/foundation", "testfoundation") / "Samples".ktFile()
         }

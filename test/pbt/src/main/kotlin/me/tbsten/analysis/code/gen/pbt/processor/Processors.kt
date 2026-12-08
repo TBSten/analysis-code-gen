@@ -6,7 +6,7 @@ import io.kotest.property.arbitrary.arbitrary
 import io.kotest.property.exhaustive.exhaustive
 
 /**
- * 対象 Processor（ADR-019 の `fixtures/processors/processors.toml` と同じ ID）。
+ * 対象 Processor（ADR-019 の `test/fixtures/processors/processors.toml` と同じ ID）。
  * @property kmp commonMain などで使えるか
  * @property native Native 移植版を作るか（REQUIRED は合格ラインに入る）
  */

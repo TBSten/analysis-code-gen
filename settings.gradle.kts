@@ -115,6 +115,11 @@ val testModuleDirs = mapOf(
 )
 testModuleDirs.forEach { (path, dir) -> project(path).projectDir = file("test/$dir") }
 
+// 製品のモジュール（analysis-code-gen-*）は modules/ の下に、モジュール名と同じディレクトリ名で置く（ADR-168）
+rootProject.children
+    .filter { it.name.startsWith("analysis-code-gen-") }
+    .forEach { it.projectDir = file("modules/${it.name}") }
+
 rootProject.children.forEach { module ->
     check(module.name.startsWith("analysis-code-gen-") || module.name in internalOnlyModules) {
         "モジュール ${module.path} の名前は analysis-code-gen- で始める（内部専用なら settings.gradle.kts の internalOnlyModules に足す。ADR-042）"

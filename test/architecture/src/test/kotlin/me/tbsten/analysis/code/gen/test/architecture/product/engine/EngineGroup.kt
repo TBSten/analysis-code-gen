@@ -20,7 +20,7 @@ fun DeclarationContainerScope.engineGroup() = "Engine".group {
 
     "ProjectModel".role {
         summary = "Gradle・AA に依存しないプロジェクトモデル。JSON で直列化でき、CLI の入力にもなる"
-        layout { mainKotlin("analysis-code-gen-project-model", "model") / "*".ktFile() }
+        layout { mainKotlin("modules/analysis-code-gen-project-model", "model") / "*".ktFile() }
         "Gradle にも AA にも依存しない".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
@@ -33,7 +33,7 @@ fun DeclarationContainerScope.engineGroup() = "Engine".group {
     }
     "EngineSpi".role {
         summary = "Bridge などが処理エンジンへ参加するための SPI（ADR-017）"
-        layout { mainKotlin("analysis-code-gen-engine-spi", "engine/spi") / "*".ktFile() }
+        layout { mainKotlin("modules/analysis-code-gen-engine-spi", "engine/spi") / "*".ktFile() }
         "processor-api と project-model の上に載る".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
@@ -50,7 +50,7 @@ fun DeclarationContainerScope.engineGroup() = "Engine".group {
     analysisGroup()
     "IncrementalEngine".role {
         summary = "依存グラフ・入力スナップショット・dirty 計算（ADR-015）"
-        layout { mainKotlin("analysis-code-gen-incremental-engine", "incremental") / "*".ktFile() }
+        layout { mainKotlin("modules/analysis-code-gen-incremental-engine", "incremental") / "*".ktFile() }
         "AA に依存しない（Reference Engine や単体テストで AA なしに回すため）".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
@@ -66,7 +66,7 @@ fun DeclarationContainerScope.engineGroup() = "Engine".group {
     "ProcessingEngine".role {
         summary = "ラウンド制御・Processor の読み込み・出力トランザクション（ADR-014）。エンジンの組み立てはここ 1 か所"
         // サブパッケージ engine.spi は engine-spi モジュールなので、ここはパッケージの直下だけ
-        layout { mainKotlin("analysis-code-gen-processing-engine", "engine") / "*".ktFile() }
+        layout { mainKotlin("modules/analysis-code-gen-processing-engine", "engine") / "*".ktFile() }
         "エンジンの各部を組み立てる".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
@@ -84,7 +84,7 @@ fun DeclarationContainerScope.engineGroup() = "Engine".group {
     bridgeGroup()
     "Cli".role {
         summary = "Gradle に依存しない実行。project-model の JSON を受けて生成する（ADR-040）"
-        layout { mainKotlin("analysis-code-gen-cli", "cli") / "{Main,Cli*}".ktFile() }
+        layout { mainKotlin("modules/analysis-code-gen-cli", "cli") / "{Main,Cli*}".ktFile() }
         "Gradle に依存しない".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")

@@ -47,7 +47,7 @@ tasks.withType<Test>().configureEach {
 // 版は processors.toml（ADR-019）だけを正とする（e2e-tests と同じ読み方）
 val processorVersions: Map<String, String> =
     rootDir
-        .resolve("fixtures/processors/processors.toml")
+        .resolve("test/fixtures/processors/processors.toml")
         .readText()
         .split("[[processor]]")
         .drop(1)

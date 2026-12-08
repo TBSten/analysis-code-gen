@@ -2,10 +2,10 @@
 name: catalog
 on:
   pull_request:
-    paths: ["test/quality/catalog/**", "fixtures/processors/**", ".github/workflows/catalog.yml"]
+    paths: ["test/quality/catalog/**", "test/fixtures/processors/**", ".github/workflows/catalog.yml"]
   push:
     branches: [main]
-    paths: ["test/quality/catalog/**", "fixtures/processors/**", ".github/workflows/catalog.yml"]
+    paths: ["test/quality/catalog/**", "test/fixtures/processors/**", ".github/workflows/catalog.yml"]
 permissions:
   contents: read
 jobs:

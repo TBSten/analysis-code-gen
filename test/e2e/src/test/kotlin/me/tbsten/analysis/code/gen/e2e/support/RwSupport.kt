@@ -7,7 +7,7 @@ import java.net.URI
 import java.nio.file.Files
 
 // ACG-46 の補助（保留テスト③: RW・TST・VER・DOC・PERF・MEM）。ADR-037
-// 実用 Processor のサンプル（fixtures/real-world）と、上流のテストスイートの実行をまとめる。
+// 実用 Processor のサンプル（test/fixtures/real-world）と、上流のテストスイートの実行をまとめる。
 
 /** リポジトリのルート。テストの作業ディレクトリ（モジュール直下）から上にたどって探す。 */
 internal val repoRoot: File by lazy {
@@ -28,7 +28,7 @@ internal enum class SampleEngine(val property: String) {
     Native("native"),
 }
 
-/** `fixtures/processors/processors.toml`（ADR-019）の 1 件。版は直書きせずここから読む。 */
+/** `test/fixtures/processors/processors.toml`（ADR-019）の 1 件。版は直書きせずここから読む。 */
 internal data class TargetProcessor(
     val id: String,
     val name: String,
@@ -39,7 +39,7 @@ internal data class TargetProcessor(
 )
 
 internal object TargetProcessors {
-    val all: List<TargetProcessor> by lazy { parse(repoRoot.resolve("fixtures/processors/processors.toml").readText()) }
+    val all: List<TargetProcessor> by lazy { parse(repoRoot.resolve("test/fixtures/processors/processors.toml").readText()) }
 
     fun of(id: String): TargetProcessor = all.firstOrNull { it.id == id } ?: error("processors.toml に $id が無い")
 
@@ -65,7 +65,7 @@ internal object TargetProcessors {
 }
 
 /**
- * 実用 Processor のサンプルプロジェクト（`fixtures/real-world/<processor>/<sample>`、ADR-037）。
+ * 実用 Processor のサンプルプロジェクト（`test/fixtures/real-world/<processor>/<sample>`、ADR-037）。
  *
  * 各サンプルは独立した Gradle ビルドで、F-* と同じく `-Pacg.fixture.engine` で K / B / N を切り替える。
  * 生成コードを使う実行時テスト（`src/test`）を持ち、どの実行系でも同じテストが通ることを確かめる。
@@ -107,12 +107,12 @@ internal class RealWorldSample private constructor(
     fun testReport(module: String = ""): TestReport = TestReport.read(projectDir.resolve(module).resolve("build/test-results"))
 
     companion object {
-        /** `fixtures/real-world/<processor>/<sample>` を一時ディレクトリに写して開く。 */
+        /** `test/fixtures/real-world/<processor>/<sample>` を一時ディレクトリに写して開く。 */
         fun open(
             processorId: String,
             name: String,
         ): RealWorldSample {
-            val source = repoRoot.resolve("fixtures/real-world/${processorId.lowercase()}/$name")
+            val source = repoRoot.resolve("test/fixtures/real-world/${processorId.lowercase()}/$name")
             check(source.isDirectory) { "サンプル ${source.relativeTo(repoRoot)} がまだ無い（ADR-037 の置き場に作る）" }
             val dir = Files.createTempDirectory("acg-rw-${processorId.lowercase()}-$name").toFile()
             copyProject(source, dir)
@@ -253,12 +253,12 @@ internal data class TestReport(val tests: Int, val failures: Int, val errors: In
 
 /**
  * 上流 Processor 自身のテストスイート（RW-*-B3、ADR-037・ADR-100）。processors.toml の固定コミットを取得し、同じ Gradle ビルドを
- * KSP2（上流のまま）と Bridge（`fixtures/real-world/upstream/<id>.patch` で KSP の部分だけ Bridge に直したもの）で流す。
+ * KSP2（上流のまま）と Bridge（`test/fixtures/real-world/upstream/<id>.patch` で KSP の部分だけ Bridge に直したもの）で流す。
  *
  * - Gradle は上流のラッパーが指す版で動かす（上流の Kotlin・plugin はその版を前提にしているため）
  * - patch は plugin の差し替え・Processor の付け替え・KSP の Gradle 設定の移し替えだけ。テストのコードには触れない
  * - 上流が使う古い Kotlin と KSP の版は、リポジトリの catalog の版（対応する版）に書き換える。Bridge は対応外の Kotlin では動かないため
- * - 初期化スクリプト `fixtures/real-world/init/ksp-to-bridge.init.gradle.kts` が取得元（fixture-repo・Analysis API・ミラー）を足す
+ * - 初期化スクリプト `test/fixtures/real-world/init/ksp-to-bridge.init.gradle.kts` が取得元（fixture-repo・Analysis API・ミラー）を足す
  */
 internal object UpstreamSuite {
     /** Kotlin 2.5 の KGP が要る Gradle の最低版。 */
@@ -302,7 +302,7 @@ internal object UpstreamSuite {
         // 前の実行の書き換えを捨て、上流のままにしてから必要なものを当てる（K と B を同じ checkout で順に流すため）
         git(root, "checkout", "-q", "--force", "--", ".")
         if (engine != SampleEngine.Ksp2) prepareBridge(root, id)
-        val init = repoRoot.resolve("fixtures/real-world/init/ksp-to-bridge.init.gradle.kts")
+        val init = repoRoot.resolve("test/fixtures/real-world/init/ksp-to-bridge.init.gradle.kts")
         check(init.isFile) { "初期化スクリプト ${init.relativeTo(repoRoot)} がまだ無い（ADR-037）" }
         val args =
             buildList {
@@ -325,9 +325,9 @@ internal object UpstreamSuite {
 
     /**
      * 上流のビルドを現在の Gradle・Kotlin で動かせないとき（Moshi 1.15.2 は Gradle 7・Kotlin 1.8）の土台。
-     * 上流のテストのソースだけを取り込む独立したビルドが `fixtures/real-world/<id>/upstream` にあり、K / B は `-Pacg.fixture.engine` で切り替える（ADR-100）。
+     * 上流のテストのソースだけを取り込む独立したビルドが `test/fixtures/real-world/<id>/upstream` にあり、K / B は `-Pacg.fixture.engine` で切り替える（ADR-100）。
      */
-    private fun harnessOf(id: String): File? = repoRoot.resolve("fixtures/real-world/${id.lowercase()}/upstream").takeIf { it.isDirectory }
+    private fun harnessOf(id: String): File? = repoRoot.resolve("test/fixtures/real-world/${id.lowercase()}/upstream").takeIf { it.isDirectory }
 
     private fun runHarness(
         root: File,
@@ -422,7 +422,7 @@ internal object UpstreamSuite {
         root: File,
         id: String,
     ) {
-        val patch = repoRoot.resolve("fixtures/real-world/upstream/${id.lowercase()}.patch")
+        val patch = repoRoot.resolve("test/fixtures/real-world/upstream/${id.lowercase()}.patch")
         check(patch.isFile) { "$id の patch ${patch.relativeTo(repoRoot)} が無い（ADR-100）" }
         git(root, "apply", "--whitespace=nowarn", patch.absolutePath)
     }

@@ -10,7 +10,7 @@ import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
 import org.gradle.testkit.runner.TaskOutcome
 
 // 5.20 実用 Processor の E2E（RW）のうち種別 E のもの。サンプルの置き場と切り替えは ADR-037
-// サンプル: fixtures/real-world/<processor>/<sample>。どれも生成コードを使う実行時テストを src/test に持つ
+// サンプル: test/fixtures/real-world/<processor>/<sample>。どれも生成コードを使う実行時テストを src/test に持つ
 
 /** サンプルを [engine] でビルドし、実行時テストが 1 件以上走って全部通ることを確かめる。 */
 private fun RealWorldSample.shouldPassRuntimeTests(

@@ -19,7 +19,7 @@ fun DeclarationContainerScope.bridgeGroup() = "Bridge".group {
 
     "KspBridge".role {
         summary = "KSP の Processor をエンジンのラウンドで回す Adapter（Frontend・CodeGenerator・Logger の橋渡し、ADR-017、ADR-062）"
-        layout { mainKotlin("analysis-code-gen-ksp-bridge", "ksp/bridge") / "{Ksp,Bridge}*".ktFile() }
+        layout { mainKotlin("modules/analysis-code-gen-ksp-bridge", "ksp/bridge") / "{Ksp,Bridge}*".ktFile() }
         "エンジンとは engine-spi だけでやり取りする（ADR-012）".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
@@ -38,8 +38,8 @@ fun DeclarationContainerScope.bridgeGroup() = "Bridge".group {
         summary = "KSP2 から写した KSP API の AA 実装（Resolver・KS*・増分の土台、ADR-018、ADR-062）。上流との差分を小さく保つ"
         documented = false
         layout {
-            mainKotlin("analysis-code-gen-ksp-bridge", "ksp/bridge") / "{common,impl}" / "**" / "*".ktFile()
-            mainKotlin("analysis-code-gen-ksp-bridge", "ksp/bridge") / "InternalKSPException".ktFile()
+            mainKotlin("modules/analysis-code-gen-ksp-bridge", "ksp/bridge") / "{common,impl}" / "**" / "*".ktFile()
+            mainKotlin("modules/analysis-code-gen-ksp-bridge", "ksp/bridge") / "InternalKSPException".ktFile()
         }
         portedFromHeader()
         "エンジンとは engine-spi だけでやり取りする（ADR-012）。上流の書き方（JDK・kotlinx.serialization）はそのまま".ktFileContent {
@@ -63,7 +63,7 @@ fun DeclarationContainerScope.bridgeGroup() = "Bridge".group {
         summary = "KSP の Frontend をエンジンの ServiceLoader に登録するファイル（ADR-017）"
         documented = false
         layout {
-            "analysis-code-gen-ksp-bridge/src/main/resources/META-INF/services" /
+            "modules/analysis-code-gen-ksp-bridge/src/main/resources/META-INF/services" /
                 "me.tbsten.analysis.code.gen.engine.spi.ProcessorFrontend".file()
         }
     }

@@ -115,7 +115,7 @@ class CliClasspathArgument(
 // コンパイルする。版は processors.toml（ADR-019）だけを正とし、ここでは読むだけにする
 val processorVersions: Map<String, String> =
     rootDir
-        .resolve("fixtures/processors/processors.toml")
+        .resolve("test/fixtures/processors/processors.toml")
         .readText()
         .split("[[processor]]")
         .drop(1)

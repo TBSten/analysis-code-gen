@@ -452,20 +452,20 @@ internal fun BuildResult.heap(): Pair<Long, Long> {
     return m.groupValues[1].toLong() to m.groupValues[2].toLong()
 }
 
-/** F-* フィクスチャ（fixtures/projects/<name>）を一時ディレクトリに写す。 */
+/** F-* フィクスチャ（test/fixtures/projects/<name>）を一時ディレクトリに写す。 */
 internal fun copyFixtureDir(name: String): File {
-    val source = repoRoot.resolve("fixtures/projects/$name")
+    val source = repoRoot.resolve("test/fixtures/projects/$name")
     check(source.isDirectory) { "フィクスチャ $name が無い" }
     return Files.createTempDirectory("acg-fixture-$name").toFile().also { copyProject(source, it) }
 }
 
-/** F-LARGE を生成して写す（fixtures/scripts/gen_large.py）。 */
+/** F-LARGE を生成して写す（test/fixtures/scripts/gen_large.py）。 */
 internal fun generateLarge(
     files: Int,
     deps: Int = 0,
 ): File {
     val out = Files.createTempDirectory("acg-large-$files").toFile()
-    val args = mutableListOf("python3", "fixtures/scripts/gen_large.py", "--files", "$files", "--out", out.absolutePath)
+    val args = mutableListOf("python3", "test/fixtures/scripts/gen_large.py", "--files", "$files", "--out", out.absolutePath)
     if (deps > 0) args += listOf("--deps", "$deps")
     val process = ProcessBuilder(args).directory(repoRoot).redirectErrorStream(true).start()
     val log = process.inputStream.bufferedReader().readText()

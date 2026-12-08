@@ -367,7 +367,7 @@ def prune(owner: str, prefix: str, keep_all: set[str], origin_prefix: str):
             pass
 
 
-REGISTRY = ROOT.parent.parent.parent / "fixtures/processors/processors.toml"  # ADR-019 の唯一の一覧
+REGISTRY = ROOT.parent.parent.parent / "test/fixtures/processors/processors.toml"  # ADR-019 の唯一の一覧
 REGISTRY_ID = {"cream": "CRM", "moshi": "MSH", "koin": "KOI"}
 
 

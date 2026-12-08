@@ -12,11 +12,11 @@ fun DeclarationContainerScope.realWorldUpstreamGroup() = "RealWorldUpstream".gro
     "UpstreamPatch".role {
         summary = "上流のビルドの KSP を analysisCodeGen に替える差分（git apply で当てる）"
         documented = false
-        layout { "fixtures/real-world/upstream" / "*.patch".file() }
+        layout { "test/fixtures/real-world/upstream" / "*.patch".file() }
     }
     "UpstreamInitScript".role {
         summary = "上流のビルドに取得元を足す Gradle の初期化スクリプト"
         documented = false
-        layout { "fixtures/real-world/init" / "*.init.gradle".ktsFile() }
+        layout { "test/fixtures/real-world/init" / "*.init.gradle".ktsFile() }
     }
 }

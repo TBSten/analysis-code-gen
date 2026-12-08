@@ -351,7 +351,7 @@ class KmpE2ETest : E2ESpec({
                 // F-KMP を :shared として足す
                 val kmp =
                     me.tbsten.analysis.code.gen.e2e.support.E2EEnvironment.repoRoot
-                        .resolve("fixtures/projects/kmp")
+                        .resolve("test/fixtures/projects/kmp")
                 kmp.resolve("src").copyRecursively(file("shared/src"))
                 write(
                     "shared/build.gradle.kts",

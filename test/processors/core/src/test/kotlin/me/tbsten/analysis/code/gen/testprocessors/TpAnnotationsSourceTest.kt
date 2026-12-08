@@ -9,7 +9,7 @@ import java.io.File
 class TpAnnotationsSourceTest : FreeSpec({
     val root = File(System.getProperty("acg.repoRoot") ?: error("acg.repoRoot が無い"))
     val copies =
-        File(root, "fixtures/projects")
+        File(root, "test/fixtures/projects")
             .walkTopDown()
             .onEnter { it.name != "build" && it.name != ".gradle" }
             .filter { it.name == TpAnnotationsSource.FILE_NAME }

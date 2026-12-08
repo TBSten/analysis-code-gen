@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""fixtures/processors/processors.toml を検査する（ADR-019）。
+"""test/fixtures/processors/processors.toml を検査する（ADR-019）。
 
 使い方:
   python3 scripts/processors.py check   # 規則を検査（違反で exit 1）

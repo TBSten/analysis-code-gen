@@ -22,19 +22,19 @@ fun DeclarationContainerScope.productGroup() = "Product".group {
     "PublicApiDump".role {
         summary = "公開モジュールの ABI dump（API-15、ADR-097）。API を変えたら ./gradlew updateLegacyAbi で更新する"
         documented = false
-        layout { "analysis-code-gen-{processor-api,gradle-plugin,testing,ksp-bridge-api}/api" / "analysis-code-gen-*.api".file() }
+        layout { "modules/analysis-code-gen-{processor-api,gradle-plugin,testing,ksp-bridge-api}/api" / "analysis-code-gen-*.api".file() }
     }
     "TestingKct".role {
         summary = "kotlin-compile-testing の fork から移植したコード（ADR-021）。手で直さず porting/kct/vendor.py で取り込む"
         documented = false
-        layout { mainKotlin("analysis-code-gen-testing-kct", "testing/kct") / "*".ktFile() }
+        layout { mainKotlin("modules/analysis-code-gen-testing-kct", "testing/kct") / "*".ktFile() }
         portedFromHeader()
     }
     "TestingKctServiceRegistration".role {
         summary = "移植した kct のコンパイラプラグインを ServiceLoader に登録するファイル"
         documented = false
         layout {
-            "analysis-code-gen-testing-kct/src/main/resources/META-INF/services" / "org.jetbrains.kotlin.compiler.plugin.*".file()
+            "modules/analysis-code-gen-testing-kct/src/main/resources/META-INF/services" / "org.jetbrains.kotlin.compiler.plugin.*".file()
         }
     }
 }

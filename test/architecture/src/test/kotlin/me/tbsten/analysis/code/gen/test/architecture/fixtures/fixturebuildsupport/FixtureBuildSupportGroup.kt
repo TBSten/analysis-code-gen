@@ -13,7 +13,7 @@ fun DeclarationContainerScope.fixtureBuildSupportGroup() = "FixtureBuildSupport"
 
     "FixtureSettingsPlugin".role {
         summary = "フィクスチャの settings に共通の設定を足す settings plugin"
-        layout { "fixtures/projects/build-support/src/main/kotlin" / "acg.*.settings.gradle".ktsFile() }
+        layout { "test/fixtures/projects/build-support/src/main/kotlin" / "acg.*.settings.gradle".ktsFile() }
     }
-    independentBuildFiles("FixtureBuildSupport", "fixtures/projects/build-support")
+    independentBuildFiles("FixtureBuildSupport", "test/fixtures/projects/build-support")
 }

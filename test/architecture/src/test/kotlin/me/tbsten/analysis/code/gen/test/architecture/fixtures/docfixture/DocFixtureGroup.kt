@@ -7,8 +7,8 @@ import me.tbsten.katachi.ExperimentalKatachiApi
 import me.tbsten.katachi.dsl.DeclarationContainerScope
 import me.tbsten.katachi.dsl.kotlin.ktFile
 
-/** docs のコード例の出所になるビルド。docs の区分（fixtures/docs/<区分>）ごとに 1 つ。区分を足してもここは直さない（ADR-031、ADR-119） */
-private const val DOC_FIXTURES = "fixtures/docs/*"
+/** docs のコード例の出所になるビルド。docs の区分（test/fixtures/docs/<区分>）ごとに 1 つ。区分を足してもここは直さない（ADR-031、ADR-119） */
+private const val DOC_FIXTURES = "test/fixtures/docs/*"
 
 fun DeclarationContainerScope.docFixtureGroup() = "DocFixture".group {
     summary = "docs のコード例の出所。check_snippets が docs と一致するかを検査する（ADR-031）"
@@ -31,7 +31,7 @@ fun DeclarationContainerScope.docFixtureGroup() = "DocFixture".group {
     "DocFixtureExpected".role {
         summary = "コード例が生成するはずのコード（ゴールデン）"
         documented = false
-        layout { "fixtures/docs/*/expected" / "**" / "*".ktFile() }
+        layout { "test/fixtures/docs/*/expected" / "**" / "*".ktFile() }
     }
     independentBuildFiles("DocFixture", DOC_FIXTURES, withGradleProperties = true)
 }

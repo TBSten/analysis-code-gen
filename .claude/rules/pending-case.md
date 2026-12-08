@@ -3,7 +3,7 @@ paths:
   - "**/src/test/**"
   - "test/e2e/**"
   - "test/ksp-compat/**"
-  - "analysis-code-gen-testing/**"
+  - "modules/analysis-code-gen-testing/**"
   - "test/quality/**"
 ---
 

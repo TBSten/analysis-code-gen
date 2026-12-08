@@ -11,7 +11,7 @@ dependencies {
     dokka(project(":analysis-code-gen-ksp-bridge-api"))
 }
 
-// 例外: フィクスチャ（fixtures/projects/*）が読むローカルリポジトリ build/fixture-repo へ、必要なモジュールを publish する（ADR-027）。
+// 例外: フィクスチャ（test/fixtures/projects/*）が読むローカルリポジトリ build/fixture-repo へ、必要なモジュールを publish する（ADR-027）。
 // 対象は acg.fixture-publish を適用したモジュール
 tasks.register("publishFixtureDeps") {
     group = "fixtures"

@@ -18,7 +18,7 @@ fun DeclarationContainerScope.publicApiGroup() = "PublicApi".group {
 
     "ProcessorApi".role {
         summary = "Native Processor 向けの公開 API（ADR-013）。AA の型を compileOnlyApi で見せる"
-        layout { mainKotlin("analysis-code-gen-processor-api", "processor") / "*".ktFile() }
+        layout { mainKotlin("modules/analysis-code-gen-processor-api", "processor") / "*".ktFile() }
         "AA と自分のパッケージだけを使う".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
@@ -32,7 +32,7 @@ fun DeclarationContainerScope.publicApiGroup() = "PublicApi".group {
     }
     "GradlePlugin".role {
         summary = "KGP / AGP と統合する Gradle plugin と DSL（ADR-016）"
-        layout { mainKotlin("analysis-code-gen-gradle-plugin", "gradle") / "AnalysisCodegen*".ktFile() }
+        layout { mainKotlin("modules/analysis-code-gen-gradle-plugin", "gradle") / "AnalysisCodegen*".ktFile() }
         "ビルドスクリプトの classpath に AA・エンジンを載せない（GRD-21）".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
@@ -50,7 +50,7 @@ fun DeclarationContainerScope.publicApiGroup() = "PublicApi".group {
     }
     "GradlePluginEngineClassLoaderPool".role {
         summary = "エンジンと AA の ClassLoader を daemon の中で使い回す pool（CCH-04、ADR-084）。ClassLoader を作るので java.net を使う"
-        layout { mainKotlin("analysis-code-gen-gradle-plugin", "gradle") / "EngineClassLoaderPool".ktFile() }
+        layout { mainKotlin("modules/analysis-code-gen-gradle-plugin", "gradle") / "EngineClassLoaderPool".ktFile() }
         "AA・エンジンを import せず、JDK だけを使う（GRD-21）".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
@@ -61,11 +61,11 @@ fun DeclarationContainerScope.publicApiGroup() = "PublicApi".group {
     }
     "GradlePluginEnginePreloadList".role {
         summary = "エンジンの ClassLoader が cold start で先読みするクラス名の一覧（1 行 1 クラス。ADR-144、scripts/preload で作る）"
-        layout { "analysis-code-gen-gradle-plugin/src/main/resources/me/tbsten/analysis/code/gen/gradle" / "engine-preload-classes.txt".file() }
+        layout { "modules/analysis-code-gen-gradle-plugin/src/main/resources/me/tbsten/analysis/code/gen/gradle" / "engine-preload-classes.txt".file() }
     }
     "KspBridgeApi".role {
         summary = "Hybrid Processor の公開 API（実験的。ADR-017）"
-        layout { mainKotlin("analysis-code-gen-ksp-bridge-api", "ksp/hybrid") / "*".ktFile() }
+        layout { mainKotlin("modules/analysis-code-gen-ksp-bridge-api", "ksp/hybrid") / "*".ktFile() }
         "公式 KSP API・AA・processor-api だけを使う".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
@@ -79,7 +79,7 @@ fun DeclarationContainerScope.publicApiGroup() = "PublicApi".group {
     "TestingApi".role {
         summary = "利用者向けのテスト補助の公開部分（CodegenTest など。ADR-021）"
         layout {
-            val testingDir = mainKotlin("analysis-code-gen-testing", "testing")
+            val testingDir = mainKotlin("modules/analysis-code-gen-testing", "testing")
             testingDir {
                 "{Codegen*,*Engine}".ktFile()
                 "gradle" / "Gradle*".ktFile()
@@ -99,7 +99,7 @@ fun DeclarationContainerScope.publicApiGroup() = "PublicApi".group {
     }
     "TestingRunner".role {
         summary = "テスト補助の内部実装。エンジンごとのランナー（*TestRunner）"
-        layout { mainKotlin("analysis-code-gen-testing", "testing") / "internal" / "*TestRunner".ktFile() }
+        layout { mainKotlin("modules/analysis-code-gen-testing", "testing") / "internal" / "*TestRunner".ktFile() }
         "エンジン・kct を呼ぶ".ktFileContent {
             `package`(matchingDirectory)
             fileAnnotation("OptIn")
@@ -114,7 +114,7 @@ fun DeclarationContainerScope.publicApiGroup() = "PublicApi".group {
     }
     "TestingIsolation".role {
         summary = "テスト補助の内部実装。kct・KSP2 を AA と分けて動かす ClassLoader（Isolated*、ADR-065）"
-        layout { mainKotlin("analysis-code-gen-testing", "testing") / "internal" / "Isolated*".ktFile() }
+        layout { mainKotlin("modules/analysis-code-gen-testing", "testing") / "internal" / "Isolated*".ktFile() }
         "JDK の ClassLoader だけで組む".ktFileContent {
             `package`(matchingDirectory)
             `import`(JDK)

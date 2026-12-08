@@ -26,7 +26,7 @@ enum class Acg45Engine {
 object Acg45Repo {
     val root: File by lazy {
         generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
-            .firstOrNull { File(it, "gradle/libs.versions.toml").isFile && File(it, "fixtures/projects").isDirectory }
+            .firstOrNull { File(it, "gradle/libs.versions.toml").isFile && File(it, "test/fixtures/projects").isDirectory }
             ?: error("analysis-code-gen のリポジトリのルートが見つからない")
     }
 

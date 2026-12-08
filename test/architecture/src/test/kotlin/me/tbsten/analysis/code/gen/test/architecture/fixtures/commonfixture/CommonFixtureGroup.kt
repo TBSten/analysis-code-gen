@@ -8,7 +8,7 @@ import me.tbsten.katachi.dsl.DeclarationContainerScope
 import me.tbsten.katachi.dsl.kotlin.ktFile
 
 /** 共通フィクスチャ F-* のビルド。新しいフィクスチャを足すときはここにも足す（ADR-027） */
-private const val COMMON_FIXTURES = "fixtures/projects/{android,java,jvm,jvm-multi,kmp,kmp-custom}"
+private const val COMMON_FIXTURES = "test/fixtures/projects/{android,java,jvm,jvm-multi,kmp,kmp-custom}"
 
 fun DeclarationContainerScope.commonFixtureGroup() = "CommonFixture".group {
     summary = "共通フィクスチャ F-*。E2E・差分テストが Gradle TestKit で動かす独立したビルド"

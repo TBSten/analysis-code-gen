@@ -26,7 +26,7 @@ class MiniJsonTest : FreeSpec({
         p.file("settings.gradle.kts").isFile shouldBe true
         p.dir.resolve("../build-support/settings.gradle.kts").isFile shouldBe true
         E2EEnvironment.repoRoot
-            .resolve("fixtures/projects/jvm/build.gradle.kts")
+            .resolve("test/fixtures/projects/jvm/build.gradle.kts")
             .readText()
             .endsWith("// changed") shouldBe false
     }

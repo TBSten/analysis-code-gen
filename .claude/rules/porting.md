@@ -1,7 +1,7 @@
 ---
 paths:
-  - "analysis-code-gen-ksp-bridge/**"
-  - "analysis-code-gen-ksp-bridge-api/**"
+  - "modules/analysis-code-gen-ksp-bridge/**"
+  - "modules/analysis-code-gen-ksp-bridge-api/**"
   - "test/ksp-compat/**"
   - "porting/**"
   - "NOTICE"

@@ -12,7 +12,7 @@
 | `id-map.tsv` | 出所 → ID の対応（取り込み直しても ID を変えない） | 自動生成 |
 | `scripts/catalog.py` | 取り込み・索引・網羅表・検査 | |
 
-取り込み元の版とコミット、源 ② の実プロジェクトの一覧は [`fixtures/processors/processors.toml`](../../../fixtures/processors/processors.toml)（ADR-019）だけに書く。
+取り込み元の版とコミット、源 ② の実プロジェクトの一覧は [`test/fixtures/processors/processors.toml`](../../fixtures/processors/processors.toml)（ADR-019）だけに書く。
 
 ## パターンの形
 

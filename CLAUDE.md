@@ -46,8 +46,8 @@ python3 scripts/lic01/check_provenance.py  # 移植コードの出所検査（AD
 | `test/` | テスト・検査用のモジュールと入力のすべて（e2e・engine・pbt・quality・architecture など。Gradle 名との対応は `settings.gradle.kts` の `testModuleDirs`。ADR-168） |
 | `docs/design/` | 実装者向けの設計メモ（ADR の「守ること」だけを抜き出したもの） |
 | `porting/` | 移植元の固定と出所記録（ADR-018） |
-| `fixtures/processors/` | 移植・検証する既存 Processor の一覧（ADR-019） |
-| `fixtures/projects/`・`test/processors/` | 共通フィクスチャ F-* とテスト用 Processor TP-*（ADR-027。`fixtures/README.md`） |
+| `test/fixtures/processors/` | 移植・検証する既存 Processor の一覧（ADR-019） |
+| `test/fixtures/projects/`・`test/processors/` | 共通フィクスチャ F-* とテスト用 Processor TP-*（ADR-027。`test/fixtures/README.md`） |
 | `test/architecture/` | ファイルの置き場所の唯一の一覧（katachi の定義。ADR-041） |
 | `gradle/kotlin-versions.txt` | 対応 Kotlin の唯一の一覧（ADR-011） |
 | `test/quality/` | テストケース一覧・候補置き場（ACG-37 で共有フォルダから移す） |

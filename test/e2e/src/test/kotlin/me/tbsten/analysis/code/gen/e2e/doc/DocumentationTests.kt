@@ -21,7 +21,7 @@ import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 
-// 5.26 ドキュメント（DOC）。ページのコード例の出所は fixtures/docs/<ページ>（ADR-031）で、
+// 5.26 ドキュメント（DOC）。ページのコード例の出所は test/fixtures/docs/<ページ>（ADR-031）で、
 // check_snippets.py が「ページの例 = 出所の一部」を、ここの E2E が「出所がそのままビルド・実行できる」を受け持つ
 
 private fun exec(
@@ -35,13 +35,13 @@ private fun exec(
     return process.exitValue() to output
 }
 
-/** fixtures/docs/<name> を一時ディレクトリに写して Gradle で流す（docs の例は analysisCodeGen の plugin を build/fixture-repo から読む。docsFixtureInitScript）。 */
+/** test/fixtures/docs/<name> を一時ディレクトリに写して Gradle で流す（docs の例は analysisCodeGen の plugin を build/fixture-repo から読む。docsFixtureInitScript）。 */
 private fun buildDocsFixture(
     name: String,
     vararg tasks: String,
 ): Pair<File, BuildResult> {
     val dir = Files.createTempDirectory("acg-docs-${name.replace('/', '-')}").toFile()
-    copyProject(repoRoot.resolve("fixtures/docs/$name"), dir)
+    copyProject(repoRoot.resolve("test/fixtures/docs/$name"), dir)
     val result =
         GradleRunner
             .create()
@@ -123,10 +123,10 @@ class DocumentationE2ETest : E2ESpec({
     case("DOC-02", "Quick start と How to install のコード例が、そのまま E2E テストとしてビルド・実行される") {
         snippetsShouldMatch("docs/site/src/content/docs/start/quick-start.mdx", "docs/site/src/content/docs/start/install.mdx")
 
-        // Quick start: `:app:run` で挨拶が出て、生成物が expected と同じ（fixtures/docs/quick-start/README.md）
+        // Quick start: `:app:run` で挨拶が出て、生成物が expected と同じ（test/fixtures/docs/quick-start/README.md）
         val (quick, appRun) = buildDocsFixture("quick-start", ":app:run")
         appRun.output shouldContain "Hello, Greeter!"
-        val expected = repoRoot.resolve("fixtures/docs/quick-start/expected")
+        val expected = repoRoot.resolve("test/fixtures/docs/quick-start/expected")
         expected.walkTopDown().filter { it.isFile }.forEach { file ->
             val rel = file.relativeTo(expected).invariantSeparatorsPath
             quick.resolve("app/build/generated/analysisCodeGen/main/kotlin/$rel").readText() shouldBe file.readText()
@@ -157,7 +157,7 @@ class DocumentationE2ETest : E2ESpec({
         // 出所のフィクスチャをすべてビルドする。テストを持つものは 1 件以上走って全部通る
         val fixtures =
             repoRoot
-                .resolve("fixtures/docs")
+                .resolve("test/fixtures/docs")
                 .listFiles()
                 .orEmpty()
                 .filter { it.resolve("settings.gradle.kts").isFile }
@@ -175,7 +175,7 @@ class DocumentationE2ETest : E2ESpec({
     case("DOC-05", "移行ガイドの手順どおりに選定 Processor を移行すると、RW の E2E が通る") {
         snippetsShouldMatch()
 
-        // 1. ガイド本文の例（fixtures/docs/migration/README.md の期待どおり）: 移行前（KSP）と Bridge で同じ出力・同じ生成物
+        // 1. ガイド本文の例（test/fixtures/docs/migration/README.md の期待どおり）: 移行前（KSP）と Bridge で同じ出力・同じ生成物
         val (migration, runs) = buildDocsFixture("migration", ":ksp-app:run", ":app:run", ":hello-ksp-processor:test")
         Regex("Hello, Greeter!").findAll(runs.output).count() shouldBe 2
         val kspGenerated = migration.resolve("ksp-app/build/generated/ksp/main/kotlin")
@@ -189,9 +189,9 @@ class DocumentationE2ETest : E2ESpec({
             bridgeGenerated.resolve(f.relativeTo(kspGenerated).path).readText() shouldBe f.readText()
         }
 
-        // 2. 選定 Processor: ガイドの手順を当てた出所 fixtures/docs/migration/real-world/<processor>/{before,after}。
+        // 2. 選定 Processor: ガイドの手順を当てた出所 test/fixtures/docs/migration/real-world/<processor>/{before,after}。
         //    before は KSP2、after は手順どおりに Bridge へ移したもの。after で RW の B1 と同じ実行時テストが before と同じ件数だけ通る
-        val root = repoRoot.resolve("fixtures/docs/migration/real-world")
+        val root = repoRoot.resolve("test/fixtures/docs/migration/real-world")
         for (processor in listOf("cream", "moshi", "koin", "kotlin-inject", "dagger")) {
             val reports =
                 listOf("before", "after").associateWith { side ->

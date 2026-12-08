@@ -241,11 +241,11 @@ jobs:
       - name: テスト用 Processor と plugin を build/fixture-repo に publish
         run: ./gradlew publishFixtureDeps -Pacg.kotlin=${{ needs.plan.outputs.latest }} --console=plain
       - name: F-JVM をビルド
-        run: ./gradlew -p fixtures/projects/jvm -Pacg.fixture.engine=acg -Pacg.kotlin=${{ needs.plan.outputs.latest }} build --console=plain
+        run: ./gradlew -p test/fixtures/projects/jvm -Pacg.fixture.engine=acg -Pacg.kotlin=${{ needs.plan.outputs.latest }} build --console=plain
       - name: 生成物を期待値として残す
         run: |
           mkdir -p linux-golden
-          cp -r fixtures/projects/jvm/build/generated/analysisCodeGen/. linux-golden/
+          cp -r test/fixtures/projects/jvm/build/generated/analysisCodeGen/. linux-golden/
           find linux-golden -type f | sort
       - uses: actions/upload-artifact@v4
         with:

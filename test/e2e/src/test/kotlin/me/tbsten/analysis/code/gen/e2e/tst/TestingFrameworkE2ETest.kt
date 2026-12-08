@@ -273,9 +273,9 @@ class TestingFrameworkE2ETest : E2ESpec({
     }
 
     case("TST-08", "本家 kotlin-compile-testing からの移行手順がドキュメントどおりに動く") {
-        // ドキュメントの移行ガイドのコード例の出所（ADR-031）: fixtures/docs/migrate-kct/{before,after}。
+        // ドキュメントの移行ガイドのコード例の出所（ADR-031）: test/fixtures/docs/migrate-kct/{before,after}。
         // before は本家 kotlin-compile-testing、after はガイドの手順を当てたもの。同じテストが同じ件数だけ通る
-        val docs = repoRoot.resolve("fixtures/docs/migrate-kct")
+        val docs = repoRoot.resolve("test/fixtures/docs/migrate-kct")
         val counts =
             listOf("before", "after").associateWith { name ->
                 val dir = Files.createTempDirectory("acg-migrate-kct-$name").toFile()
