@@ -154,6 +154,7 @@ FAIL-02,失敗からの回復（FAIL）,失敗のあとソースを直して再�
 FAIL-03,失敗からの回復（FAIL）,ビルドを強制終了（kill -9）したあとの次のビルドで、出力とキャッシュが整合している,E,M2,
 FAIL-04,失敗からの回復（FAIL）,ラウンド 2 で失敗したとき、永続キャッシュは前回成功時のまま（ラウンドの commit と永続の commit が分かれている）,I,M2,
 FAIL-05,失敗からの回復（FAIL）,生成物が原因でコンパイルエラーになったとき、生成物が残って原因を追える,E,M1,
+FAIL-06,失敗からの回復（FAIL）,ランダムな変更履歴の途中に失敗（ラウンド 2 の error・例外・強制終了の跡）を混ぜても、失敗中の出力は前のまま、回復後の増分結果がクリーンビルドと一致する（候補 CB-6、ADR-167）,P,任意,FAIL-01〜04 の履歴版
 GCC-01,Gradle のキャッシュ（GCC）,Configuration Cache を有効にして 2 回目で再利用され、問題の報告が 0 件（`--configuration-cache-problems=fail`）,E,M1,
 GCC-02,Gradle のキャッシュ（GCC）,別ディレクトリのクリーンな checkout で Build Cache から復元される（FROM-CACHE、relocatable）,E,M2,
 GCC-03,Gradle のキャッシュ（GCC）,入力が変わらないビルドで analysisCodeGen タスクが UP-TO-DATE になる（時間は PERF-09）,E,M2,
@@ -192,6 +193,7 @@ BKMP-04,Bridge の KMP 実行モード（BKMP）,KSP の `ksp.experimental.metad
 BIN-01,バイナリ互換（BIN）,Maven Central で公開済みの Processor JAR を、再ビルドせずに Bridge で実行できる,E,M1,Moshi など
 BIN-02,バイナリ互換（BIN）,対応する KSP API バージョンの最古と最新でビルドされた Processor がどちらも動く,E,M3,
 BIN-03,バイナリ互換（BIN）,KSP の内部実装クラスに依存する Processor では、原因が分かる診断が出る,E,M3,
+BIN-04,バイナリ互換（BIN）,KSP API の最古と最新の間（KSP 1.9 系・2.0 系・2.1 系）でビルドされた Processor もそれぞれ動く（候補 CB-11、ADR-167）,E,任意,kotlin-inject 0.6.3 / 0.7.2 / 0.8.0
 HYB-01,Hybrid Processor（HYB）,`KSFunctionDeclaration` から対応する `KaSymbol` と関数本体にスコープ付きでアクセスできる,I,M3,
 HYB-02,Hybrid Processor（HYB）,KSType → KaType、KSFile → KtFile の対応付けが使え、1:1 にならないものは ADR どおり扱う,I,M3,
 HYB-03,Hybrid Processor（HYB）,スコープの外に `KaSymbol` を持ち出すと検出される,I,M3,
@@ -206,6 +208,8 @@ RW-MSH-B1,実用 Processor の E2E（RW）,Moshi（Bridge）: サンプルがビ
 RW-MSH-B2,実用 Processor の E2E（RW）,Moshi（Bridge）: 生成物が KSP2 と一致する,D,M2,
 RW-MSH-B3,実用 Processor の E2E（RW）,Moshi（Bridge）: Moshi の KSP 向けテストスイートが Bridge 上で通る,E,M3,
 RW-MSH-N1,実用 Processor の E2E（RW）,Moshi（Native）: 書き直し版が元と同じ JSON 往復テストを通る,E,M2,
+RW-MSH-N2,実用 Processor の E2E（RW）,Moshi（Native）: Processor のオプション（moshi.generateProguardRules）が K と同じように効く（候補 CB-8、ADR-167）,E,任意,
+RW-MSH-N3,実用 Processor の E2E（RW）,Moshi（Native）: 複数モジュールでモジュールごとに adapter を作り、モジュールをまたぐ入れ子の JSON 往復テストが通る（候補 CB-8）,E,任意,
 RW-KIN-B1,実用 Processor の E2E（RW）,kotlin-inject（Bridge）: JVM のサンプルがビルドでき、DI の実行時テストが通る,E,M1,
 RW-KIN-B2,実用 Processor の E2E（RW）,kotlin-inject（Bridge）: 生成物が KSP2 と一致する,D,M2,
 RW-KIN-B3,実用 Processor の E2E（RW）,kotlin-inject（Bridge）: kotlin-inject 自身のテストスイートが Bridge 上で通る,E,M3,
@@ -243,6 +247,9 @@ TST-08,テストフレームワーク（kct fork、TST）,本家 kotlin-compile-
 CLI-01,CLI（CLI）,JVM のプロジェクトモデル（JSON）を渡して CLI で生成すると、Gradle の生成物と一致する,D,M2,
 CLI-02,CLI（CLI）,KMP のプロジェクトモデルでも CLI で生成できる,I,M2,
 CLI-03,CLI（CLI）,終了コードと診断の出力形式が仕様どおり,U,M2,
+CLI-04,CLI（CLI）,複数の実行単位（KMP の commonMain と jvmMain）を 1 回の呼び出しで生成でき、単位ごとの生成物が Gradle と一致し、モデルの順に出る（候補 CB-9、ADR-167）,D,任意,CLI-02 の複数単位版
+CLI-05,CLI（CLI）,複数の実行単位のうち 1 つが失敗しても、ほかの単位は最後まで生成し、終了コードは 1・集計は成功した単位だけを数える（候補 CB-9）,E,任意,CLI-03 の複数単位版
+CLI-06,CLI（CLI）,同じモデルで続けて流すと 2 回目からは増分になり、ソースの追加が反映され（前回の出力は引き継ぐ）、--force-full で全件に戻せる（候補 CB-9）,E,任意,CLI の増分
 VER-01,バージョン互換と診断（VER）,対応表に無い Kotlin / KGP の組み合わせでは、原因と対応バージョンが分かる診断が出る,E,M2,
 VER-02,バージョン互換と診断（VER）,非互換な analysis-code-gen-processor-api バージョンでビルドされた Native Processor では、原因が分かる診断が出る,I,M2,
 VER-03,バージョン互換と診断（VER）,対応表の最小と最新の AGP でビルドが通る,E,M2,

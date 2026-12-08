@@ -77,6 +77,59 @@ private fun GradleFixture.shouldGenerateMoshiAdapter() {
         "class UserJsonAdapter"
 }
 
+/**
+ * kotlin-inject（KSP）を Bridge で動かすフィクスチャ。リリースごとにビルドに使った KSP API の版が違う（BIN-04）。
+ * 0.6.3 = KSP 1.9.0-1.0.11、0.7.2 = KSP 2.0.0-1.0.22、0.8.0 = KSP 2.1.20-2.0.0（各 .module の symbol-processing-api の要求）。
+ */
+private fun kotlinInjectProject(version: String): GradleFixture =
+    gradleFixture {
+        val repo = "maven { url = uri(\"${Acg45Repo.fixtureRepo.toURI()}\") }"
+        extraPluginRepositories += repo
+        extraRepositories += repo
+        extraRepositories += ANALYSIS_API_REPOSITORIES
+        buildScript =
+            """
+            plugins {
+                kotlin("jvm") version "{{kotlinVersion}}"
+                id("me.tbsten.analysis.code.gen") version "${Acg45Repo.acgVersion}"
+            }
+
+            analysisCodeGen {
+                sourceSets { main { processor("me.tatarka.inject:kotlin-inject-compiler-ksp:$version") } }
+            }
+
+            dependencies {
+                implementation("me.tatarka.inject:kotlin-inject-runtime:$version")
+            }
+            """.trimIndent()
+        kotlin(
+            "src/main/kotlin/com/example/App.kt",
+            """
+            package com.example
+
+            import me.tatarka.inject.annotations.Component
+            import me.tatarka.inject.annotations.Inject
+
+            @Inject
+            class Foo
+
+            @Component
+            abstract class AppComponent {
+                abstract val foo: Foo
+            }
+
+            fun makeFoo(): Foo = AppComponent::class.create().foo
+            """,
+        )
+    }
+
+private fun GradleFixture.shouldGenerateKotlinInjectComponent() {
+    val result = build("compileKotlin")
+    result.task(":compileKotlin")?.outcome shouldBe TaskOutcome.SUCCESS
+    projectDir.resolve("build/generated/analysisCodeGen/main/kotlin/com/example/InjectAppComponent.kt").readText() shouldContain
+        "class InjectAppComponent"
+}
+
 /** KSP の内部実装クラス（symbol-processing の impl パッケージ）に触れる Processor。Bridge では存在しない。 */
 private const val KSP_INTERNAL_CLASS = "com.google.devtools.ksp.impl.KotlinSymbolProcessing"
 
@@ -106,6 +159,13 @@ class BinaryCompatibilityTest : E2ESpec({
             }
         latest.build("compileKotlin").task(":compileKotlin")?.outcome shouldBe TaskOutcome.SUCCESS
         latest.generatedNames(Acg45Engine.Bridge) shouldContain "AMapper.kt"
+    }
+
+    case("BIN-04", "KSP API の最古と最新の間（KSP 1.9 系・2.0 系・2.1 系）でビルドされた Processor もそれぞれ動く") {
+        // 候補 CB-11（ADR-167）。BIN-02 の最古（KSP 1.7）と最新の間を、kotlin-inject のリリースで埋める
+        kotlinInjectProject("0.6.3").shouldGenerateKotlinInjectComponent()
+        kotlinInjectProject("0.7.2").shouldGenerateKotlinInjectComponent()
+        kotlinInjectProject("0.8.0").shouldGenerateKotlinInjectComponent()
     }
 
     case("BIN-03", "KSP の内部実装クラスに依存する Processor では、原因が分かる診断が出る") {

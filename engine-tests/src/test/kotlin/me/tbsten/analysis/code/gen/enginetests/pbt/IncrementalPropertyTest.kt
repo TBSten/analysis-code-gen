@@ -19,6 +19,10 @@ import me.tbsten.analysis.code.gen.pbt.change.ChangeHistory
 import me.tbsten.analysis.code.gen.pbt.change.changeHistory
 import me.tbsten.analysis.code.gen.pbt.run.acgCheckAll
 import me.tbsten.analysis.code.gen.pbt.source.render
+import me.tbsten.analysis.code.gen.processor.AnalysisCodegenProcessor
+import me.tbsten.analysis.code.gen.processor.AnalysisCodegenProcessorEnvironment
+import me.tbsten.analysis.code.gen.processor.AnalysisCodegenProcessorProvider
+import me.tbsten.analysis.code.gen.processor.AnalysisCodegenRoundContext
 import me.tbsten.analysis.code.gen.processor.ExperimentalAnalysisCodegenApi
 import me.tbsten.analysis.code.gen.processor.InternalAnalysisCodegenApi
 import me.tbsten.analysis.code.gen.testfoundation.PbtSpec
@@ -90,6 +94,45 @@ class IncrementalPropertyTest : PbtSpec({
         }
     }
 
+    case("FAIL-06", "ランダムな変更履歴の途中に失敗（ラウンド 2 の error・例外・強制終了の跡）を混ぜても、失敗中の出力は前のまま、回復後の増分結果がクリーンビルドと一致する") {
+        // 候補 CB-6（ADR-167）。履歴の各ステップで、ops[i].pick の値により、そのステップを一度失敗させてから同じ入力で流し直す
+        acgCheckAll("FAIL-06 失敗を混ぜた増分 = クリーン（Native）", Arb.changeHistory()) { history ->
+            val states = history.states()
+            val project = EngineProject().apply { nativeProcessor(FailableShapeProvider::class) }
+            val engine = AnalysisCodegenEngine()
+            states.forEachIndexed { i, state ->
+                project.syncTo(filesOf(state))
+                val pick = if (i == 0) -1 else history.ops[i - 1].pick
+                if (pick >= 0 && pick % 3 == 0) {
+                    val before = project.generated()
+                    FailureSwitch.mode = if (pick % 2 == 0) FailureSwitch.Mode.LogError else FailureSwitch.Mode.Throw
+                    val failed =
+                        try {
+                            project.run(engine)
+                        } finally {
+                            FailureSwitch.mode = FailureSwitch.Mode.None
+                        }
+                    // 失敗したビルドは出力を触らない（ADR-014）。ラウンド 2 に進まなかった（失敗を起こせなかった）ときは成功して更新される
+                    if (!failed.success) project.generated() shouldBe before
+                }
+                if (pick >= 0 && pick % 5 == 1) {
+                    // 強制終了（kill -9）の跡: commit の途中で止まった journal と、入れ替えの途中で欠けた出力（ADR-014）。次のビルドは全件処理する
+                    File(project.root, "build/analysisCodeGen/caches/main/commit-journal").apply {
+                        parentFile.mkdirs()
+                        writeText("commit-start main\n")
+                    }
+                    project.outputDir().walkTopDown().firstOrNull { it.isFile }?.delete()
+                }
+                check(project.run(engine).success) { "回復のビルドが失敗した（ステップ $i）" }
+                File(project.root, "build/analysisCodeGen/caches/main/commit-journal").exists() shouldBe false
+            }
+            val clean = EngineProject().apply { nativeProcessor(FailableShapeProvider::class) }
+            clean.syncTo(filesOf(states.last()))
+            check(clean.run().success) { "クリーンビルドが失敗した" }
+            project.generated() shouldBe clean.generated()
+        }
+    }
+
     case("BINC-04", "Bridge 版でも、ランダムな変更履歴のあとの増分結果がクリーンビルドと一致する") {
         acgCheckAll("BINC-04 増分 = クリーン（Bridge）", Arb.changeHistory()) { history ->
             val (incremental, clean) = incrementalVsClean(history) { kspProcessor(KspShapeProvider::class.java.name) }
@@ -116,6 +159,31 @@ class IncrementalPropertyTest : PbtSpec({
         }
     }
 })
+
+/** FAIL-06: 失敗の起こし方（ラウンド 2 で logger.error するか、例外を投げるか）。テストが入れ替える。 */
+object FailureSwitch {
+    enum class Mode { None, LogError, Throw }
+
+    @Volatile var mode: Mode = Mode.None
+}
+
+/** FAIL-06: [NativeShapeProvider] と同じ出力を作り、[FailureSwitch] が入っていればラウンド 2 で失敗する Processor。 */
+class FailableShapeProvider : AnalysisCodegenProcessorProvider {
+    override fun create(environment: AnalysisCodegenProcessorEnvironment): AnalysisCodegenProcessor {
+        val inner = NativeShapeProvider().create(environment)
+        return object : AnalysisCodegenProcessor {
+            override fun process(context: AnalysisCodegenRoundContext) {
+                inner.process(context)
+                if (context.round != 2) return
+                when (FailureSwitch.mode) {
+                    FailureSwitch.Mode.None -> Unit
+                    FailureSwitch.Mode.LogError -> context.logger.error("FAIL-06: 注入した失敗")
+                    FailureSwitch.Mode.Throw -> error("FAIL-06: 注入した例外")
+                }
+            }
+        }
+    }
+}
 
 /** MIX-06 用の KSP 版: クラスごとに `<Name>Count`（KSP API だけでメンバー数を数える）。 */
 class KspCountProvider : SymbolProcessorProvider {
