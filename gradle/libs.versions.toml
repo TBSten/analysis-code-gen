@@ -20,6 +20,8 @@ moshi = "1.15.2"
 moshi-asm = "9.3"
 # Dagger 2.60.1 が生成コードの組み立てに使う JavaPoet（real-world-ports/dagger。Native 版が同じ書式で Java を出すため版を揃える。ADR-164）
 dagger-javapoet = "1.13.0"
+# kotlin-inject 0.9.0 が使う KotlinPoet（real-world-ports/kotlin-inject。上流の生成層を写したので同じ版に揃える。ADR-163）
+kotlininject-kotlinpoet = "2.0.0"
 # フィクスチャ（fixtures/projects/*）だけが使う Android Gradle Plugin（ADR-027）
 agp = "9.0.0"
 katachi = "0.4.0"
@@ -64,6 +66,7 @@ moshi-kotlinpoet = { module = "com.squareup:kotlinpoet", version.ref = "moshi-ko
 moshi-runtime = { module = "com.squareup.moshi:moshi", version.ref = "moshi" }
 moshi-asm = { module = "org.ow2.asm:asm", version.ref = "moshi-asm" }
 dagger-javapoet = { module = "com.squareup:javapoet", version.ref = "dagger-javapoet" }
+kotlininject-kotlinpoet = { module = "com.squareup:kotlinpoet", version.ref = "kotlininject-kotlinpoet" }
 kotlinpoet-ksp = { module = "com.squareup:kotlinpoet-ksp", version.ref = "kotlinpoet" }
 
 kotlin-serialization-plugin = { module = "org.jetbrains.kotlin:kotlin-serialization", version.ref = "kotlin" }
