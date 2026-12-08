@@ -5,7 +5,7 @@
 // ORIGIN: real:simpledotorg/simple-android@482bb8c9bcdd/app/src/main/java/org/simple/clinic/medicalhistory/sync/MedicalHistoryPayload.kt
 // LICENSE: MIT
 // STATUS: rejected
-// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので K（KSP2 2.3.14）: K でビルドが失敗した: MedicalHistoryPayload.kt:22: Unresolved reference 'Answer'.
+// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので K（KSP2 2.3.15）: K でビルドが失敗した: MedicalHistoryPayload.kt:22: Unresolved reference 'Answer'.
 // FILE: app/main/org/simple/clinic/medicalhistory/sync/MedicalHistoryPayload.kt
 package org.simple.clinic.medicalhistory.sync
 

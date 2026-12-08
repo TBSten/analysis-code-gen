@@ -70,12 +70,14 @@ fun Arb.Companion.userProject(set: ProcessorSet): Arb<UserProject> = arbitrary(
 網羅率の合格条件（必須の値が 100%）は、M1 以降は `verified` だけで数える。数字は `coverage.md` の 2 節。
 
 ```sh
-./gradlew :e2e-tests:verifyCatalog -Pacg.catalog.out=/tmp/k.tsv      # 全パターンを K で動かす（約 8 分。止まっても同じコマンドで続きから）
+./gradlew :e2e-tests:verifyCatalog -Pacg.catalog.out=/tmp/k.tsv      # 全パターンを K で動かす（止まっても同じコマンドで続きから。Google Maven が要る）
+# CI なら手で起動する workflow verify-catalog（結果は branch catalog-verified/run-<ID> に出る）
 python3 quality/catalog/scripts/catalog.py apply-k /tmp/k.tsv           # verified / rejected と NOTE を書き、index を作り直す
 ```
 
 - 判定は XD-02 のアサーションと同じ（`ok`・`warning` はビルドが通る、`error`・`compile-error` は失敗して `EXPECT_MESSAGE` を含む）。入力も XD-02 と同じ `toDiffInput` で作る
-- 動かせないもの（Room を含む、main 以外の SourceSet を含む KMP の配置）は candidate のまま残す
+- main 以外の SourceSet を含む KMP の配置は、Gradle フィクスチャ（TestKit）で K に実際にビルドさせて判定する（ADR-167。Room もここ）。Android の SourceSet は SDK のある環境（CI の `verify-catalog.yml`）だけで、無い環境と test の SourceSet は candidate のまま残す
+- 動く Processor は cream・Moshi・Koin・kotlin-inject・Dagger・Room。ランダム層（XD-02）は同じプロセス内の K で流すので、SourceSet が main だけの verified を使う
 - ③ が rejected になったら、まず書き損じを直す。上流の不具合で落ちるものは rejected のまま、理由を NOTE に残す
 - `-Pacg.catalog.ids=<ID,…>` で一部だけ、`-Pacg.catalog.verbose=true` で K の診断をすべて出す
 

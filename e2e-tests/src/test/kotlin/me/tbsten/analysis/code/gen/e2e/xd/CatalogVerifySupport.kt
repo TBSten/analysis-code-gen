@@ -5,10 +5,15 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import me.tbsten.analysis.code.gen.differential.DiagnosticRecord
+import me.tbsten.analysis.code.gen.differential.EngineKind
 import me.tbsten.analysis.code.gen.differential.EngineRun
+import me.tbsten.analysis.code.gen.differential.EngineRunner
 import me.tbsten.analysis.code.gen.differential.FileKResultStore
 import me.tbsten.analysis.code.gen.differential.KspReferenceRunner
 import me.tbsten.analysis.code.gen.differential.RunOutput
+import me.tbsten.analysis.code.gen.e2e.support.GradleDiffRunner
+import me.tbsten.analysis.code.gen.e2e.support.GradleSourceSet
+import me.tbsten.analysis.code.gen.e2e.support.androidSdkAvailable
 import me.tbsten.analysis.code.gen.e2e.support.catalog
 import me.tbsten.analysis.code.gen.e2e.support.toDiffInput
 import me.tbsten.analysis.code.gen.pbt.catalog.CatalogPattern
@@ -29,8 +34,12 @@ import kotlin.system.exitProcess
 /** 背景コード（`PROCESSORS: *`）はどの組にも混ぜるので、KSP 版のある主な Processor それぞれの単体で確かめる。 */
 private val BACKGROUND_SETS = listOf(ProcessorId.CRM, ProcessorId.MSH, ProcessorId.KOI).map { ProcessorSet(listOf(it)) }
 
-/** K で動かせる Processor（e2e-tests のビルドが jar を渡すもの）。それ以外を含むパターンは振り分けずに candidate のまま残す。 */
-private val RUNNABLE = setOf(ProcessorId.CRM, ProcessorId.MSH, ProcessorId.KOI)
+/**
+ * K で動かせる Processor（e2e-tests のビルドが jar を渡すもの）。それ以外を含むパターンは振り分けずに candidate のまま残す。
+ * kotlin-inject・Dagger・Room も jar と実行時ライブラリを渡している（ADR-167）。Room は KMP の配置（複数 SourceSet）なので Gradle 経由で動かす。
+ */
+private val RUNNABLE =
+    setOf(ProcessorId.CRM, ProcessorId.MSH, ProcessorId.KOI, ProcessorId.KIN, ProcessorId.DAG, ProcessorId.ROM)
 
 /** 1 パターンの判定。[status] は verified / rejected / skip（K で動かせない）/ error（道具やハーネスの不具合。candidate のまま） */
 internal data class KVerdict(
@@ -101,7 +110,8 @@ internal fun CatalogPattern.mismatch(output: RunOutput): String? {
 
 internal fun verifyPattern(
     p: CatalogPattern,
-    runner: KspReferenceRunner,
+    runner: EngineRunner,
+    gradle: EngineRunner = GradleDiffRunner(EngineKind.K),
 ): KVerdict {
     val start = System.nanoTime()
 
@@ -110,14 +120,26 @@ internal fun verifyPattern(
         note: String,
     ) = KVerdict(p.id, status, note, (System.nanoTime() - start) / 1_000_000)
     val sets = p.kSets() ?: return done("skip", "K で動かせない Processor を含む: ${p.processorNames().joinToString(", ")}")
-    p.files.map(::sourceSetOf).filter { it != "main" }.distinct().takeIf { it.isNotEmpty() }?.let {
-        // SourceSet が 2 つ以上の入力は同じプロセス内の K で動かさない（ADR-087）。KMP の 1 SourceSet の配置は XD-18 で確かめる
-        return done("skip", "main 以外の SourceSet を含む: ${it.joinToString(", ")}")
+    // main 以外の SourceSet（commonMain・jvmMain など KMP の配置）を持つ入力は、同じプロセス内の K では動かせない（ADR-087）。
+    // Gradle フィクスチャで K（KSP2 の Gradle plugin）に実際にビルドさせる（ADR-167。XD-04・XD-07 の Gradle の入力と同じ経路）
+    val nonMain =
+        p.files
+            .map(::sourceSetOf)
+            .filter { it != "main" }
+            .distinct()
+    val viaGradle = nonMain.isNotEmpty()
+    if (viaGradle) {
+        val sourceSets = nonMain.map { GradleSourceSet.of(it) }
+        if (sourceSets.any { it == null }) return done("skip", "Gradle で流せない SourceSet を含む: ${nonMain.joinToString(", ")}")
+        if (GradleSourceSet.ANDROID in sourceSets && !androidSdkAvailable) {
+            return done("skip", "Android SDK が無い環境では動かせない: ${nonMain.joinToString(", ")}")
+        }
     }
     for (set in sets) {
+        val input = p.toDiffInput(set)
         val run =
             try {
-                runner.run(p.toDiffInput(set))
+                if (viaGradle) gradle.run(input) else runner.run(input)
             } catch (e: Throwable) {
                 return done("error", "${e::class.java.simpleName}: ${e.message}")
             }
@@ -125,6 +147,7 @@ internal fun verifyPattern(
             is EngineRun.Completed -> {
                 if (System.getProperty("acg.catalog.verbose") == "true") {
                     run.output.diagnostics.forEach { println("  [${p.id} $set] ${it.severity} ${it.location.orEmpty()} ${it.message}") }
+                    println("  [${p.id} $set] 生成物 ${run.output.files.size} 件: ${run.output.files.keys.take(6)}")
                 }
                 p.mismatch(run.output)?.let { return done("rejected", if (p.background) "$set: $it" else it) }
             }

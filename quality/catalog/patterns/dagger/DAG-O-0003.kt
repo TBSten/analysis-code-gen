@@ -4,7 +4,7 @@
 // EXPECT: ok
 // OPTIONS: dagger.useBindingGraphFix=enabled
 // ORIGIN: own
-// STATUS: candidate
+// STATUS: verified
 // NOTE: オプションが効く入力。useBindingGraphFix=enabled のとき束縛グラフの検証を修正版で行う
 // FILE: main/com/example/dag/sub/SubComponents.kt
 package com.example.dag.sub

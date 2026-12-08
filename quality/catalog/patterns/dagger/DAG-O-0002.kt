@@ -4,7 +4,7 @@
 // EXPECT: ok
 // OPTIONS: dagger.formatGeneratedSource=disabled
 // ORIGIN: own
-// STATUS: candidate
+// STATUS: verified
 // NOTE: オプションが効く入力。formatGeneratedSource=disabled のとき生成された Java の整形をしない
 // FILE: main/com/example/dag/binds/BindsComponent.kt
 package com.example.dag.binds

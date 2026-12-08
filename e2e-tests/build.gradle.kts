@@ -153,7 +153,14 @@ val realProcessorArtifacts: Map<String, RealProcessorArtifacts> =
         "KOI" to
             RealProcessorArtifacts(
                 listOf("io.insert-koin:koin-ksp-compiler:${v("KOI")}"),
-                listOf("io.insert-koin:koin-annotations:${v("KOI")}", "io.insert-koin:koin-core:4.1.0"),
+                listOf(
+                    "io.insert-koin:koin-annotations:${v("KOI")}",
+                    "io.insert-koin:koin-core:4.1.0",
+                    // @KoinViewModel（KOIN_USE_COMPOSE_VIEWMODEL）と、Koin のサンプルが使う jakarta.inject・javax.inject（ADR-167）
+                    "io.insert-koin:koin-core-viewmodel:4.1.0",
+                    "jakarta.inject:jakarta.inject-api:2.0.1",
+                    "javax.inject:javax.inject:1",
+                ),
             ),
         // KIN・DAG・ROM の専用パターン（CB-2、ADR-162）がコンパイルに使う実行時ライブラリ。javax.inject は kotlin-inject の enableJavaxAnnotations 用
         "KIN" to
@@ -233,6 +240,20 @@ tasks.register<JavaExec>("verifyCatalog") {
     systemProperty("acg.repoRoot", rootDir.absolutePath)
     jvmArgumentProviders += realProcessorArguments
     maxHeapSize = "3g"
+    // Test タスクと同じ: K の結果キャッシュのキーに使う KSP の版、JDK 17 以降で Gradle の生成クラスを注入する --add-opens、KSP2 実装の ClassLoader（ADR-065・086）
+    systemProperty("acg.ksp.version", libs.versions.ksp.get())
+    jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+    jvmArgumentProviders += Ksp2ImplArgument(ksp2Impl)
+    // main 以外の SourceSet を持つパターン（KMP の配置、Room など）は Gradle フィクスチャ（TestKit）で K に実際にビルドさせる（ADR-167）。
+    // Test タスクと同じに、フィクスチャの依存（publishFixtureDeps）・Maven ミラー・Kotlin の版を渡す
+    dependsOn(":publishFixtureDeps")
+    if (acgMavenMirror != null) {
+        dependsOn(prepareTestKitHome, writeTestKitGradleProperties)
+        systemProperty("org.gradle.testkit.dir", testKitHome.get().asFile.absolutePath)
+        environment("ACG_MAVEN_MIRROR", acgMavenMirror)
+    }
+    providers.gradleProperty("acg.kotlin").orNull?.let { systemProperty("acg.kotlin", it) }
+    providers.gradleProperty("acg.mavenMirror").orNull?.let { systemProperty("acg.mavenMirror", it) }
     // -Pacg.catalog.verbose=true で K の診断をすべて出す（rejected の原因を調べるとき）
     providers.gradleProperty("acg.catalog.verbose").orNull?.let { systemProperty("acg.catalog.verbose", it) }
     val shard = providers.gradleProperty("acg.catalog.shard").orElse("0/1")

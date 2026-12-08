@@ -3,7 +3,8 @@
 // PROCESSORS: koin
 // EXPECT: ok
 // ORIGIN: own
-// STATUS: candidate
+// STATUS: rejected
+// NOTE: K（KSP2 2.3.15）: K でビルドが失敗した: generated/org/koin/ksp/generated/PlatformModuleGencom$example$kmp.kt:7: The 'expect' declaration 'module' has no 'actual' declaration in module '<acg-e2e> for JVM'.
 // FILE: shared/commonMain/com/example/kmp/PlatformModule.kt
 package com.example.kmp
 

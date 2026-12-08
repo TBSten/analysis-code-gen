@@ -30,7 +30,7 @@
     "kt.types=string",
     "kt.vis=public-implicit"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 18,
    "path": "patterns/common/CMN-O-0001.kt",
@@ -348,7 +348,7 @@
     "kt.types=string",
     "kt.vis=private"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 0,
    "path": "patterns/common/CMN-O-0009.kt",
@@ -416,7 +416,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 9,
    "path": "patterns/cream/CRM-O-0001.kt",
@@ -459,7 +459,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 3,
    "path": "patterns/cream/CRM-O-0002.kt",
@@ -609,7 +609,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/childOptionals/Basic.kt",
    "shard": 20,
    "path": "patterns/cream/CRM-R-0001.kt",
@@ -650,7 +650,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/childOptionals/Exclude.kt",
    "shard": 6,
    "path": "patterns/cream/CRM-R-0002.kt",
@@ -683,7 +683,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineFrom/Basic.kt",
    "shard": 0,
    "path": "patterns/cream/CRM-R-0003.kt",
@@ -716,7 +716,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineFrom/FunName.kt",
    "shard": 11,
    "path": "patterns/cream/CRM-R-0004.kt",
@@ -751,7 +751,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineFrom/Generics.kt",
    "shard": 21,
    "path": "patterns/cream/CRM-R-0005.kt",
@@ -785,7 +785,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineFrom/MultiSource.kt",
    "shard": 7,
    "path": "patterns/cream/CRM-R-0006.kt",
@@ -820,7 +820,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineFrom/Nullable.kt",
    "shard": 9,
    "path": "patterns/cream/CRM-R-0007.kt",
@@ -855,7 +855,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineFrom/ObjectTarget.kt",
    "shard": 16,
    "path": "patterns/cream/CRM-R-0008.kt",
@@ -889,7 +889,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineFrom/Overlap.kt",
    "shard": 14,
    "path": "patterns/cream/CRM-R-0009.kt",
@@ -925,7 +925,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineFrom/PropertyMapping.kt",
    "shard": 19,
    "path": "patterns/cream/CRM-R-0010.kt",
@@ -959,7 +959,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineFrom/TypeAlias.kt",
    "shard": 21,
    "path": "patterns/cream/CRM-R-0011.kt",
@@ -992,7 +992,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineFrom/Visibility.kt",
    "shard": 15,
    "path": "patterns/cream/CRM-R-0012.kt",
@@ -1030,7 +1030,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineMapping/Basic.kt",
    "shard": 9,
    "path": "patterns/cream/CRM-R-0013.kt",
@@ -1068,7 +1068,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineMapping/Exclude.kt",
    "shard": 18,
    "path": "patterns/cream/CRM-R-0014.kt",
@@ -1104,7 +1104,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineMapping/FunName.kt",
    "shard": 20,
    "path": "patterns/cream/CRM-R-0015.kt",
@@ -1142,7 +1142,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineMapping/MultiSource.kt",
    "shard": 14,
    "path": "patterns/cream/CRM-R-0016.kt",
@@ -1180,7 +1180,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineMapping/Overlap.kt",
    "shard": 8,
    "path": "patterns/cream/CRM-R-0017.kt",
@@ -1218,7 +1218,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineMapping/PropertyMapping.kt",
    "shard": 17,
    "path": "patterns/cream/CRM-R-0018.kt",
@@ -1257,7 +1257,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineMapping/TypeAlias.kt",
    "shard": 7,
    "path": "patterns/cream/CRM-R-0019.kt",
@@ -1290,7 +1290,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineTo/Basic.kt",
    "shard": 0,
    "path": "patterns/cream/CRM-R-0020.kt",
@@ -1323,7 +1323,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineTo/FunName.kt",
    "shard": 22,
    "path": "patterns/cream/CRM-R-0021.kt",
@@ -1356,7 +1356,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineTo/Generics.kt",
    "shard": 12,
    "path": "patterns/cream/CRM-R-0022.kt",
@@ -1389,7 +1389,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineTo/MultiSource.kt",
    "shard": 18,
    "path": "patterns/cream/CRM-R-0023.kt",
@@ -1422,7 +1422,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineTo/Nullable.kt",
    "shard": 17,
    "path": "patterns/cream/CRM-R-0024.kt",
@@ -1456,7 +1456,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineTo/ObjectTarget.kt",
    "shard": 7,
    "path": "patterns/cream/CRM-R-0025.kt",
@@ -1489,7 +1489,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineTo/Overlap.kt",
    "shard": 5,
    "path": "patterns/cream/CRM-R-0026.kt",
@@ -1524,7 +1524,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineTo/PropertyMapping.kt",
    "shard": 11,
    "path": "patterns/cream/CRM-R-0027.kt",
@@ -1558,7 +1558,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineTo/TypeAlias.kt",
    "shard": 10,
    "path": "patterns/cream/CRM-R-0028.kt",
@@ -1592,7 +1592,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineTo/ValueClassMapping.kt",
    "shard": 20,
    "path": "patterns/cream/CRM-R-0029.kt",
@@ -1625,7 +1625,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/combineTo/Visibility.kt",
    "shard": 1,
    "path": "patterns/cream/CRM-R-0030.kt",
@@ -1659,7 +1659,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyFrom/Basic.kt",
    "shard": 15,
    "path": "patterns/cream/CRM-R-0031.kt",
@@ -1694,7 +1694,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyFrom/ComplexTypes.kt",
    "shard": 21,
    "path": "patterns/cream/CRM-R-0032.kt",
@@ -1727,7 +1727,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyFrom/FunName.kt",
    "shard": 19,
    "path": "patterns/cream/CRM-R-0033.kt",
@@ -1760,7 +1760,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyFrom/Nested.kt",
    "shard": 0,
    "path": "patterns/cream/CRM-R-0034.kt",
@@ -1795,7 +1795,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyFrom/Nullable.kt",
    "shard": 22,
    "path": "patterns/cream/CRM-R-0035.kt",
@@ -1824,7 +1824,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyFrom/ObjectTarget.kt",
    "shard": 12,
    "path": "patterns/cream/CRM-R-0036.kt",
@@ -1857,7 +1857,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyFrom/PropertyMapping.kt",
    "shard": 2,
    "path": "patterns/cream/CRM-R-0037.kt",
@@ -1896,7 +1896,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyFrom/SealedTarget.kt",
    "shard": 3,
    "path": "patterns/cream/CRM-R-0038.kt",
@@ -1930,7 +1930,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyFrom/TypeAlias.kt",
    "shard": 5,
    "path": "patterns/cream/CRM-R-0039.kt",
@@ -1963,7 +1963,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyFrom/ValueClassMapping.kt",
    "shard": 14,
    "path": "patterns/cream/CRM-R-0040.kt",
@@ -1998,7 +1998,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyFrom/Visibility.kt",
    "shard": 16,
    "path": "patterns/cream/CRM-R-0041.kt",
@@ -2035,7 +2035,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyMapping/CopyMappingClasses.kt",
    "shard": 10,
    "path": "patterns/cream/CRM-R-0042.kt",
@@ -2071,7 +2071,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyMapping/CopyVisibility.kt",
    "shard": 4,
    "path": "patterns/cream/CRM-R-0043.kt",
@@ -2101,7 +2101,7 @@
     "kt.vis=private",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyMapping/CrossPackageMapping.kt",
    "shard": 15,
    "path": "patterns/cream/CRM-R-0044.kt",
@@ -2139,7 +2139,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyMapping/Exclude.kt",
    "shard": 9,
    "path": "patterns/cream/CRM-R-0045.kt",
@@ -2173,7 +2173,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyMapping/FunName.kt",
    "shard": 3,
    "path": "patterns/cream/CRM-R-0046.kt",
@@ -2210,7 +2210,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyMapping/TypeAlias.kt",
    "shard": 21,
    "path": "patterns/cream/CRM-R-0047.kt",
@@ -2245,7 +2245,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyMapping/ValueClassMapping.kt",
    "shard": 20,
    "path": "patterns/cream/CRM-R-0048.kt",
@@ -2277,7 +2277,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyMapping/lib/CrossPackageModels.kt",
    "shard": 10,
    "path": "patterns/cream/CRM-R-0049.kt",
@@ -2311,7 +2311,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyTo/AnnotationClassTarget.kt",
    "shard": 15,
    "path": "patterns/cream/CRM-R-0050.kt",
@@ -2352,7 +2352,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyTo/Basic.kt",
    "shard": 17,
    "path": "patterns/cream/CRM-R-0051.kt",
@@ -2387,7 +2387,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyTo/ComplexTypes.kt",
    "shard": 19,
    "path": "patterns/cream/CRM-R-0052.kt",
@@ -2420,7 +2420,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyTo/CopyVisibility.kt",
    "shard": 13,
    "path": "patterns/cream/CRM-R-0053.kt",
@@ -2458,7 +2458,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyTo/FunName.kt",
    "shard": 14,
    "path": "patterns/cream/CRM-R-0054.kt",
@@ -2493,7 +2493,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyTo/KDoc.kt",
    "shard": 0,
    "path": "patterns/cream/CRM-R-0055.kt",
@@ -2526,7 +2526,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyTo/Nested.kt",
    "shard": 18,
    "path": "patterns/cream/CRM-R-0056.kt",
@@ -2561,7 +2561,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyTo/Nullable.kt",
    "shard": 4,
    "path": "patterns/cream/CRM-R-0057.kt",
@@ -2590,7 +2590,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyTo/ObjectTarget.kt",
    "shard": 13,
    "path": "patterns/cream/CRM-R-0058.kt",
@@ -2623,7 +2623,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyTo/PropertyMapping.kt",
    "shard": 19,
    "path": "patterns/cream/CRM-R-0059.kt",
@@ -2657,7 +2657,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyTo/TypeAlias.kt",
    "shard": 12,
    "path": "patterns/cream/CRM-R-0060.kt",
@@ -2690,7 +2690,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyTo/ValueClassMapping.kt",
    "shard": 10,
    "path": "patterns/cream/CRM-R-0061.kt",
@@ -2728,7 +2728,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyTo/ValueClassMappingMatrix.kt",
    "shard": 16,
    "path": "patterns/cream/CRM-R-0062.kt",
@@ -2763,7 +2763,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyTo/Visibility.kt",
    "shard": 22,
    "path": "patterns/cream/CRM-R-0063.kt",
@@ -2801,7 +2801,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyToChildren/Basic.kt",
    "shard": 21,
    "path": "patterns/cream/CRM-R-0064.kt",
@@ -2837,7 +2837,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyToChildren/ComplexTypes.kt",
    "shard": 11,
    "path": "patterns/cream/CRM-R-0065.kt",
@@ -2874,7 +2874,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyToChildren/FunName.kt",
    "shard": 9,
    "path": "patterns/cream/CRM-R-0066.kt",
@@ -2911,7 +2911,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyToChildren/Nested.kt",
    "shard": 15,
    "path": "patterns/cream/CRM-R-0067.kt",
@@ -2941,7 +2941,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyToChildren/ObjectTarget.kt",
    "shard": 6,
    "path": "patterns/cream/CRM-R-0068.kt",
@@ -2976,7 +2976,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyToChildren/PropertyMapping.kt",
    "shard": 8,
    "path": "patterns/cream/CRM-R-0069.kt",
@@ -3012,7 +3012,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/copyToChildren/Visibility.kt",
    "shard": 13,
    "path": "patterns/cream/CRM-R-0070.kt",
@@ -3055,7 +3055,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/exclude/ExcludeClasses.kt",
    "shard": 3,
    "path": "patterns/cream/CRM-R-0071.kt",
@@ -3094,7 +3094,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/generic/GenericClasses.kt",
    "shard": 1,
    "path": "patterns/cream/CRM-R-0072.kt",
@@ -3139,7 +3139,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/parentOptional/Basic.kt",
    "shard": 23,
    "path": "patterns/cream/CRM-R-0073.kt",
@@ -3175,7 +3175,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/sealedCopy/Basic.kt",
    "shard": 20,
    "path": "patterns/cream/CRM-R-0074.kt",
@@ -3213,7 +3213,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/sealedCopy/FunName.kt",
    "shard": 18,
    "path": "patterns/cream/CRM-R-0075.kt",
@@ -3254,7 +3254,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/sealedCopy/Multiple.kt",
    "shard": 0,
    "path": "patterns/cream/CRM-R-0076.kt",
@@ -3293,7 +3293,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/sealedCopy/Via.kt",
    "shard": 14,
    "path": "patterns/cream/CRM-R-0077.kt",
@@ -3328,7 +3328,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:TBSten/cream@2162ec8d5261/test/src/commonMain/kotlin/me/tbsten/cream/test/vararg/VarargClasses.kt",
    "shard": 15,
    "path": "patterns/cream/CRM-R-0078.kt",
@@ -27089,7 +27089,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 20,
    "path": "patterns/dagger/DAG-O-0001.kt",
@@ -27140,7 +27140,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 6,
    "path": "patterns/dagger/DAG-O-0002.kt",
@@ -27189,7 +27189,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 0,
    "path": "patterns/dagger/DAG-O-0003.kt",
@@ -27442,7 +27442,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 10,
    "path": "patterns/koin/KOI-O-0006.kt",
@@ -27624,7 +27624,7 @@
   },
   {
    "id": "KOI-O-0011",
-   "title": "名前つきスコープ・型スコープ・スコープの型（ViewModelScope / ActivityScope）",
+   "title": "名前つきスコープ・型スコープ・スコープの型（ViewModelScope）",
    "owner": "koin",
    "source": "own",
    "processors": [
@@ -27644,19 +27644,23 @@
     "kt.annot=named-arg",
     "kt.ctor=no-arg",
     "kt.decl=class",
-    "kt.layout=android",
+    "kt.decl=object",
+    "kt.layout=kmp-common",
     "kt.layout=kmp-platform",
-    "kt.layout=single-file",
+    "kt.layout=multi-file",
     "kt.outcome=ok",
+    "kt.prop=const",
+    "kt.prop=val",
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 0,
    "path": "patterns/koin/KOI-O-0011.kt",
    "files": [
-    "androidMain/com/example/scope/Scopes.kt"
+    "shared/commonMain/com/example/scope/Scopes.kt",
+    "shared/jvmMain/com/example/scope/JvmScopes.kt"
    ]
   },
   {
@@ -27693,7 +27697,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "own",
    "shard": 2,
    "path": "patterns/koin/KOI-O-0012.kt",
@@ -27782,20 +27786,25 @@
     "kt.ctor=primary",
     "kt.decl=class",
     "kt.decl=interface",
-    "kt.layout=single-file",
+    "kt.decl=object",
+    "kt.layout=kmp-common",
+    "kt.layout=kmp-platform",
+    "kt.layout=multi-file",
     "kt.outcome=ok",
+    "kt.prop=const",
     "kt.prop=val",
     "kt.types=list",
     "kt.vis=private",
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "rejected",
+   "status": "verified",
    "origin": "own",
    "shard": 15,
    "path": "patterns/koin/KOI-O-0014.kt",
    "files": [
-    "main/com/example/binds/Plugins.kt"
+    "shared/commonMain/com/example/binds/Plugins.kt",
+    "shared/jvmMain/com/example/binds/JvmPlatform.kt"
    ]
   },
   {
@@ -27833,7 +27842,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "real:tddworks/openai-kotlin@d02d678103d2/gemini-client/gemini-client-core/src/commonMain/kotlin/com/tddworks/gemini/api/textGeneration/api/internal/DefaultTextGenerationApi.kt",
    "shard": 4,
    "path": "patterns/koin/KOI-R-0001.kt",
@@ -27874,7 +27883,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "real:tddworks/openai-kotlin@d02d678103d2/gemini-client/gemini-client-core/src/commonMain/kotlin/com/tddworks/gemini/di/GeminiModule.kt",
    "shard": 6,
    "path": "patterns/koin/KOI-R-0002.kt",
@@ -29134,7 +29143,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:darriousliu/PiPixiv@1a2e76353cc3/common/repository/src/iosMain/kotlin/com/mrl/pixiv/common/repository/IosDownloadStrategy.kt",
    "shard": 19,
    "path": "patterns/koin/KOI-R-0033.kt",
@@ -29193,7 +29202,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "real:darriousliu/PiPixiv@1a2e76353cc3/composeApp/src/commonMain/kotlin/com/mrl/pixiv/splash/StartupMigration.kt",
    "shard": 0,
    "path": "patterns/koin/KOI-R-0034.kt",
@@ -29236,7 +29245,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "real:darriousliu/PiPixiv@1a2e76353cc3/common/datasource-local/src/commonMain/kotlin/com/mrl/pixiv/common/datasource/local/LocalDataSourceModule.kt",
    "shard": 6,
    "path": "patterns/koin/KOI-R-0035.kt",
@@ -29266,7 +29275,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:darriousliu/PiPixiv@1a2e76353cc3/common/network/src/commonMain/kotlin/com/mrl/pixiv/common/network/HttpClientAnnotation.kt",
    "shard": 12,
    "path": "patterns/koin/KOI-R-0036.kt",
@@ -29308,7 +29317,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "real:darriousliu/PiPixiv@1a2e76353cc3/common/repository/src/commonMain/kotlin/com/mrl/pixiv/common/repository/NovelReadLaterSource.kt",
    "shard": 18,
    "path": "patterns/koin/KOI-R-0037.kt",
@@ -29356,7 +29365,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "real:darriousliu/PiPixiv@1a2e76353cc3/common/core/src/commonMain/kotlin/com/mrl/pixiv/common/router/NavigationManager.kt",
    "shard": 19,
    "path": "patterns/koin/KOI-R-0038.kt",
@@ -29385,7 +29394,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "real:darriousliu/PiPixiv@1a2e76353cc3/composeApp/src/iosMain/kotlin/com/mrl/pixiv/IosAppModule.kt",
    "shard": 13,
    "path": "patterns/koin/KOI-R-0039.kt",
@@ -29439,7 +29448,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "real:darriousliu/PiPixiv@1a2e76353cc3/common/network/src/commonMain/kotlin/com/mrl/pixiv/common/network/NetworkDiagnostics.kt",
    "shard": 6,
    "path": "patterns/koin/KOI-R-0040.kt",
@@ -29475,7 +29484,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "real:darriousliu/PiPixiv@1a2e76353cc3/common/repository/src/commonMain/kotlin/com/mrl/pixiv/common/repository/paging/HistoryIllustPagingSource.kt",
    "shard": 8,
    "path": "patterns/koin/KOI-R-0041.kt",
@@ -29518,7 +29527,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "real:darriousliu/PiPixiv@1a2e76353cc3/common/ai/src/commonMain/kotlin/com/mrl/pixiv/common/ai/internal/AiHttpClientHolder.kt",
    "shard": 10,
    "path": "patterns/koin/KOI-R-0042.kt",
@@ -29561,7 +29570,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "real:darriousliu/PiPixiv@1a2e76353cc3/common/repository/src/commonMain/kotlin/com/mrl/pixiv/common/repository/DownloadManager.kt",
    "shard": 4,
    "path": "patterns/koin/KOI-R-0043.kt",
@@ -30014,7 +30023,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "test:InsertKoinIO/koin-annotations@1d4c1af21faa/examples/android-coffee-maker",
    "shard": 1,
    "path": "patterns/koin/KOI-T-0001.kt",
@@ -30088,7 +30097,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "test:InsertKoinIO/koin-annotations@1d4c1af21faa/examples/android-library",
    "shard": 11,
    "path": "patterns/koin/KOI-T-0002.kt",
@@ -30138,7 +30147,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "test:InsertKoinIO/koin-annotations@1d4c1af21faa/examples/android-library-other",
    "shard": 5,
    "path": "patterns/koin/KOI-T-0003.kt",
@@ -30351,7 +30360,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "rejected",
+   "status": "verified",
    "origin": "test:InsertKoinIO/koin-annotations@1d4c1af21faa/examples/coffee-maker-module",
    "shard": 18,
    "path": "patterns/koin/KOI-T-0006.kt",
@@ -30600,7 +30609,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 2,
    "path": "patterns/kotlin-inject/KIN-O-0001.kt",
@@ -30639,7 +30648,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 8,
    "path": "patterns/kotlin-inject/KIN-O-0002.kt",
@@ -30678,7 +30687,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 14,
    "path": "patterns/kotlin-inject/KIN-O-0003.kt",
@@ -30720,7 +30729,7 @@
     "kt.vis=public-implicit",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 5,
    "path": "patterns/kotlin-inject/KIN-O-0004.kt",
@@ -30999,7 +31008,7 @@
     "room.feature=Relation",
     "room.feature=TypeConverter"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "real:simpledotorg/simple-android@482bb8c9bcdd/app/src/main/java/org/simple/clinic/user/User.kt",
    "shard": 0,
    "path": "patterns/moshi/MSH-R-0001.kt",
@@ -31937,7 +31946,7 @@
     "moshi.annotation=JsonClass",
     "proc.combo=single"
    ],
-   "status": "candidate",
+   "status": "rejected",
    "origin": "real:ZacSweers/CatchUp@b0873380ad4a/libraries/auth/src/commonMain/kotlin/catchup/auth/AuthApi.kt",
    "shard": 15,
    "path": "patterns/moshi/MSH-R-0027.kt",
@@ -37165,7 +37174,7 @@
     "room.option=room.generateKotlin",
     "room.option=room.incremental"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 9,
    "path": "patterns/room/ROM-O-0001.kt",
@@ -37224,7 +37233,7 @@
     "room.feature=TypeConverter",
     "room.option=room.expandProjection"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 19,
    "path": "patterns/room/ROM-O-0002.kt",
@@ -37274,7 +37283,7 @@
     "room.feature=Query",
     "room.option=room.schemaLocation"
    ],
-   "status": "candidate",
+   "status": "verified",
    "origin": "own",
    "shard": 13,
    "path": "patterns/room/ROM-O-0003.kt",

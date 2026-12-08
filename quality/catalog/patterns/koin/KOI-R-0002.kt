@@ -5,8 +5,8 @@
 // OPTIONS: KOIN_CONFIG_CHECK=true
 // ORIGIN: real:tddworks/openai-kotlin@d02d678103d2/gemini-client/gemini-client-core/src/commonMain/kotlin/com/tddworks/gemini/di/GeminiModule.kt
 // LICENSE: Apache-2.0
-// STATUS: candidate
-// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので、K で確かめるまで candidate
+// STATUS: rejected
+// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので K（KSP2 2.3.15）: K でビルドが失敗した: commonMain/kotlin/com/tddworks/gemini/di/GeminiModule.kt:3: Unresolved reference 'common'.
 // FILE: gemini-client-core/commonMain/com/tddworks/gemini/di/GeminiModule.kt
 package com.tddworks.gemini.di
 

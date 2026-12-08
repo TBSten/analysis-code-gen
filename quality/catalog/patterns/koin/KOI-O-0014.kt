@@ -3,9 +3,9 @@
 // PROCESSORS: koin
 // EXPECT: ok
 // ORIGIN: own
-// STATUS: rejected
-// NOTE: K（KSP2 2.3.14）: K でビルドが失敗した: java.lang.RuntimeException: Exception while generating code for private final fun _get_com_example_binds_BindsModule_$lambda$0$2 ($this$single: org.koin.core.scope.Scope, <unused var>: org.koin.core.parameter.ParametersHolder): com.example.binds.PluginHost [companion] declared in org.koin.ksp.generated.BindsModuleGencom_example_bindsKt: FUN LOCAL_FUNCTION_FOR_LAMBDA name:_get_com_exam
-// FILE: main/com/example/binds/Plugins.kt
+// STATUS: verified
+// NOTE: Lazy を注入する Koin の生成コードは、同じプロセス内の K（kct の JVM ターゲット 1.8）では koin-core の inline 関数（JVM 11）を読めず落ちるので、KMP の配置にして Gradle のビルドで確かめる
+// FILE: shared/commonMain/com/example/binds/Plugins.kt
 package com.example.binds
 
 import org.koin.core.annotation.ComponentScan
@@ -27,3 +27,9 @@ class PluginHost(private val plugins: List<Plugin>, private val auth: Lazy<AuthP
 @Module
 @ComponentScan
 class BindsModule
+// FILE: shared/jvmMain/com/example/binds/JvmPlatform.kt
+package com.example.binds
+
+object JvmPlatform {
+    const val NAME = "jvm"
+}

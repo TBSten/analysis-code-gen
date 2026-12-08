@@ -4,7 +4,7 @@
 // EXPECT: ok
 // OPTIONS: me.tatarka.inject.dumpGraph=true
 // ORIGIN: own
-// STATUS: candidate
+// STATUS: verified
 // NOTE: オプションが効く入力。true のとき Processor の Logger にグラフを出す（Logger 出力は XD-13 が比べる）
 // FILE: main/com/example/kin/graph/GraphComponent.kt
 package com.example.kin.graph

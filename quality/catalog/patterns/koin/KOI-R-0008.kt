@@ -6,7 +6,7 @@
 // ORIGIN: real:kotzilla-io/nowinandroid_koin_annotations@6f0e1d2d8880/core/database/src/main/kotlin/com/google/samples/apps/nowinandroid/core/database/di/DatabaseKoinModule.kt
 // LICENSE: Apache-2.0
 // STATUS: rejected
-// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので K（KSP2 2.3.14）: K でビルドが失敗した: Unresolved reference 'android'.
+// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので K（KSP2 2.3.15）: K でビルドが失敗した: Unresolved reference 'android'.
 // FILE: database/main/com/google/samples/apps/nowinandroid/core/database/di/DatabaseKoinModule.kt
 /*
  * Copyright 2024 The Android Open Source Project

@@ -7,7 +7,7 @@
 // ORIGIN: test:TBSten/cream@2162ec8d5261/cream-ksp/src/test/resources/snapshots/ParentOptionalInvalidUsageTest/optionDefaultVisibilityPublicOnInternalParent.output.md
 // LICENSE: Apache-2.0
 // STATUS: rejected
-// NOTE: K（KSP2 2.3.14）: K でビルドが通った（EXPECT: error）
+// NOTE: K（KSP2 2.3.15）: K でビルドが通った（EXPECT: error）
 // FILE: MyState.kt
 package diag.po
 

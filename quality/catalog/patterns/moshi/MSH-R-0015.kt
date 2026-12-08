@@ -5,7 +5,7 @@
 // ORIGIN: real:cashapp/cash-app-pay-android-sdk@a4979b3d3094/core/src/main/java/app/cash/paykit/core/models/response/CustomerResponseData.kt
 // LICENSE: Apache-2.0
 // STATUS: rejected
-// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので K（KSP2 2.3.14）: K でビルドが失敗した: CustomerResponseData.kt:60: Unresolved reference 'refreshesAt'.
+// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので K（KSP2 2.3.15）: K でビルドが失敗した: CustomerResponseData.kt:60: Unresolved reference 'refreshesAt'.
 // FILE: core/main/app/cash/paykit/core/models/response/CustomerResponseData.kt
 /*
  * Copyright (C) 2023 Cash App
