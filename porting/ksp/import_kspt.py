@@ -4,18 +4,18 @@
 google/ksp の固定コミット（porting/ksp/UPSTREAM.properties）から次を写し、出所を記録する。
 
 - kotlin-analysis-api/testData（テスト入力と期待値）
-    -> ksp-compatibility-tests/src/test/resources/kspt/testData/
+    -> test/ksp-compat/src/test/resources/kspt/testData/
 - テスト用 Processor（kotlin-analysis-api/src/test/.../processor と test-utils/src/main/.../processor）
-    -> ksp-compatibility-tests/src/kspt/kotlin/com/google/devtools/ksp/processor/
+    -> test/ksp-compat/src/kspt/kotlin/com/google/devtools/ksp/processor/
 - porting/ksp/port-map.csv に写したファイルの行を足す（status=ported）
-- テストの一覧（ksp-compatibility-tests/src/test/resources/kspt/cases.csv）と、
-  テストケース一覧（quality/test-case-inventory.md）の KSPT の表を作り直す
+- テストの一覧（test/ksp-compat/src/test/resources/kspt/cases.csv）と、
+  テストケース一覧（test/quality/test-case-inventory.md）の KSPT の表を作り直す
 
 使い方
   git clone --filter=blob:none https://github.com/google/ksp.git /tmp/ksp
   git -C /tmp/ksp checkout <UPSTREAM.properties の commit>
   python3 porting/ksp/import_kspt.py --upstream /tmp/ksp
-  python3 quality/scripts/gen_csv.py
+  python3 test/quality/scripts/gen_csv.py
 
 決まり（ADR-024）
 - testData は 1 文字も変えず、出所の行（ヘッダが無いものは定型のヘッダも）を**末尾**に足す。
@@ -40,7 +40,7 @@ MODULE = "ksp-compatibility-tests"
 TESTDATA_DST = ROOT / MODULE / "src/test/resources/kspt/testData"
 PROCESSOR_DST = ROOT / MODULE / "src/kspt/kotlin/com/google/devtools/ksp/processor"
 CASES_CSV = ROOT / MODULE / "src/test/resources/kspt/cases.csv"
-INVENTORY = ROOT / "quality/test-case-inventory.md"
+INVENTORY = ROOT / "test/quality/test-case-inventory.md"
 
 SUITE = "kotlin-analysis-api/src/test/kotlin/com/google/devtools/ksp/test/KSPUnitTestSuite.kt"
 AA_CONFIGURED = "kotlin-analysis-api/src/test/kotlin/com/google/devtools/ksp/test/AAConfiguredUnitTestSuite.kt"

@@ -1,9 +1,9 @@
-# docs のコード例が fixtures/docs のファイルと一致しているかを検査する（ADR-031）
+# docs のコード例が test/fixtures/docs のファイルと一致しているかを検査する（ADR-031）
 name: Docs snippets
 
 on:
   pull_request:
-    paths: ["docs/**", "fixtures/docs/**", "scripts/docsnippets/**", ".github/workflows/docs-snippets.yml"]
+    paths: ["docs/**", "test/fixtures/docs/**", "scripts/docsnippets/**", ".github/workflows/docs-snippets.yml"]
   push:
     branches: [main]
 

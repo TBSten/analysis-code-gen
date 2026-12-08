@@ -10,7 +10,7 @@ Agent は費用・クールタイム・障害でいつ止まってもよい。�
 
 ## 再開の手順
 
-1. テストケースの通過状況を見る（`quality/` の一覧、main の CI、進捗レポート）
+1. テストケースの通過状況を見る（`test/quality/` の一覧、main の CI、進捗レポート）
 2. 担当の PR 本文の `## 次の一手` を読む。branch は `git branch -r | grep claude/`、PR は `gh api repos/TBSten/analysis-code-gen/pulls?state=open` で探す。スレッド 1 つ ↔ PR（または branch）1 つ
 3. PR 本文・スレッドからリンクされた ADR を読む
 4. `git fetch` して自分の branch と main の差を確かめてから続ける

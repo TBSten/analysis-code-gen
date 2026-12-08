@@ -53,7 +53,7 @@ include(
     ":engine-tests",
     // 三者差分ハーネス（ACG-42、ADR-023）
     ":differential",
-    // テスト基盤（ACG-37、ADR-030）。:quality はケース ID 整合チェックを持つ（quality/ 直下）
+    // テスト基盤（ACG-37、ADR-030）。:quality はケース ID 整合チェックを持つ（test/quality/ 直下）
     ":test-foundation",
     ":quality",
     // PBT 基盤（ACG-40、ADR-022）
@@ -87,11 +87,48 @@ val internalOnlyModules = setOf(
     // katachi のアーキテクチャ検査（ACG-50、ADR-041）
     "architecture-test",
 )
+
+include(":architecture-test")
+
+// ADR-168: テスト・検査用のモジュールは test/ の下に置く。Gradle のモジュール名・成果物名は変えず、ディレクトリだけ短い名前にする。
+// 新しい内部モジュールを足すときは、ここに「Gradle 名 → test/ の下の場所」を足す
+val testModuleDirs = mapOf(
+    ":e2e-tests" to "e2e",
+    ":engine-tests" to "engine",
+    ":differential" to "differential",
+    ":pbt" to "pbt",
+    ":test-foundation" to "foundation",
+    ":quality" to "quality",
+    ":ksp-compatibility-tests" to "ksp-compat",
+    ":benchmarks" to "bench",
+    ":architecture-test" to "architecture",
+    ":test-processors" to "processors",
+    ":test-processors:core" to "processors/core",
+    ":test-processors:ksp" to "processors/ksp",
+    ":test-processors:native" to "processors/native",
+    ":real-world-ports" to "real-world-ports",
+    ":real-world-ports:cream" to "real-world-ports/cream",
+    ":real-world-ports:dagger" to "real-world-ports/dagger",
+    ":real-world-ports:koin" to "real-world-ports/koin",
+    ":real-world-ports:kotlin-inject" to "real-world-ports/kotlin-inject",
+    ":real-world-ports:moshi" to "real-world-ports/moshi",
+)
+testModuleDirs.forEach { (path, dir) -> project(path).projectDir = file("test/$dir") }
+
+// 製品のモジュール（analysis-code-gen-*）は modules/ の下に、モジュール名と同じディレクトリ名で置く（ADR-168）
+rootProject.children
+    .filter { it.name.startsWith("analysis-code-gen-") }
+    .forEach { it.projectDir = file("modules/${it.name}") }
+
 rootProject.children.forEach { module ->
     check(module.name.startsWith("analysis-code-gen-") || module.name in internalOnlyModules) {
         "モジュール ${module.path} の名前は analysis-code-gen- で始める（内部専用なら settings.gradle.kts の internalOnlyModules に足す。ADR-042）"
     }
-    check(module.projectDir.name == module.name) { "モジュール ${module.path} のディレクトリ名をモジュール名と同じにする（ADR-042）" }
+    if (module.name in internalOnlyModules) {
+        check(module.path in testModuleDirs) {
+            "内部専用モジュール ${module.path} の場所を settings.gradle.kts の testModuleDirs に足す（test/ の下。ADR-168）"
+        }
+    } else {
+        check(module.projectDir.name == module.name) { "モジュール ${module.path} のディレクトリ名をモジュール名と同じにする（ADR-042）" }
+    }
 }
-
-include(":architecture-test")

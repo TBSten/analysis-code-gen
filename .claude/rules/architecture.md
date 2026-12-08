@@ -1,6 +1,6 @@
 # ファイルの置き場所（katachi、ACG-50、ADR-041）
 
-どの種類のファイルをどこに置くかは `architecture-test/` の `architecture { }` 定義が唯一の一覧。定義に無いファイルは `:architecture-test:test`（`./gradlew build` と PR の CI に含まれる）で落ちる。
+どの種類のファイルをどこに置くかは `test/architecture/` の `architecture { }` 定義が唯一の一覧。定義に無いファイルは `:architecture-test:test`（`./gradlew build` と PR の CI に含まれる）で落ちる。
 
 ## 決まり
 
@@ -24,10 +24,10 @@
 
 ```bash
 ./gradlew :architecture-test:test --console=plain -Dkatachi.maxViolations=all   # 検査（違反を全部出す）
-./gradlew :architecture-test:katachiDocs   # Role ごとの説明を architecture-test/build/katachi/docs に生成
+./gradlew :architecture-test:katachiDocs   # Role ごとの説明を test/architecture/build/katachi/docs に生成
 katachi lint                               # Role の分け方の点検（失敗にはしない）
 ```
 
 定義を直す PR では `katachi lint` も走らせ、指摘は直すか、残す理由を PR 本文に書く（lint は失敗にならないので CI には入れない）。CLI の無い環境（クラウドなど）では PR 本文に「lint 未実行」と書き、人が手元で走らせる。
 
-定義の直し方・違反の直し方は katachi skill（`.claude/skills/katachi`、`add-and-update` / `fix-violations`）に従う。skill は `gh skill install TBSten/katachi katachi --agent claude-code --pin <版>` で入れたもので、手で直さず katachi の版と一緒に `gh skill update` で上げる。katachi の版上げは skill の upgrade 手順で行い、scaffold が書いた `architecture-test/build.gradle.kts` は手で書き換えない。
+定義の直し方・違反の直し方は katachi skill（`.claude/skills/katachi`、`add-and-update` / `fix-violations`）に従う。skill は `gh skill install TBSten/katachi katachi --agent claude-code --pin <版>` で入れたもので、手で直さず katachi の版と一緒に `gh skill update` で上げる。katachi の版上げは skill の upgrade 手順で行い、scaffold が書いた `test/architecture/build.gradle.kts` は手で書き換えない。

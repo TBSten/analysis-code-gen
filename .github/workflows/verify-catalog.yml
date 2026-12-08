@@ -81,9 +81,9 @@ jobs:
       - name: apply-k
         run: |
           cat "$RUNNER_TEMP"/k/*.tsv > "$RUNNER_TEMP/all.tsv"
-          python3 quality/catalog/scripts/catalog.py apply-k "$RUNNER_TEMP/all.tsv" | tee "$RUNNER_TEMP/apply.txt"
-          python3 quality/catalog/scripts/catalog.py index
-          python3 quality/catalog/scripts/catalog.py check || true
+          python3 test/quality/catalog/scripts/catalog.py apply-k "$RUNNER_TEMP/all.tsv" | tee "$RUNNER_TEMP/apply.txt"
+          python3 test/quality/catalog/scripts/catalog.py index
+          python3 test/quality/catalog/scripts/catalog.py check || true
           {
             echo "## verifyCatalog の結果"
             echo '```'
@@ -103,6 +103,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "catalog-verified/run-${{ github.run_id }}"
-          git add -A quality/catalog
+          git add -A test/quality/catalog
           git commit -m "chore: カタログを K に通した結果を反映する（run ${{ github.run_id }}）" || { echo "変更なし"; exit 0; }
           git push origin "catalog-verified/run-${{ github.run_id }}"

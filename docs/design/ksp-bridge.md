@@ -10,7 +10,7 @@ KSP の Processor を共通エンジンで回す analysis-code-gen-ksp-bridge �
 - 移植コードはスレッドごとの静的な状態（`ResolverAAImpl.instance`・`ktModule`・`kspConfig`、KS オブジェクトのキャッシュ）を読む。`KspEngineProcessor` が呼び出しの前に入れ、終わったら外す。新しい入口を足すときも同じようにする
 - KS オブジェクトはラウンドをまたいで使えない。持ち越すのは defer の pointer（`Restorable`）だけ
 - KSPConfig は KSP の `symbol-processing-common-deps` のものを使う。移植コードが読むのは `experimentalPsiResolution` だけ
-- AA の実装側の jar は compileOnly。足すときは `analysis-code-gen-ksp-bridge/build.gradle.kts` の一覧に足す
+- AA の実装側の jar は compileOnly。足すときは `modules/analysis-code-gen-ksp-bridge/build.gradle.kts` の一覧に足す
 
 ## KMP の見え方（ADR-087・107）
 

@@ -16,7 +16,7 @@ export default defineConfig({
 	integrations: [
 		feedbackMode({
 			appName: 'analysisCodeGen docs',
-			pointer: '案内: analysisCodeGen の docs サイトへのフィードバック。ページは docs/site/src/content/docs/、コード例は fixtures/docs/、決まりは docs/site/README.md と ADR-028 / ADR-031',
+			pointer: '案内: analysisCodeGen の docs サイトへのフィードバック。ページは docs/site/src/content/docs/、コード例は test/fixtures/docs/、決まりは docs/site/README.md と ADR-028 / ADR-031',
 		}),
 		// starlight より前に置く（```mermaid を Starlight の処理より先に置き換えるため）
 		mermaid({ theme: 'neutral', autoTheme: true }),

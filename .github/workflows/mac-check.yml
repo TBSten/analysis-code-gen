@@ -11,7 +11,7 @@ on:
         required: true
         default: "KMP-06 | KMP-18"
       run_pending:
-        description: "true なら保留中のケースも流す（保留ケースの結果は e2e-tests/build/acg/pending-runs に出る）"
+        description: "true なら保留中のケースも流す（保留ケースの結果は test/e2e/build/acg/pending-runs に出る）"
         required: false
         default: "true"
 
@@ -70,7 +70,7 @@ jobs:
         if: always()
         run: |
           {
-            for f in e2e-tests/build/acg/pending-runs/*.tsv; do
+            for f in test/e2e/build/acg/pending-runs/*.tsv; do
               [ -f "$f" ] || continue
               echo "### $f"
               echo '```'
@@ -83,8 +83,8 @@ jobs:
         with:
           name: mac-check-${{ github.run_id }}
           path: |
-            e2e-tests/build/acg/pending-runs/**
-            e2e-tests/build/acg/unexpected-pass/**
+            test/e2e/build/acg/pending-runs/**
+            test/e2e/build/acg/unexpected-pass/**
             **/build/test-results/**/*.xml
           if-no-files-found: ignore
           retention-days: 14

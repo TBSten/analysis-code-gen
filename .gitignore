@@ -12,8 +12,8 @@ __pycache__/
 *.pyc
 .pbt-state/
 
-# F-LARGE の生成物（fixtures/scripts/gen_large.py）
-fixtures/projects/large-*/
+# F-LARGE の生成物（test/fixtures/scripts/gen_large.py）
+test/fixtures/projects/large-*/
 
 # ローカル専用の置き場（docs サイトのフィードバックの記録など。ADR-043）
 .local/

@@ -47,7 +47,7 @@ python3 scripts/progress/progress_report.py report \
 |---|---|---|
 | 正しさ | 10 | `correctness()`。M1 100% で 3.0・M2 100% で 5.0・M3 90% で 8.0・100% で 9.0・定期 PBT 24h 緑で 10.0。**前の段が未達でも次の段は通過率を掛けて入る**（崖なし）。種別 B は数えない |
 | 性能 | 10（対象外の成果物は無し） | `PERF_SCOPE` の成果物ごとの比のケースの KSP2 比と、測定ケース（種別 B）の通過割合 × 10 の小さいほう。比のケースが無い成果物は 8.0 止まり。flaky・失敗・保留の測定ケースが満点に混ざらない |
-| 網羅 | 10 | 機能の達成度（`quality/design-features.csv`）と、カタログの K 確認済みの必須の値（`CATALOG_SCOPE`）の平均 |
+| 網羅 | 10 | 機能の達成度（`test/quality/design-features.csv`）と、カタログの K 確認済みの必須の値（`CATALOG_SCOPE`）の平均 |
 
 - `detail.correct` は種別 B を除いた件数（states と合う）、`detail.measured` が種別 B。`detail.*.notPassing` に通っていないケースの ID が出る
 - `designCoverage.features` が機能別の達成表（達成度・通過 / 定義 / 望ましい数・穴）。`flakyRates` は flaky のケースの直近 10 回の通過回数
