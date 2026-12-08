@@ -8,6 +8,7 @@
 | `test-cases.csv` | 一覧から生成した表。手で直さない（CI が再生成して差分を見る） | `scripts/gen_csv.py` |
 | `case-status.csv` | ケースごとの状態（enabled / pending / missing）。進捗レポートが読む | `./gradlew :quality:updateCaseStatus` |
 | `case-exceptions.csv` | 有効にしたケースを保留に戻す・消すときの例外（ADR 必須） | 人の了承を得た Agent |
+| `design-features.csv` | 設計書の機能ごとの成果物・ケース ID・必要な証拠の種類・望ましいケース数。進捗レポートの「網羅」と機能別の達成表の元（ADR-166）。足りない観点を見つけたら、ここに行を足す（ケースが無ければ cases を空にして穴として見せる） | 人と Agent |
 | `case-backlog.md` | 実装中に気づいたケースの候補置き場（数えない） | Agent |
 | `pbt-differential-design.md` | PBT × 三者差分の設計 | Agent |
 
