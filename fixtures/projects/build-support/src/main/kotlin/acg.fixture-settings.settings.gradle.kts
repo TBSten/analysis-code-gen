@@ -182,6 +182,7 @@ dependencyResolutionManagement {
             // KMP では @KmpComponentCreate を持つ kotlin-inject-runtime-kmp を使う（RW-KIN-B4）
             library("kotlinInject-runtimeKmp", "me.tatarka.inject", "kotlin-inject-runtime-kmp").versionRef("kotlinInject")
             library("kotlinInject-compiler", "me.tatarka.inject", "kotlin-inject-compiler-ksp").versionRef("kotlinInject")
+            library("dagger-native", "me.tbsten.analysis.code.gen", "real-world-ports-dagger").versionRef("acg")
             library("dagger-runtime", "com.google.dagger", "dagger").versionRef("dagger")
             library("dagger-compiler", "com.google.dagger", "dagger-compiler").versionRef("dagger")
             // Hilt（Dagger と同じ版。RW-DAG-B2・B3）。Hilt の Gradle plugin は Android アプリの Application を書き換える

@@ -35,6 +35,7 @@ tasks.register("publishFixtureDeps") {
             ":test-processors:ksp",
             ":test-processors:native",
             ":real-world-ports:cream",
+            ":real-world-ports:dagger",
             ":real-world-ports:koin",
             ":real-world-ports:kotlin-inject",
             ":real-world-ports:moshi",

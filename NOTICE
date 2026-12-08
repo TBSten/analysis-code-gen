@@ -103,6 +103,18 @@ https://github.com/InsertKoinIO/koin-annotations
 
 ------------------------------------------------------------------------
 
+The real-world-ports/dagger module (an internal test module, not published)
+is a rewrite of the Dagger compiler (dagger-compiler) for the
+analysisCodeGen Native API, https://github.com/google/dagger
+  Copyright The Dagger Authors
+  Licensed under the Apache License, Version 2.0.
+  Written with reference to tag dagger-2.60.1 (commit f7a89b6cea7d47167f2d5f9912f61f3fee333d88).
+  No upstream file is copied. The shape, names and formatting of the generated
+  Java follow the upstream code generation layer; the referenced upstream paths
+  are listed in porting/dagger/port-map.csv and in a "参考:" comment in each file.
+
+------------------------------------------------------------------------
+
 The real-world-ports/kotlin-inject module (an internal test module, not published)
 is a rewrite of the kotlin-inject KSP compiler for the analysisCodeGen Native API,
 https://github.com/evant/kotlin-inject
@@ -115,3 +127,4 @@ https://github.com/evant/kotlin-inject
   each copied file carries a "Ported-From:" line. The rest (the entry point and
   the part that reads Kotlin declarations and types) is rewritten for the Analysis
   API; the referenced upstream paths are listed in porting/kotlin-inject/port-map.csv.
+
