@@ -161,9 +161,11 @@ internal class StandaloneAnalysisEnvironment(
         content: String,
     ) {
         val file = path.toFile()
-        if (file.isFile && file.readText() == content) return
+        // ⭐️ 文字列に直して比べず、バイトのまま比べる（全ファイルぶん毎回 Reader / Writer の割り当てが出ていた）
+        val bytes = content.toByteArray(Charsets.UTF_8)
+        if (file.isFile && file.length() == bytes.size.toLong() && file.readBytes().contentEquals(bytes)) return
         file.parentFile.mkdirs()
-        file.writeText(content)
+        file.writeBytes(bytes)
     }
 
     private fun checkOpen(): AaSession {
