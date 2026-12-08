@@ -131,7 +131,9 @@ class DifferentialE2ETest : E2ESpec({
         val inputs =
             Arb
                 .processorSet(max = 2)
-                .filter { set -> pool.any { !it.background && it.fits(set) } && !set.placement.isKmp }
+                // ⭐️ Room は KMP の配置（Gradle のビルド）でだけ動かす（ADR-072・167）。同じプロセス内で Room の jar を読むと PR の Test の既定のヒープ（512m）を
+                // 超えて K が OOM になる（PR 202 の CI）。組のペアは XD-06 の網羅層が Room も含めて回す
+                .filter { set -> ProcessorId.ROM !in set.order && pool.any { !it.background && it.fits(set) } && !set.placement.isKmp }
                 .flatMap { set -> Arb.userProject(catalog, set, pool).map { set to it } }
         val k = harness()
         acgCheckAll("XD-02 入力の分類が K の結果と合う", inputs, labels = { (set, p) ->
