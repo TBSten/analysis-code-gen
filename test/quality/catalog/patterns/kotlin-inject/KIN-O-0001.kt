@@ -4,7 +4,7 @@
 // EXPECT: ok
 // OPTIONS: me.tatarka.inject.generateCompanionExtensions=true
 // ORIGIN: own
-// STATUS: candidate
+// STATUS: verified
 // NOTE: オプションが効く入力。true のとき AppComponent.Companion.create(...) が生成され、false のとき生成されない
 // FILE: main/com/example/kin/companion/AppComponent.kt
 package com.example.kin.companion

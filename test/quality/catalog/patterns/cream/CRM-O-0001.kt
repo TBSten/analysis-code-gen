@@ -3,7 +3,7 @@
 // PROCESSORS: cream
 // EXPECT: ok
 // ORIGIN: own
-// STATUS: candidate
+// STATUS: verified
 // FILE: domain/commonMain/com/example/cream/domain/User.kt
 package com.example.cream.domain
 

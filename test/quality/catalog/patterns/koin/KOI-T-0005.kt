@@ -6,7 +6,7 @@
 // ORIGIN: test:InsertKoinIO/koin-annotations@1d4c1af21faa/examples/coffee-maker-glob
 // LICENSE: Apache-2.0
 // STATUS: rejected
-// NOTE: サンプルのモジュール丸ごと（テストソースは除く） K（KSP2 2.3.14）: K でビルドが失敗した: Unresolved reference 'ksp'.
+// NOTE: サンプルのモジュール丸ごと（テストソースは除く） K（KSP2 2.3.15）: K でビルドが失敗した: java.lang.RuntimeException: Exception while generating code for public constructor <init> () [primary] declared in org.koin.example.CoffeeApp: CONSTRUCTOR visibility:public returnType:org.koin.example.CoffeeApp [primary] BLOCK_BODY DELEGATING_CONSTRUCTOR_CALL 'public constructor <init> () [primary] declared in kotlin.Any' BLOCK type=kotlin.Unit origin=null SET_FIELD 'FIELD PROPERTY_DE
 // FILE: main/org/koin/example/CoffeeGlobApp.kt
 package org.koin.example
 

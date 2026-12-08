@@ -4,7 +4,7 @@
 // EXPECT: ok
 // OPTIONS: dagger.fastInit=enabled
 // ORIGIN: own
-// STATUS: candidate
+// STATUS: verified
 // NOTE: オプションが効く入力。fastInit=enabled のとき Component の実装が軽量な形で生成される
 // FILE: main/com/example/dag/basic/AppComponent.kt
 package com.example.dag.basic

@@ -7,7 +7,7 @@
 // ORIGIN: test:square/moshi@7f957b18ea12/moshi-kotlin-codegen/src/test/java/com/squareup/moshi/kotlin/codegen/ksp/JsonClassSymbolProcessorTest.kt#localClassesNotSupported
 // LICENSE: Apache-2.0
 // STATUS: rejected
-// NOTE: K（KSP2 2.3.14）: K でビルドが通った（EXPECT: error）
+// NOTE: K（KSP2 2.3.15）: K でビルドが通った（EXPECT: error）
 // FILE: source.kt
 package test
 import com.squareup.moshi.JsonClass

@@ -5,7 +5,7 @@
 // OPTIONS: moshi.instantiateAnnotations=false
 // ORIGIN: own
 // STATUS: rejected
-// NOTE: K（KSP2 2.3.14）: K でビルドが失敗した: Error preparing Event: jdk.proxy1/jdk.proxy1.$Proxy42.value(Unknown Source) com.squareup.moshi.kotlin.codegen.ksp.MoshiApiUtilKt.generator(MoshiApiUtil.kt:77) com.squareup.moshi.kotlin.codegen.ksp.JsonClassSymbolProcessor.adapterGenerator(JsonClassSymbolProcessorProvider.kt:122) com.squareup.moshi.kotlin.codegen.ksp.JsonClassSymbolProcessor.process(JsonClassSymbolProcessorProvider.kt:
+// NOTE: K（KSP2 2.3.15）: K でビルドが失敗した: Error preparing Event: jdk.proxy2/jdk.proxy2.$Proxy63.value(Unknown Source) com.squareup.moshi.kotlin.codegen.ksp.MoshiApiUtilKt.generator(MoshiApiUtil.kt:77) com.squareup.moshi.kotlin.codegen.ksp.JsonClassSymbolProcessor.adapterGenerator(JsonClassSymbolProcessorProvider.kt:122) com.squareup.moshi.kotlin.codegen.ksp.JsonClassSymbolProcessor.process(JsonClassSymbolProcessorProvider.kt:
 // FILE: main/com/example/moshi/qualifier/Event.kt
 package com.example.moshi.qualifier
 

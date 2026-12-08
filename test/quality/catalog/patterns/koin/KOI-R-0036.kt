@@ -4,8 +4,8 @@
 // EXPECT: ok
 // ORIGIN: real:darriousliu/PiPixiv@1a2e76353cc3/common/network/src/commonMain/kotlin/com/mrl/pixiv/common/network/HttpClientAnnotation.kt
 // LICENSE: Apache-2.0
-// STATUS: candidate
-// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので、K で確かめるまで candidate
+// STATUS: verified
+// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので
 // FILE: network/commonMain/com/mrl/pixiv/common/network/HttpClientAnnotation.kt
 package com.mrl.pixiv.common.network
 

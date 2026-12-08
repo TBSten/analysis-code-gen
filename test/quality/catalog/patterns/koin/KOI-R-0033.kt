@@ -4,8 +4,8 @@
 // EXPECT: ok
 // ORIGIN: real:darriousliu/PiPixiv@1a2e76353cc3/common/repository/src/iosMain/kotlin/com/mrl/pixiv/common/repository/IosDownloadStrategy.kt
 // LICENSE: Apache-2.0
-// STATUS: candidate
-// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので、K で確かめるまで candidate
+// STATUS: verified
+// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので
 // FILE: repository/iosMain/com/mrl/pixiv/common/repository/IosDownloadStrategy.kt
 package com.mrl.pixiv.common.repository
 

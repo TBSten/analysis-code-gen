@@ -6,7 +6,7 @@
 // ORIGIN: test:InsertKoinIO/koin-annotations@1d4c1af21faa/examples/coffee-maker
 // LICENSE: Apache-2.0
 // STATUS: rejected
-// NOTE: サンプルのモジュール丸ごと（テストソースは除く） K（KSP2 2.3.14）: K でビルドが失敗した: --> Missing definition for 'coffeeMaker : org.koin.example.coffee.CoffeeMaker' in 'org.koin.example.di.CoffeeMakerTesterTest'. Fix by adding a definition annotation or function definition in module class.
+// NOTE: サンプルのモジュール丸ごと（テストソースは除く） K（KSP2 2.3.15）: K でビルドが失敗した: Unresolved reference 'ext'.
 // FILE: main/RootLevel.kt
 import org.koin.core.annotation.Module
 import org.koin.core.annotation.Single

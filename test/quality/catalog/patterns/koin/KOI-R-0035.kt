@@ -4,8 +4,8 @@
 // EXPECT: ok
 // ORIGIN: real:darriousliu/PiPixiv@1a2e76353cc3/common/datasource-local/src/commonMain/kotlin/com/mrl/pixiv/common/datasource/local/LocalDataSourceModule.kt
 // LICENSE: Apache-2.0
-// STATUS: candidate
-// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので、K で確かめるまで candidate
+// STATUS: rejected
+// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので K（KSP2 2.3.15）: K でビルドが失敗した: commonMain/kotlin/com/mrl/pixiv/common/datasource/local/LocalDataSourceModule.kt:3: Unresolved reference 'room3'.
 // FILE: datasource-local/commonMain/com/mrl/pixiv/common/datasource/local/LocalDataSourceModule.kt
 package com.mrl.pixiv.common.datasource.local
 

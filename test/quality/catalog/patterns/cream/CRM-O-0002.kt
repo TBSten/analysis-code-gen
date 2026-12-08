@@ -3,7 +3,7 @@
 // PROCESSORS: cream
 // EXPECT: ok
 // ORIGIN: own
-// STATUS: candidate
+// STATUS: verified
 // FILE: shared/commonMain/com/example/cream/kmp/ScreenState.kt
 package com.example.cream.kmp
 

@@ -3,7 +3,7 @@
 // PROCESSORS: *
 // EXPECT: ok
 // ORIGIN: own
-// STATUS: candidate
+// STATUS: verified
 // NOTE: PROCESSORS: * はどの Processor の入力にも混ぜる背景コード。生成結果を変えてはいけない
 // FILE: shared/commonMain/com/example/bg/kmp/Platform.kt
 package com.example.bg.kmp

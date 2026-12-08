@@ -3,7 +3,7 @@
 // PROCESSORS: *
 // EXPECT: ok
 // ORIGIN: own
-// STATUS: candidate
+// STATUS: verified
 // FILE: shared/androidMain/com/example/bg/android/AndroidPlatform.kt
 package com.example.bg.android
 
