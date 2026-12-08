@@ -16,7 +16,7 @@
  */
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/impl/symbol/kotlin/KSFunctionDeclarationImpl.kt
 // Modified-By: analysis-code-gen contributors, 2026
-// Modifications: パッケージ名のみ変更
+// Modifications: パッケージ名のみ変更。by lazy を BridgeSlotMemo の memo / memoSequence に置き換え（MEM-03）
 
 package me.tbsten.analysis.code.gen.ksp.bridge.impl.symbol.kotlin
 
@@ -77,6 +77,8 @@ import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtFunction
 
 sealed class KSFunctionDeclarationImpl : KSFunctionDeclaration, AbstractKSDeclarationImpl() {
+    override val slotCapacity: Int get() = 31
+
     companion object {
         // Factory for AA Slow Path
         fun getCached(symbol: KaFunctionSymbol): KSFunctionDeclarationImpl =
@@ -92,13 +94,13 @@ sealed class KSFunctionDeclarationImpl : KSFunctionDeclaration, AbstractKSDeclar
     override val ktDeclarationSymbol: KaFunctionSymbol get() = ktFunctionSymbol
 
     // Manual delegation for KSExpectActual to avoid eager evaluation in the class header
-    private val expectActualImpl by lazy { KSExpectActualImpl(ktFunctionSymbol) }
+    private val expectActualImpl get() = memo(10) { KSExpectActualImpl(ktFunctionSymbol) }
     override val isActual: Boolean get() = expectActualImpl.isActual
     override val isExpect: Boolean get() = expectActualImpl.isExpect
     override fun findActuals(): Sequence<KSDeclaration> = expectActualImpl.findActuals()
     override fun findExpects(): Sequence<KSDeclaration> = expectActualImpl.findExpects()
 
-    override val functionKind: FunctionKind by lazy {
+    override val functionKind: FunctionKind get() = memo(11) {
         when (ktFunctionSymbol.location) {
             KaSymbolLocation.CLASS -> {
                 if ((ktFunctionSymbol as? KaNamedFunctionSymbol)?.isStatic == true) {
@@ -117,11 +119,11 @@ sealed class KSFunctionDeclarationImpl : KSFunctionDeclaration, AbstractKSDeclar
         }
     }
 
-    override val isAbstract: Boolean by lazy {
+    override val isAbstract: Boolean get() = memo(12) {
         (ktFunctionSymbol as? KaNamedFunctionSymbol)?.modality == KaSymbolModality.ABSTRACT
     }
 
-    override val modifiers: Set<Modifier> by lazy {
+    override val modifiers: Set<Modifier> get() = memo(13) {
         if (isConstructor()) {
             val ksClassDeclaration = parentDeclaration as KSClassDeclaration
             if (ksClassDeclaration.classKind == ClassKind.ENUM_CLASS) {
@@ -136,7 +138,7 @@ sealed class KSFunctionDeclarationImpl : KSFunctionDeclaration, AbstractKSDeclar
         }
     }
 
-    override val extensionReceiver: KSTypeReference? by lazy {
+    override val extensionReceiver: KSTypeReference? get() = memo(14) {
         analyze {
             if (!ktFunctionSymbol.isExtension) {
                 null
@@ -163,7 +165,7 @@ sealed class KSFunctionDeclarationImpl : KSFunctionDeclaration, AbstractKSDeclar
         }
     }
 
-    override val returnType: KSTypeReference? by lazy {
+    override val returnType: KSTypeReference? get() = memo(15) {
         (ktFunctionSymbol.psiIfSource() as? KtFunction)?.typeReference?.let { KSTypeReferenceImpl.getCached(it, this) }
             ?: analyze {
                 // Constructors
@@ -175,7 +177,7 @@ sealed class KSFunctionDeclarationImpl : KSFunctionDeclaration, AbstractKSDeclar
             }
     }
 
-    override val parameters: List<KSValueParameter> by lazy {
+    override val parameters: List<KSValueParameter> get() = memo(16) {
         ktFunctionSymbol.valueParameters.map { KSValueParameterImpl.getCached(it, this) }
     }
 
@@ -183,7 +185,7 @@ sealed class KSFunctionDeclarationImpl : KSFunctionDeclaration, AbstractKSDeclar
      * Cache for [contextParameters] if new features are enabled.
      */
     @OptIn(KaExperimentalApi::class)
-    private val contextParametersCache: List<KSContextParameter> by lazy {
+    private val contextParametersCache: List<KSContextParameter> get() = memo(17) {
         ktFunctionSymbol.contextParameters.map { KSContextParameterImpl.getCached(it, this) }
     }
 
@@ -212,7 +214,7 @@ sealed class KSFunctionDeclarationImpl : KSFunctionDeclaration, AbstractKSDeclar
         return ResolverAAImpl.instance.computeAsMemberOf(this, containing)
     }
 
-    override val simpleName: KSName by lazy {
+    override val simpleName: KSName get() = memo(18) {
         when (val ktFunctionSymbol = this.ktFunctionSymbol) {
             is KaNamedFunctionSymbol -> KSNameImpl.getCached(ktFunctionSymbol.name.asString())
             is KaPropertyAccessorSymbol -> when (val psi = ktFunctionSymbol.psi) {
@@ -246,7 +248,7 @@ sealed class KSFunctionDeclarationImpl : KSFunctionDeclaration, AbstractKSDeclar
         }
     }
 
-    override val qualifiedName: KSName? by lazy {
+    override val qualifiedName: KSName? get() = memo(19) {
         ktFunctionSymbol.callableId?.asSingleFqName()?.asString()?.let { KSNameImpl.getCached(it) }
     }
 
@@ -254,8 +256,8 @@ sealed class KSFunctionDeclarationImpl : KSFunctionDeclaration, AbstractKSDeclar
         return visitor.visitFunctionDeclaration(this, data)
     }
 
-    override val declarations: Sequence<KSDeclaration> by lazyMemoizedSequence {
-        val psi = ktFunctionSymbol.psi as? KtFunction ?: return@lazyMemoizedSequence emptySequence()
+    override val declarations: Sequence<KSDeclaration> get() = memoSequence(20) {
+        val psi = ktFunctionSymbol.psi as? KtFunction ?: return@memoSequence emptySequence()
         if (!psi.hasBlockBody()) {
             emptySequence()
         } else {
@@ -273,7 +275,7 @@ sealed class KSFunctionDeclarationImpl : KSFunctionDeclaration, AbstractKSDeclar
         }
     }
 
-    override val origin: Origin by lazy {
+    override val origin: Origin get() = memo(21) {
         // Override origin for java synthetic constructors.
         if (
             ktFunctionSymbol.origin == KaSymbolOrigin.JAVA_SOURCE &&
@@ -309,7 +311,7 @@ sealed class KSFunctionDeclarationImpl : KSFunctionDeclaration, AbstractKSDeclar
         }
     }
 
-    override val docString: String? by lazy {
+    override val docString: String? get() = memo(22) {
         if (isSyntheticConstructor()) {
             parentDeclaration?.docString
         } else {
@@ -321,11 +323,11 @@ sealed class KSFunctionDeclarationImpl : KSFunctionDeclaration, AbstractKSDeclar
         return ktFunctionSymbol.defer(::getCached)
     }
 
-    val isGetter: Boolean by lazy {
+    val isGetter: Boolean get() = memo(23) {
         ktFunctionSymbol is KaPropertyGetterSymbol
     }
 
-    val isSetter: Boolean by lazy {
+    val isSetter: Boolean get() = memo(24) {
         ktFunctionSymbol is KaPropertySetterSymbol
     }
 }
@@ -350,7 +352,7 @@ private class KSFunctionDeclarationPsiImpl(
         }
     }
 
-    override val ktFunctionSymbol: KaFunctionSymbol by lazy {
+    override val ktFunctionSymbol: KaFunctionSymbol get() = memo(25) {
         analyze { findKaFunctionSymbol(psiMethod, parentClass) }
             ?: throw InternalKSPException(
                 "Failed to resolve KaFunctionSymbol for method ${parentClass.simpleName.asString()}.${psiMethod.name}",
@@ -359,11 +361,11 @@ private class KSFunctionDeclarationPsiImpl(
             )
     }
 
-    override val simpleName: KSName by lazy {
+    override val simpleName: KSName get() = memo(26) {
         if (psiMethod.isConstructor) KSNameImpl.getCached("<init>") else KSNameImpl.getCached(psiMethod.name)
     }
 
-    override val origin: Origin by lazy {
+    override val origin: Origin get() = memo(27) {
         when (parent) {
             // If our lazy parent resolution determined that this method belongs to a Kotlin property,
             // it means FIR considers it a synthetic property accessor.
@@ -376,15 +378,15 @@ private class KSFunctionDeclarationPsiImpl(
 
     override val packageName: KSName get() = parentClass.packageName
 
-    override val isAbstract: Boolean by lazy { psiMethod.hasModifierProperty(PsiModifier.ABSTRACT) }
+    override val isAbstract: Boolean get() = memo(28) { psiMethod.hasModifierProperty(PsiModifier.ABSTRACT) }
 
-    override val functionKind: FunctionKind by lazy {
+    override val functionKind: FunctionKind get() = memo(29) {
         if (psiMethod.hasModifierProperty(PsiModifier.STATIC)) FunctionKind.STATIC else FunctionKind.MEMBER
     }
 
-    override val modifiers: Set<Modifier> by lazy {
+    override val modifiers: Set<Modifier> get() = memo(30) {
         if (origin == Origin.JAVA) {
-            return@lazy psiMethod.toKSModifiers()
+            return@memo psiMethod.toKSModifiers()
         }
 
         val psiModifiers = psiMethod.toKSModifiers().toMutableSet()
@@ -415,10 +417,10 @@ private class KSFunctionDeclarationPsiImpl(
             }
         }
 
-        return@lazy psiModifiers
+        return@memo psiModifiers
     }
 
-    override val annotations: Sequence<KSAnnotation> by lazyMemoizedSequence {
+    override val annotations: Sequence<KSAnnotation> get() = memoSequence(31) {
         psiMethod.annotations.asSequence().map { KSAnnotationJavaImpl.getCached(it, this) }
     }
 
