@@ -7,8 +7,6 @@ import io.kotest.matchers.string.shouldNotContain
 import me.tbsten.analysis.code.gen.e2e.support.RealWorldSample
 import me.tbsten.analysis.code.gen.e2e.support.SampleEngine
 import me.tbsten.analysis.code.gen.testfoundation.E2ESpec
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
 import org.gradle.testkit.runner.TaskOutcome
 
 // 5.20 実用 Processor の E2E（RW）のうち種別 E のもの。サンプルの置き場と切り替えは ADR-037
