@@ -4,8 +4,8 @@
 // EXPECT: ok
 // ORIGIN: real:simpledotorg/simple-android@482bb8c9bcdd/app/src/main/java/org/simple/clinic/user/User.kt
 // LICENSE: MIT
-// STATUS: candidate
-// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので、K で確かめるまで candidate
+// STATUS: rejected
+// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので K（KSP2 2.3.15）: K でビルドが失敗した: User.kt:256: Unresolved reference 'UserFacilityDetails'.
 // FILE: app/main/org/simple/clinic/user/User.kt
 package org.simple.clinic.user
 

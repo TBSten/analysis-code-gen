@@ -264,7 +264,12 @@ private val GRADLE_PROCESSORS: Map<ProcessorId, GradleProcessor> =
     mapOf(
         ProcessorId.CRM to GradleProcessor("rw.cream.ksp", ALL_TARGETS, commonRuntime = listOf("rw.cream.runtime")),
         ProcessorId.MSH to GradleProcessor("rw.moshi.codegen", JVM_ONLY, jvmRuntime = listOf("rw.moshi.runtime")),
-        ProcessorId.KOI to GradleProcessor("rw.koin.compiler", ALL_TARGETS, commonRuntime = listOf("rw.koin.annotations", "rw.koin.core")),
+        ProcessorId.KOI to
+            GradleProcessor(
+                "rw.koin.compiler",
+                ALL_TARGETS,
+                commonRuntime = listOf("rw.koin.annotations", "rw.koin.core", "rw.koin.core.viewmodel"),
+            ),
         ProcessorId.KIN to GradleProcessor("rw.kotlinInject.compiler", ALL_TARGETS, commonRuntime = listOf("rw.kotlinInject.runtimeKmp")),
         ProcessorId.DAG to GradleProcessor("rw.dagger.compiler", JVM_ONLY, jvmRuntime = listOf("rw.dagger.runtime")),
         // Room の KMP は js を持たない

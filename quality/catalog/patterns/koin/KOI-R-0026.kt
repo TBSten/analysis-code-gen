@@ -5,7 +5,7 @@
 // ORIGIN: real:msimonides/homerplayer2@ec5f4317b5fb/app/src/main/java/com/studio4plus/homerplayer2/player/ui/PlaybackState.kt
 // LICENSE: MIT
 // STATUS: rejected
-// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので K（KSP2 2.3.14）: K でビルドが失敗した: Unresolved reference 'androidx'.
+// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので K（KSP2 2.3.15）: K でビルドが失敗した: Unresolved reference 'media3'.
 // FILE: app/main/com/studio4plus/homerplayer2/player/ui/PlaybackState.kt
 /*
  * MIT License

@@ -4,7 +4,7 @@
 // EXPECT: ok
 // ORIGIN: own
 // STATUS: rejected
-// NOTE: K（KSP2 2.3.14）: K でビルドが失敗した: Unresolved reference 'androidx'.
+// NOTE: K（KSP2 2.3.15）: K でビルドが失敗した: Cannot inline bytecode built with JVM target 11 into bytecode that is being built with JVM target 1.8. Specify proper '-jvm-target' option.
 // FILE: main/com/example/combo/LoginState.kt
 package com.example.combo
 
@@ -22,7 +22,7 @@ sealed interface LoginState {
 package com.example.combo
 
 import androidx.lifecycle.ViewModel
-import org.koin.core.annotation.KoinViewModel
+import org.koin.android.annotation.KoinViewModel
 import org.koin.core.annotation.Single
 
 @Single

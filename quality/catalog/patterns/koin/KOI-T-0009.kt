@@ -6,7 +6,7 @@
 // ORIGIN: test:InsertKoinIO/koin-annotations@1d4c1af21faa/examples/other-ksp
 // LICENSE: Apache-2.0
 // STATUS: rejected
-// NOTE: サンプルのモジュール丸ごと（テストソースは除く） K（KSP2 2.3.14）: K でビルドが失敗した: Unresolved reference 'jakarta'.
+// NOTE: サンプルのモジュール丸ごと（テストソースは除く） K（KSP2 2.3.15）: K でビルドが失敗した: java.lang.RuntimeException: Exception while generating code for private final fun _get_org_koin_example_qualifier_QualifierModule_$lambda$0$4 ($moduleInstance: org.koin.example.qualifier.QualifierModule, $this$single: org.koin.core.scope.Scope, <unused var>: org.koin.core.parameter.ParametersHolder): org.koin.example.qualifier.LazyStuffCounter [companion] declared in org.koin.ksp.gene
 // FILE: main/org/koin/example/MainApp.kt
 package org.koin.example
 

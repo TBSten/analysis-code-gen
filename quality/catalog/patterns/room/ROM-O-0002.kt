@@ -4,7 +4,7 @@
 // EXPECT: ok
 // OPTIONS: room.expandProjection=true
 // ORIGIN: own
-// STATUS: candidate
+// STATUS: verified
 // NOTE: オプションが効く入力。expandProjection=true のとき SELECT * を必要な列だけに展開する。SourceSet が 2 つなので Gradle のビルドで比べる（ADR-162）
 // FILE: shared/commonMain/com/example/rom/relation/Library.kt
 package com.example.rom.relation

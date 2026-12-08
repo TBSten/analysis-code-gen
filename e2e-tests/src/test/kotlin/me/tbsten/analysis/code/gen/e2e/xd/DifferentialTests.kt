@@ -125,11 +125,14 @@ class DifferentialE2ETest : E2ESpec({
         "XD-02",
         "Arb が作った有効な入力は K でビルドが通り、わざと誤った入力は K で想定どおりに失敗する（入力の分類が正しい）",
     ) {
+        // ⭐️ ランダム層は同じプロセス内の K で流すので、SourceSet が main だけのパターンを使う。KMP の配置（複数 SourceSet）で verified にしたもの
+        // （verifyCatalog が Gradle で確かめた。ADR-167）は、XD-04・XD-07 の Gradle の入力が受け持つ
+        val pool = catalog.verified.filter { p -> p.files.all { sourceSetOf(it) == "main" } }
         val inputs =
             Arb
                 .processorSet(max = 2)
-                .filter { set -> catalog.verified.any { !it.background && it.fits(set) } && !set.placement.isKmp }
-                .flatMap { set -> Arb.userProject(catalog, set).map { set to it } }
+                .filter { set -> pool.any { !it.background && it.fits(set) } && !set.placement.isKmp }
+                .flatMap { set -> Arb.userProject(catalog, set, pool).map { set to it } }
         val k = harness()
         acgCheckAll("XD-02 入力の分類が K の結果と合う", inputs, labels = { (set, p) ->
             p.ids.map(CoverageLabels::pattern) +

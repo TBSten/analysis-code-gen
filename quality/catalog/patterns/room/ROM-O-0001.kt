@@ -4,7 +4,7 @@
 // EXPECT: ok
 // OPTIONS: room.generateKotlin=true, room.incremental=false
 // ORIGIN: own
-// STATUS: candidate
+// STATUS: verified
 // NOTE: オプションが効く入力。KMP（非 Android）の Room は DAO が suspend で、expect object のコンストラクタの actual を Processor が作る。SourceSet が 2 つなので同じプロセス内の K では確かめられず、Gradle のビルドで比べる（ADR-162）
 // FILE: shared/commonMain/com/example/rom/basic/Notes.kt
 package com.example.rom.basic

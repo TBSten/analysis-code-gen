@@ -4,7 +4,7 @@
 // EXPECT: ok
 // TAGS: room.option=room.schemaLocation
 // ORIGIN: own
-// STATUS: candidate
+// STATUS: verified
 // NOTE: オプションが効く入力。exportSchema=true で room.schemaLocation が無いと警告し、あれば JSON を書き出す。SourceSet が 2 つなので Gradle のビルドで比べる（ADR-162）
 // FILE: shared/commonMain/com/example/rom/schema/Tasks.kt
 package com.example.rom.schema

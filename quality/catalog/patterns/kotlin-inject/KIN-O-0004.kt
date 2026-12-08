@@ -3,7 +3,7 @@
 // PROCESSORS: kotlin-inject
 // EXPECT: ok
 // ORIGIN: own
-// STATUS: candidate
+// STATUS: verified
 // FILE: main/com/example/kin/nested/NestedComponents.kt
 package com.example.kin.nested
 

@@ -4,7 +4,7 @@
 // EXPECT: ok
 // OPTIONS: me.tatarka.inject.enableJavaxAnnotations=true
 // ORIGIN: own
-// STATUS: candidate
+// STATUS: verified
 // NOTE: オプションが効く入力。false のとき @javax.inject.Inject を注入の目印として読まない
 // FILE: main/com/example/kin/javax/JavaxComponent.kt
 package com.example.kin.javax

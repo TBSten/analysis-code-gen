@@ -5,7 +5,7 @@
 // ORIGIN: real:codymikol/git-down@dfbb1e11eab9/src/main/kotlin/com/codymikol/services/DiffToolService.kt
 // LICENSE: MIT
 // STATUS: rejected
-// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので K（KSP2 2.3.14）: K でビルドが失敗した: Unresolved reference 'data'.
+// NOTE: ファイル単体の抜き出し。同じプロジェクトの他の型やライブラリに依存するので K（KSP2 2.3.15）: K でビルドが失敗した: Unresolved reference 'data'.
 // FILE: root/main/com/codymikol/services/DiffToolService.kt
 package com.codymikol.services
 
