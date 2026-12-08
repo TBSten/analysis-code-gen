@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
  */
-// Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:test-utils/src/main/kotlin/com/google/devtools/ksp/processor/ObjCacheBProcessor.kt
+// Ported-From: google/ksp@eea26e6677b76b566c2fdff4fd03ce171fef761d:test-utils/src/main/kotlin/com/google/devtools/ksp/processor/ObjCacheBProcessor.kt
 // Modified-By: analysis-code-gen contributors, 2026
 // Modifications: なし（そのまま）
 package com.google.devtools.ksp.processor

@@ -431,6 +431,7 @@ KSPT-Visibilities,D,M1,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilityte
 KSPT-Multipleround,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-DeferredSymbols,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-DeferredJavaSymbols,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
+KSPT-DeferredBackingFields,D,M3,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-ExitCode,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-PackageProviderForGenerated,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest
 KSPT-TypeAnnotationClassReference,D,M2,enabled,,1,me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.KsptBridgeTest

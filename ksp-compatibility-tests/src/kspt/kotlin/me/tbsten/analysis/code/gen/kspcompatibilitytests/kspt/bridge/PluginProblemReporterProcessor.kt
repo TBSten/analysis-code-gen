@@ -21,8 +21,8 @@
 package me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.bridge
 
 import com.google.devtools.ksp.ApiFeatures
-import com.google.devtools.ksp.processor.AbstractTestProcessor
 import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.processor.AbstractTestProcessor
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.intellij.diagnostic.PluginException
 

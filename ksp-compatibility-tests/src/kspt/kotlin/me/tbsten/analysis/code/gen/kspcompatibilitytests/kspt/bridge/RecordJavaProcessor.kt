@@ -21,11 +21,11 @@
 package me.tbsten.analysis.code.gen.kspcompatibilitytests.kspt.bridge
 
 import com.google.devtools.ksp.ApiFeatures
-import com.google.devtools.ksp.processor.AbstractTestProcessor
-import me.tbsten.analysis.code.gen.ksp.bridge.impl.ResolverAAImpl
 import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.processor.AbstractTestProcessor
 import com.google.devtools.ksp.symbol.*
 import com.google.devtools.ksp.validate
+import me.tbsten.analysis.code.gen.ksp.bridge.impl.ResolverAAImpl
 
 class RecordJavaProcessor(override val apiFeatures: ApiFeatures) : AbstractTestProcessor() {
     val results = mutableListOf<String>()

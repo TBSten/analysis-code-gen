@@ -21,7 +21,7 @@ data class KsptCase(
 
 /** KSPT を流す実装。 */
 enum class KsptEngine {
-    /** 公式 KSP2 2.3.14（期待値の出どころ。ここで通らないものは取り込まない）。 */
+    /** 公式 KSP2 2.3.15（期待値の出どころ。ここで通らないものは取り込まない）。 */
     Ksp2,
 
     /** analysisCodeGen のエンジンと KSP Bridge（[BridgeKsptRunner]）。 */

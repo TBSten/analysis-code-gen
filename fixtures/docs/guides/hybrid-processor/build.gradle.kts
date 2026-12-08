@@ -3,7 +3,7 @@ plugins {
 }
 
 dependencies {
-    compileOnly("com.google.devtools.ksp:symbol-processing-api:2.3.14")
+    compileOnly("com.google.devtools.ksp:symbol-processing-api:2.3.15")
     // Hybrid API。素の KSP で動かすときもクラスが見つかるよう implementation にする
     implementation("me.tbsten.analysis.code.gen:analysis-code-gen-ksp-bridge-api:0.1.0")
 }

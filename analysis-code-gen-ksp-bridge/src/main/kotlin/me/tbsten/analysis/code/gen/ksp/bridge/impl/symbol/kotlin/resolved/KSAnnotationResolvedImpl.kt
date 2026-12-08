@@ -144,7 +144,7 @@ class KSAnnotationResolvedImpl private constructor(
 
     /**
      * AA 2.4.21 では KaAnnotation.useSiteTarget が非推奨になり、ソースに書いた `@receiver:` や `@all:` などでも null を返す。
-     * KSP2 2.3.14（AA 2.4.20-dev）の値に合わせるため、書いた位置の宣言に付いた注釈だけ PSI から読む。
+     * KSP2 2.3.15（AA 2.4.20-dev）の値に合わせるため、書いた位置の宣言に付いた注釈だけ PSI から読む。
      * `@all:` から getter などへ広がった注釈は、KSP2 と同じく use-site target なし（null）にする（ADR-064）。
      */
     private fun sourceUseSiteTarget(): KaAnnotationUseSiteTarget? {
