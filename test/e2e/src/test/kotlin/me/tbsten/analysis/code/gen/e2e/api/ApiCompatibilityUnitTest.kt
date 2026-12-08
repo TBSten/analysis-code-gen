@@ -23,7 +23,7 @@ class ApiCompatibilityUnitTest : UnitSpec({
         convention shouldContain "abiValidation"
         convention shouldContain "checkLegacyAbi"
         for ((module, marker) in PUBLIC_MODULES) {
-            val dump = root.resolve("$module/api/$module.api")
+            val dump = root.resolve("modules/$module/api/$module.api")
             dump.isFile shouldBe true
             dump.readText() shouldContain marker
         }
