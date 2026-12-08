@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""fixtures/processors/processors.toml を検査する（ADR-019）。
+"""test/fixtures/processors/processors.toml を検査する（ADR-019）。
 
 使い方:
   python3 scripts/processors.py check   # 規則を検査（違反で exit 1）
@@ -12,7 +12,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-LIST = Path(__file__).resolve().parent.parent / "fixtures" / "processors" / "processors.toml"
+LIST = Path(__file__).resolve().parent.parent / "test" / "fixtures" / "processors" / "processors.toml"
 PERMISSIVE = {"Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause"}
 LEVELS = {"required", "optional", "none"}
 SHA = r"[0-9a-f]{40}"

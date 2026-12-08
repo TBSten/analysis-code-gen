@@ -1,6 +1,6 @@
 # 入力パターンカタログ（実装者向け）
 
-決定の理由と代替案は ADR-020（共有フォルダ `pm/adr/ADR-020-input-pattern-catalog.md`）。データと script は [`quality/catalog/`](../../quality/catalog/README.md)。三者差分テスト全体の設計は共有フォルダの `quality/pbt-differential-design.md`（2 章・4 章）。
+決定の理由と代替案は ADR-020（共有フォルダ `pm/adr/ADR-020-input-pattern-catalog.md`）。データと script は [`test/quality/catalog/`](../../test/quality/catalog/README.md)。三者差分テスト全体の設計は共有フォルダの `test/quality/pbt-differential-design.md`（2 章・4 章）。
 
 ## 何をするものか
 
@@ -27,14 +27,14 @@ flowchart LR
 | Moshi（MSH） | 135 | 38 | 4 | 177 |
 | Koin（KOI） | 9 | 53 | 14 | 76 |
 
-必須の値 157 個はすべて 1 件以上のパターンで覆った。最新の数字は [coverage.md](../../quality/catalog/coverage.md)。kotlin-inject・Dagger・Room は、オプションが効く専用パターンを自作（③）で持つ（ID 接頭辞 KIN・DAG・ROM、ADR-162。Room 3 は RMT）。取り込む源（①②）はまだ無い。
+必須の値 157 個はすべて 1 件以上のパターンで覆った。最新の数字は [coverage.md](../../test/quality/catalog/coverage.md)。kotlin-inject・Dagger・Room は、オプションが効く専用パターンを自作（③）で持つ（ID 接頭辞 KIN・DAG・ROM、ADR-162。Room 3 は RMT）。取り込む源（①②）はまだ無い。
 
 ## kotest からの使い方
 
 読み込み口は `index.json` だけにする。パターンのソースは `path` から読む。下は PBT 基盤（ACG-40）で作る API の形の決め打ち。
 
 ```kotlin
-val catalog = PatternCatalog.load()                     // quality/catalog/index.json
+val catalog = PatternCatalog.load()                     // test/quality/catalog/index.json
 val usable = catalog.patterns.filter { it.status != Status.Rejected }
 
 // 決定的な網羅層: 1 時間ごとに 24 分割の区画を回す。版ごとの一巡は 版の数 × 24 時間の窓の中に全区画の記録がそろうこと（ADR-055・158）
@@ -70,12 +70,14 @@ fun Arb.Companion.userProject(set: ProcessorSet): Arb<UserProject> = arbitrary(
 網羅率の合格条件（必須の値が 100%）は、M1 以降は `verified` だけで数える。数字は `coverage.md` の 2 節。
 
 ```sh
-./gradlew :e2e-tests:verifyCatalog -Pacg.catalog.out=/tmp/k.tsv      # 全パターンを K で動かす（約 8 分。止まっても同じコマンドで続きから）
-python3 quality/catalog/scripts/catalog.py apply-k /tmp/k.tsv           # verified / rejected と NOTE を書き、index を作り直す
+./gradlew :e2e-tests:verifyCatalog -Pacg.catalog.out=/tmp/k.tsv      # 全パターンを K で動かす（止まっても同じコマンドで続きから。Google Maven が要る）
+# CI なら手で起動する workflow verify-catalog（結果は branch catalog-verified/run-<ID> に出る）
+python3 test/quality/catalog/scripts/catalog.py apply-k /tmp/k.tsv           # verified / rejected と NOTE を書き、index を作り直す
 ```
 
 - 判定は XD-02 のアサーションと同じ（`ok`・`warning` はビルドが通る、`error`・`compile-error` は失敗して `EXPECT_MESSAGE` を含む）。入力も XD-02 と同じ `toDiffInput` で作る
-- 動かせないもの（Room を含む、main 以外の SourceSet を含む KMP の配置）は candidate のまま残す
+- main 以外の SourceSet を含む KMP の配置は、Gradle フィクスチャ（TestKit）で K に実際にビルドさせて判定する（ADR-167。Room もここ）。Android の SourceSet は SDK のある環境（CI の `verify-catalog.yml`）だけで、無い環境と test の SourceSet は candidate のまま残す
+- 動く Processor は cream・Moshi・Koin・kotlin-inject・Dagger・Room。ランダム層（XD-02）は同じプロセス内の K で流すので、SourceSet が main だけの verified を使う
 - ③ が rejected になったら、まず書き損じを直す。上流の不具合で落ちるものは rejected のまま、理由を NOTE に残す
 - `-Pacg.catalog.ids=<ID,…>` で一部だけ、`-Pacg.catalog.verbose=true` で K の診断をすべて出す
 

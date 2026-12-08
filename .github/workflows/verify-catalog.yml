@@ -1,0 +1,108 @@
+# 入力パターンカタログを K（KSP2）に通して verified / rejected を決める（ADR-072・ADR-167）。手で起動する（Processor か KSP の版を上げたとき、パターンを足したとき）。
+# - 区画ごとに `:e2e-tests:verifyCatalog` を流し、判定の TSV を artifact に残す（Google Maven が要る Room や、Gradle の KMP ビルドもここなら動く。Android の SourceSet は SDK のある CI だけ）
+# - 最後の job が TSV を束ねて `catalog.py apply-k` を流し、結果を branch `catalog-verified/run-<実行 ID>` に push する（main へは入れない。人が差分を確かめて PR にする）
+name: Verify catalog
+
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "流すパターン ID（カンマ区切り）。空なら全件"
+        required: false
+        default: ""
+
+env:
+  # Google の Maven Central ミラー（ci.yml と同じ。ADR-121・136）
+  MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+  ACG_MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        # 分割を増やすときは -Pacg.catalog.shard の n も一緒に変える
+        shard: [0, 1, 2, 3]
+    name: verifyCatalog (${{ matrix.shard }}/4)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Maven のミラーの init script（ADR-121）
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp gradle/init/acg-maven-mirror.init.gradle "$HOME/.gradle/init.d/"
+      - name: verifyCatalog（区画 ${{ matrix.shard }}/4）
+        run: >
+          ./gradlew :e2e-tests:verifyCatalog
+          -Dkotlin.daemon.options=autoshutdownIdleSeconds=60
+          -Pacg.catalog.shard=${{ matrix.shard }}/4
+          -Pacg.catalog.ids='${{ inputs.ids }}'
+          -Pacg.catalog.out="$RUNNER_TEMP/catalog-k-${{ matrix.shard }}.tsv"
+          -Pacg.mavenMirror=${{ env.MAVEN_MIRROR }}
+          --console=plain
+      - name: 結果の TSV
+        if: always()
+        run: cat "$RUNNER_TEMP/catalog-k-${{ matrix.shard }}.tsv" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catalog-k-${{ matrix.shard }}
+          path: ${{ runner.temp }}/catalog-k-${{ matrix.shard }}.tsv
+          if-no-files-found: warn
+
+  apply:
+    needs: verify
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: catalog-k-*
+          path: ${{ runner.temp }}/k
+          merge-multiple: true
+      - name: apply-k
+        run: |
+          cat "$RUNNER_TEMP"/k/*.tsv > "$RUNNER_TEMP/all.tsv"
+          python3 test/quality/catalog/scripts/catalog.py apply-k "$RUNNER_TEMP/all.tsv" | tee "$RUNNER_TEMP/apply.txt"
+          python3 test/quality/catalog/scripts/catalog.py index
+          python3 test/quality/catalog/scripts/catalog.py check || true
+          {
+            echo "## verifyCatalog の結果"
+            echo '```'
+            cat "$RUNNER_TEMP/apply.txt"
+            echo '```'
+            echo "skip・error（変えなかったもの）:"
+            echo '```'
+            awk -F'\t' '$2=="skip"||$2=="error"{print $1"\t"$2"\t"$3}' "$RUNNER_TEMP/all.tsv"
+            echo '```'
+            echo "rejected:"
+            echo '```'
+            awk -F'\t' '$2=="rejected"{print $1"\t"$3}' "$RUNNER_TEMP/all.tsv"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: branch に push（main へは入れない）
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "catalog-verified/run-${{ github.run_id }}"
+          git add -A test/quality/catalog
+          git commit -m "chore: カタログを K に通した結果を反映する（run ${{ github.run_id }}）" || { echo "変更なし"; exit 0; }
+          git push origin "catalog-verified/run-${{ github.run_id }}"

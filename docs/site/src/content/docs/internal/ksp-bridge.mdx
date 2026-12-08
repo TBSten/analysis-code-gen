@@ -66,7 +66,7 @@ Processor の依存（Gradle の 1 つの座標）ごとに決めます。
 
 既定の `Compatible` モードでは、`getAllFiles()` が KSP2 と同じく「その Compilation の全ソース」になります。
 
-```kotlin title="fixtures/docs/migration/kmp-mode-app/build.gradle.kts"
+```kotlin title="test/fixtures/docs/migration/kmp-mode-app/build.gradle.kts"
 analysisCodeGen {
     kspBridge {
         processingMode = KspProcessingMode.SourceSet
@@ -80,7 +80,7 @@ analysisCodeGen {
 
 KSP API の実装は、KSP2 2.3.15 から移植します。移植したファイルは、上流のヘッダの直後に出所の 3 行を書き、`porting/ksp/port-map.csv` に記録します。
 
-```kotlin title="analysis-code-gen-ksp-bridge/src/main/kotlin/me/tbsten/analysis/code/gen/ksp/bridge/common/PersistentMap.kt"
+```kotlin title="modules/analysis-code-gen-ksp-bridge/src/main/kotlin/me/tbsten/analysis/code/gen/ksp/bridge/common/PersistentMap.kt"
 // Ported-From: google/ksp@a3aaaabae570bae3ab4b84e72385483a14ab4498:kotlin-analysis-api/src/main/kotlin/com/google/devtools/ksp/common/PersistentMap.kt
 // Modified-By: analysis-code-gen contributors, 2026
 // Modifications: パッケージ名のみ変更

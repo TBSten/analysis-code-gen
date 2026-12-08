@@ -1,12 +1,12 @@
-# 共通フィクスチャ（fixtures/projects/*）が KSP2 + テスト用 Processor の KSP 版でビルド・テストできることを確かめる（ADR-027）。
+# 共通フィクスチャ（test/fixtures/projects/*）が KSP2 + テスト用 Processor の KSP 版でビルド・テストできることを確かめる（ADR-027）。
 # 公開 DSL 版（build.gradle.kts）は Gradle plugin とエンジンの実装後に E2E（ACG-38・44〜46）が使う
 name: fixtures
 
 on:
   pull_request:
     paths: &paths
-      - "fixtures/**"
-      - "test-processors/**"
+      - "test/fixtures/**"
+      - "test/processors/**"
       - "gradle/**"
       - "build-logic/**"
       - "settings.gradle.kts"
@@ -86,15 +86,15 @@ jobs:
         run: ./gradlew publishFixtureDeps --console=plain
       - name: F-LARGE を生成
         if: matrix.generate
-        run: python3 fixtures/scripts/gen_large.py ${{ matrix.generate }} --out fixtures/projects/${{ matrix.fixture }}
+        run: python3 test/fixtures/scripts/gen_large.py ${{ matrix.generate }} --out test/fixtures/projects/${{ matrix.fixture }}
       - name: KSP2 でビルド
-        run: ./gradlew -p fixtures/projects/${{ matrix.fixture }} -Pacg.fixture.engine=ksp ${{ matrix.tasks }} --console=plain
+        run: ./gradlew -p test/fixtures/projects/${{ matrix.fixture }} -Pacg.fixture.engine=ksp ${{ matrix.tasks }} --console=plain
       - name: 生成物を保存
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: generated-${{ matrix.fixture }}-${{ matrix.os }}
-          path: fixtures/projects/${{ matrix.fixture }}/**/build/generated/ksp/**
+          path: test/fixtures/projects/${{ matrix.fixture }}/**/build/generated/ksp/**
           if-no-files-found: ignore
 
   large-5000:
@@ -118,5 +118,5 @@ jobs:
           mkdir -p "$HOME/.gradle/init.d"
           cp gradle/init/acg-maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - run: ./gradlew publishFixtureDeps --console=plain
-      - run: python3 fixtures/scripts/gen_large.py --files 5000 --deps 300 --out fixtures/projects/large-5000-deps300
-      - run: ./gradlew -p fixtures/projects/large-5000-deps300 -Pacg.fixture.engine=ksp build --console=plain
+      - run: python3 test/fixtures/scripts/gen_large.py --files 5000 --deps 300 --out test/fixtures/projects/large-5000-deps300
+      - run: ./gradlew -p test/fixtures/projects/large-5000-deps300 -Pacg.fixture.engine=ksp build --console=plain

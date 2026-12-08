@@ -37,7 +37,7 @@ Deferred（次のラウンドへの持ち越し）が残っているだけでは
 
 持ち越せるのは `KaSymbolPointer`・文字列・ファイルの相対パスだけです。`KaSymbol` や `KaSession` は持ち越せません。
 
-```kotlin title="fixtures/docs/guides/deferred-processor/src/main/kotlin/com/example/deferred/DeferExample.kt"
+```kotlin title="test/fixtures/docs/guides/deferred-processor/src/main/kotlin/com/example/deferred/DeferExample.kt"
 context.defer(classSymbol.createPointer(), payload = "retry")
 // 次のラウンド: framework が新しいセッションで復元できたものだけが入る
 for (deferred in context.deferred) { /* ... */ }

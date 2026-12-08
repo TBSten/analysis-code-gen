@@ -21,7 +21,7 @@ Native Processor も KSP Bridge も動きます。Maven Central への公開は�
 
 KSP は独自の解析 API（`KSDeclaration` など）を持ちますが、analysisCodeGen は持ちません。Processor は AA の `analyze { }` でそのまま解析します。
 
-```kotlin title="fixtures/docs/quick-start/hello-processor/src/main/kotlin/com/example/hello/HelloProcessor.kt"
+```kotlin title="test/fixtures/docs/quick-start/hello-processor/src/main/kotlin/com/example/hello/HelloProcessor.kt"
 override fun process(context: AnalysisCodegenRoundContext) {
     for (file in context.newFiles) {
         analyze(file) {
@@ -65,7 +65,7 @@ flowchart LR
 
 自分で書く Processor は Native Processor として、既存の KSP Processor は KSP Bridge で動かします。どちらも同じ `analysisCodeGen` の依存に足すだけです。
 
-```kotlin title="fixtures/docs/install/mixed-app/build.gradle.kts"
+```kotlin title="test/fixtures/docs/install/mixed-app/build.gradle.kts"
 dependencies {
     // Native Processor
     analysisCodeGen(project(":hello-processor"))

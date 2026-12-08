@@ -59,7 +59,7 @@ KGP 2.4.21 の KMP サンプルに、各層でわざとエラーを入れ、AA �
 
 共通の SourceSet で見える API は、その SourceSet の metadata コンパイルと同じです。固有の Compilation から見たものではありません。
 
-```kotlin title="fixtures/docs/guides/kmp-lib/src/reference/kotlin/CommonMainApiVisibility.kt"
+```kotlin title="test/fixtures/docs/guides/kmp-lib/src/reference/kotlin/CommonMainApiVisibility.kt"
 // commonMain
 val file = java.io.File("a.txt") // commonMain の解析ではエラー（compileKotlinJvm では通る）
 ```

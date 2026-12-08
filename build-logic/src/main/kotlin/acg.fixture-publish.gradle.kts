@@ -1,4 +1,4 @@
-// フィクスチャ（fixtures/projects/*）が読むローカル Maven リポジトリ `build/fixture-repo` へ publish する（ADR-027）。
+// フィクスチャ（test/fixtures/projects/*）が読むローカル Maven リポジトリ `build/fixture-repo` へ publish する（ADR-027）。
 // Maven Central への公開ではない（公開は Out of Scope）。`./gradlew publishFixtureDeps` でまとめて実行する
 plugins {
     `maven-publish`

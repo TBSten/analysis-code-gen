@@ -6,7 +6,7 @@ xtest・xcase などの x 接頭辞 / "!名前" / assume 系があれば失敗�
 だけで表す（ACG-37）。
 
 「有効 → 保留への逆戻り」と「有効だったケースの消失」はここでは見ない。ACG-37 の :quality:checkCaseIds が
-quality/case-status.csv を origin/main と比べて検出する（./gradlew build に含まれる）。
+test/quality/case-status.csv を origin/main と比べて検出する（./gradlew build に含まれる）。
 
 使い方:
   python3 scripts/ci/test_guard.py --base <ref>

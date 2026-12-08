@@ -45,7 +45,7 @@ dependencies {
 }
 ```
 
-Processor を書く側は `compileOnly("me.tbsten.analysis.code.gen:analysis-code-gen-processor-api:0.1.0-SNAPSHOT")`。書き方の例は `fixtures/docs/quick-start`。
+Processor を書く側は `compileOnly("me.tbsten.analysis.code.gen:analysis-code-gen-processor-api:0.1.0-SNAPSHOT")`。書き方の例は `test/fixtures/docs/quick-start`。
 
 ## クラウド（Claude Code on the web）で流すとき
 

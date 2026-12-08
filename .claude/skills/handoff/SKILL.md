@@ -23,6 +23,6 @@ description: 作業を中断する前の引き継ぎ手順。クールタイム�
 ```markdown
 ## 次の一手
 - 済み: GRD-01〜03 の保留テストを追加し push（branch claude/xxx、PR #12 は CI 待ち）
-- 次: PR #12 の CI を見る。緑なら squash マージ → GRD-04 に着手（e2e-tests/src/test/.../GradleIntegrationTest.kt）
+- 次: PR #12 の CI を見る。緑なら squash マージ → GRD-04 に着手（test/e2e/src/test/.../GradleIntegrationTest.kt）
 - 詰まり: AGP 9 の TestKit で KMP Android target の解決が遅い。--offline は効かなかった
 ```

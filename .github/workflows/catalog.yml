@@ -2,10 +2,10 @@
 name: catalog
 on:
   pull_request:
-    paths: ["quality/catalog/**", "fixtures/processors/**", ".github/workflows/catalog.yml"]
+    paths: ["test/quality/catalog/**", "test/fixtures/processors/**", ".github/workflows/catalog.yml"]
   push:
     branches: [main]
-    paths: ["quality/catalog/**", "fixtures/processors/**", ".github/workflows/catalog.yml"]
+    paths: ["test/quality/catalog/**", "test/fixtures/processors/**", ".github/workflows/catalog.yml"]
 permissions:
   contents: read
 jobs:
@@ -18,4 +18,4 @@ jobs:
         with:
           python-version: "3.12"
       - name: カタログの形式・ID・必須の網羅・生成物が最新か
-        run: python3 quality/catalog/scripts/catalog.py check
+        run: python3 test/quality/catalog/scripts/catalog.py check
