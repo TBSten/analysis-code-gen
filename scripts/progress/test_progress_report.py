@@ -10,6 +10,7 @@ import tempfile
 from xml.sax.saxutils import escape
 import textwrap
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -286,9 +287,28 @@ class ScopedPerformanceTest(unittest.TestCase):
         self.assertEqual(pr.scoped_performance("解析・コード生成エンジン", 10.0, ratios, state)[0], 10.0)
 
     def test_no_ksp2_ratio_stops_at_eight(self) -> None:
-        score, detail = pr.scoped_performance("既存 Processor 移植 (Rewrite)", 10.0, {}, {"PERF-09": "passing"})
+        # 比のケースが無い成果物（今は無い）は、測っていないので 8.0 止まり
+        scope = {"ratio": [], "gate": ["PERF-09"]}
+        with mock.patch.dict(pr.PERF_SCOPE, {"既存 Processor 移植 (Rewrite)": scope}):
+            score, detail = pr.scoped_performance("既存 Processor 移植 (Rewrite)", 10.0, {}, {"PERF-09": "passing"})
         self.assertEqual(score, 8.0)
         self.assertIn("測っていない", detail["note"])
+
+    def test_rewrite_measures_native_against_ksp2(self) -> None:
+        # Rewrite は Native 版の KSP2 比（PERF-11・RW-ALL-P2）で測る（ADR-175）。2 本とも 1.0 未満で満点
+        state = {i: "passing" for i in ("PERF-09", "PERF-11", "RW-ALL-P2")}
+        ok = {"PERF-11": 0.7, "RW-ALL-P2": 0.8, "PERF-09": 0.5}  # PERF-09 は Bridge 比なので ratio には入らない
+        score, detail = pr.scoped_performance("既存 Processor 移植 (Rewrite)", 10.0, ok, state)
+        self.assertEqual(score, 10.0)
+        self.assertEqual(detail["bench"], 2)
+        # 1 本でも KSP2 より遅ければ満点にならない。測っていない（1.0）も速くない扱い
+        slow, _ = pr.scoped_performance("既存 Processor 移植 (Rewrite)", 10.0, {**ok, "RW-ALL-P2": 1.1}, state)
+        self.assertLess(slow, 10.0)
+        unmeasured, _ = pr.scoped_performance("既存 Processor 移植 (Rewrite)", 10.0, {"PERF-11": 1.0, "RW-ALL-P2": 1.0}, state)
+        self.assertEqual(unmeasured, 4.0)
+        # 測定ケースが flaky なら上限が下がる
+        flaky, _ = pr.scoped_performance("既存 Processor 移植 (Rewrite)", 10.0, ok, {**state, "RW-ALL-P2": "flaky"})
+        self.assertAlmostEqual(flaky, 10 * 2 / 3, places=3)
 
     def test_correctness_below_three_has_no_performance(self) -> None:
         self.assertEqual(pr.scoped_performance("KSP Bridge", 2.0, {"PERF-03": 0.5}, {"PERF-03": "passing"})[0], 0.0)
@@ -435,6 +455,7 @@ class DeliverableTest(unittest.TestCase):
         self.assertEqual(pr.deliverable_of("RW-CRM-N2"), "既存 Processor 移植 (Rewrite)")
         self.assertEqual(pr.deliverable_of("RW-CMB-02"), "既存 Processor 移植 (Rewrite)")
         self.assertEqual(pr.deliverable_of("RW-ALL-P1"), "既存 Processor 移植 (Bridge)")
+        self.assertEqual(pr.deliverable_of("RW-ALL-P2"), "既存 Processor 移植 (Rewrite)")
         self.assertEqual(pr.deliverable_of("BINC-01"), "KSP Bridge")
         self.assertEqual(pr.deliverable_of("BIN-01"), "KSP Bridge")
         self.assertEqual(pr.deliverable_of("INC-14a"), "解析・コード生成エンジン")
