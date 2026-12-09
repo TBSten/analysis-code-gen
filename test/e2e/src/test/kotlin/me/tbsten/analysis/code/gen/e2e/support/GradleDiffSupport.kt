@@ -106,12 +106,17 @@ internal class GradleDiffRunner(
                 ?: return EngineRun.Unavailable(engine, "Gradle で流せない SourceSet がある: ${input.sources.map { it.sourceSet }.distinct()}")
         val start = System.nanoTime()
         val kind = engine
+        // ⭐️ KSP2 の Processor の実行順は、Gradle が `ksp` の configuration を解いた classpath の順で、書いた順にならない（koin と room は room が先になる）。
+        // K の順は決められないので、K は何が先に動いたかをログから記録し、B は同じ順で動かす（Koin は「このラウンドで先に作られたファイル」で KoinMeta を出すか決める。ADR-172）
+        val ordered = if (kind == EngineKind.B) GradleProcessorOrder.orderFor(ids) else ids
         val project =
             emptyProject {
-                write("build.gradle.kts", layout.buildScript(kind, ids, input.options))
+                write("build.gradle.kts", layout.buildScript(kind, ordered, input.options))
                 layout.files.forEach { (path, content) -> file(path).apply { parentFile.mkdirs() }.writeText(content) }
             }
-        val result = project.runTasks(layout.tasks(kind))
+        // K だけ `--info` で流す（「loaded provider(s)」が info で出る。診断は `e:`・`w:` の行だけを読むので `--info` の行は混ざらない）
+        val result = project.runTasks(layout.tasks(kind) + if (kind == EngineKind.K) listOf("--info") else emptyList())
+        if (kind == EngineKind.K) GradleProcessorOrder.record(ids, GradleProcessorOrder.parseKspProviderOrder(result.output))
         val output =
             RunOutput(
                 success = result.tasks.none { it.outcome == TaskOutcome.FAILED },
@@ -318,6 +323,46 @@ internal fun compilerDiagnostics(output: String): List<DiagnosticRecord> =
                 location = "$relative:${m.groupValues[3]}",
             )
         }.toList()
+
+/**
+ * Gradle の K（KSP2）で実際に動いた Processor の順（ADR-172）。B は同じ順で動かして比べる。
+ * 同じ ID の組を K が先に流した結果だけを覚える。K が流れていなければ、書いた順のまま。
+ */
+internal object GradleProcessorOrder {
+    private val observed = java.util.concurrent.ConcurrentHashMap<Set<ProcessorId>, List<ProcessorId>>()
+
+    fun record(
+        ids: List<ProcessorId>,
+        order: List<ProcessorId>,
+    ) {
+        if (order.size == ids.size && order.toSet() == ids.toSet()) observed[ids.toSet()] = order
+    }
+
+    fun orderFor(ids: List<ProcessorId>): List<ProcessorId> = observed[ids.toSet()] ?: ids
+
+    private val PROVIDER_NAMES =
+        listOf(
+            "cream" to ProcessorId.CRM,
+            "koin" to ProcessorId.KOI,
+            "tatarka" to ProcessorId.KIN,
+            "room" to ProcessorId.ROM,
+            "moshi" to ProcessorId.MSH,
+            "dagger" to ProcessorId.DAG,
+        )
+
+    /** `i: [ksp] loaded provider(s): [a.A, b.B]` の行から、Processor の ID を動いた順に返す。読めなければ空。 */
+    fun parseKspProviderOrder(output: String): List<ProcessorId> {
+        val line = output.lineSequence().firstOrNull { "loaded provider(s):" in it } ?: return emptyList()
+        return line
+            .substringAfter("loaded provider(s):")
+            .trim()
+            .removePrefix("[")
+            .removeSuffix("]")
+            .split(',')
+            .map { it.trim().lowercase() }
+            .mapNotNull { name -> PROVIDER_NAMES.firstOrNull { (key, _) -> key in name }?.second }
+    }
+}
 
 /** [inProcess]（同じプロセス内の実行）と [gradle] を入力で切り替える実行系。N は同じプロセス内だけなので使わない。 */
 internal class RoutingRunner(
