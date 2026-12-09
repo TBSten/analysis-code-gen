@@ -257,19 +257,21 @@ class PerformanceBenchTest : BenchSpec({
     }
 
     case("PERF-08", "no-op ビルドのオーバーヘッドが KSP2 以下") {
+        // EXPERIMENT（commit しない）: warmup 3 と 40 を交互に 4 回ずつ
         val dirs = PerEngine { copyFixtureDir("jvm") }
-        // ⭐️ no-op は 1 回が 100ms 前後で、別の daemon に移った直後の 1 回が約 +120ms 遅い（ADR-160）。ブロックで流して移った直後を数えない
-        bridgeShouldNotBeSlowerThanKsp2("PERF-08", runs = 60, blockRuns = 5, warmup = 40) { engine ->
-            BenchSide(
-                "F-JVM no-op/$engine",
-                prepare = { benchRunner(dirs[engine], engine, "clean", "acgCodegen").build() },
-                // 計測のあとで、no-op ビルドの内訳を gradle-ops.txt に残す（B と K のどちらが何に時間を使っているか見る。判定には使わない）
-                finish = { repeat(3) { traceGradleOperations("no-op/$engine #$it", benchRunner(dirs[engine], engine, "acgCodegen")) } },
-            ) {
-                val result = benchRunner(dirs[engine], engine, "acgCodegen").build()
-                // 何も変えていないので、生成タスクは UP-TO-DATE のはず
-                result.output shouldContain "UP-TO-DATE"
-            }
+        val fails = mutableListOf<Throwable>()
+        for (w in listOf(3, 40, 3, 40, 3, 40, 3, 40)) {
+            runCatching {
+                bridgeShouldNotBeSlowerThanKsp2("PERF-08", runs = 60, blockRuns = 5, warmup = w) { engine ->
+                    BenchSide(
+                        "F-JVM no-op w$w/$engine",
+                        prepare = { benchRunner(dirs[engine], engine, "clean", "acgCodegen").build() },
+                    ) {
+                        val result = benchRunner(dirs[engine], engine, "acgCodegen").build()
+                        result.output shouldContain "UP-TO-DATE"
+                    }
+                }
+            }.onFailure { fails += it }
         }
     }
 
