@@ -85,6 +85,19 @@ internal fun singleDiffInput(input: Pair<ProcessorSet, CatalogPattern>): DiffInp
 /** [inProcessOnly] の逆。Gradle のビルドで K と B だけを比べる入力（N は同じプロセス内だけなので動かさない）。 */
 internal fun <T> List<T>.gradleOnly(input: (T) -> DiffInput): List<T> = filter { input(it).needsGradle() }
 
+/**
+ * XD-18 の入力: KMP に置ける Processor の単体のパターンを commonMain と jvmMain に置く。
+ * 複数 SourceSet のパターン（KOI-O-0014 など）は、1 つの SourceSet に畳むと K が同じプロセス内の kct（JVM 1.8）でコンパイラごと落ちて、
+ * 落ち方の stack の深さだけが K と B で違う（XD-06 と同じ。毎時 PBT の洗い出しで見つけた。ADR-172）。KMP の配置そのものを持つので、XD-04 が Gradle で比べる
+ */
+internal fun kmpPlacementInputs(): List<Triple<ProcessorSet, CatalogPattern, Placement>> =
+    singleProcessorInputs()
+        .filter { (set, _) -> set.order.all { it.kmp } }
+        .inProcessOnly(::singleDiffInput)
+        .flatMap { (set, p) ->
+            listOf(Placement.KMP_COMMON, Placement.KMP_PLATFORM).map { Triple(set.copy(placement = it), p, it) }
+        }
+
 /** XD-06 の入力: 30 通りの順序付きペア × そのペアに合うパターン 1 つずつ。専用のパターンが無いペアは背景コード */
 internal fun pairInputs(): List<Pair<ProcessorSet, UserProject>> =
     ProcessorSet.singlesAndOrderedPairs().filter { it.order.size == 2 }.flatMap { set ->
@@ -206,6 +219,17 @@ class DifferentialXd02RegressionTest : E2ESpec({
             val alone = harness().runEngine(EngineKind.K, pattern.toDiffInput(ProcessorSet(set.order.filter { it != ProcessorId.KOI })))
             alone.shouldBeInstanceOf<EngineRun.Completed>().output.success shouldBe true
         }
+    }
+})
+
+class DifferentialInputRoutingTest : E2ESpec({
+    // ADR-172。同じプロセス内の K で流せない入力（複数 SourceSet）は、XD-18 の入力に入れない
+    "XD-18 の入力に、複数 SourceSet のパターンは入らず、単一 SourceSet のパターンは入る" {
+        val multi = catalog.usable.first { it.id == "KOI-O-0014" }
+        singleDiffInput(ProcessorSet(listOf(ProcessorId.KOI)) to multi).needsGradle() shouldBe true
+        val ids = kmpPlacementInputs().map { it.second.id }.toSet()
+        ids.contains("KOI-O-0014") shouldBe false
+        ids.contains("CRM-O-0001") shouldBe true
     }
 })
 
@@ -419,12 +443,7 @@ class DifferentialDiffTest : DiffSpec({
     ) {
         // KMP に置ける Processor のパターンを commonMain と jvmMain に置く。K は Gradle フィクスチャのランナーで動かす（ADR-023）
         val h = harness(bridge = ComparisonPolicy.forBridge(DiffMilestone.M3), withNative = false)
-        val inputs =
-            singleProcessorInputs()
-                .filter { (set, _) -> set.order.all { it.kmp } }
-                .flatMap { (set, p) ->
-                    listOf(Placement.KMP_COMMON, Placement.KMP_PLATFORM).map { Triple(set.copy(placement = it), p, it) }
-                }
+        val inputs = kmpPlacementInputs()
         acgCheckExhaustive("XD-18 KMP の配置で K と B が一致", inputs, id = { (set, p, _) ->
             coverageId(set, p) + " placement:${set.placement}"
         }) { (set, p, placement) ->
