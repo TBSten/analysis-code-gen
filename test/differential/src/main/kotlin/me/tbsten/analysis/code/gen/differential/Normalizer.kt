@@ -153,7 +153,7 @@ public object NormalizationRules {
                 files =
                     out.files.mapValues { (path, v) ->
                         if (path.endsWith(".kt")) {
-                            META_DEFINITIONS.replace(META_APPLICATION.replace(v) { m -> sortedList(m) }) { m -> sortedBlocks(m) }
+                            sortMetaDefinitions(META_APPLICATION.replace(v) { m -> sortedList(m) })
                         } else {
                             v
                         }
@@ -163,18 +163,39 @@ public object NormalizationRules {
 
     private val META_APPLICATION = Regex("""(@MetaApplication\([^\n]*?configurations=\[)([^\]\n]*)(\])""")
 
-    /** Koin の `KoinMeta-*.kt` で、同じ Meta 注釈（`@MetaDefinition` など）が続く「注釈の行 + クラスの行」の連なり。 */
-    private val META_DEFINITIONS = Regex("""(?:^@MetaDefinition\([^\n]*\)\n[^\n]*\n)+""", RegexOption.MULTILINE)
+    private const val META_DEFINITION_PREFIX = "@MetaDefinition("
 
-    /** 連なりを「注釈の行 + クラスの行」の組ごとに並べ替える（ADR-172）。組の中身・数は変えない。 */
-    private fun sortedBlocks(m: MatchResult): String =
-        m.value
-            .lines()
-            .filter { it.isNotEmpty() }
-            .chunked(2)
-            .map { it.joinToString("\n") }
-            .sorted()
-            .joinToString("") { it + "\n" }
+    /**
+     * Koin の `KoinMeta-*.kt` で、`@MetaDefinition(…)` の行と続くクラスの行の連なりを「2 行の組」ごとに並べ替える（ADR-172）。組の中身・数は変えない。
+     * 正規表現の繰り返し（`(?:…)+`）で連なりを取ると、定義が数百あるファイル（KOI-T-0007 など）で Java の正規表現が StackOverflowError になる
+     * （毎時 PBT の XD-06・XD-18 が落ちた）ので、行を順に見る。
+     */
+    private fun sortMetaDefinitions(src: String): String {
+        // ⭐️ 行ごとに処理する（正規表現の繰り返しで連なりを取らない: 大きいファイルで StackOverflowError になる）
+        if (!src.contains(META_DEFINITION_PREFIX)) return src
+        val lines = src.split('\n')
+        // 最後の要素は最後の改行より後ろ（改行で終わっていれば空）。クラスの行は改行で終わっているものだけを組にする
+        val terminated = lines.size - 1
+        val out = StringBuilder()
+        var i = 0
+        while (i < lines.size) {
+            if (isMetaDefinition(lines[i]) && i + 1 < terminated) {
+                val blocks = mutableListOf<String>()
+                while (i + 1 < terminated && isMetaDefinition(lines[i])) {
+                    blocks += lines[i] + "\n" + lines[i + 1]
+                    i += 2
+                }
+                blocks.sorted().forEach { out.append(it).append('\n') }
+            } else {
+                out.append(lines[i])
+                if (i < lines.size - 1) out.append('\n')
+                i++
+            }
+        }
+        return out.toString()
+    }
+
+    private fun isMetaDefinition(line: String): Boolean = line.startsWith(META_DEFINITION_PREFIX) && line.endsWith(")")
 
     private fun sortedList(m: MatchResult): String {
         val items =

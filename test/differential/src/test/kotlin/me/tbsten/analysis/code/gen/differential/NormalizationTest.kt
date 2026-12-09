@@ -412,4 +412,15 @@ class NormalizationTest : UnitSpec({
         same(meta("Ios", "Home"), meta("Home", "Other")) shouldBe false
         same(meta("Ios", "Home"), meta("Ios")) shouldBe false
     }
+
+    // 毎時 PBT の XD-06・XD-18 が KOI-T-0007（定義が多い KMP の Koin）で StackOverflowError になった（正規表現の繰り返しが深くなる）。数千の定義でも落ちない
+    "@MetaDefinition が数千あっても並びを揃えられる（正規表現の再帰で落ちない）" {
+        fun def(name: String) = "@MetaDefinition(\"com.example.$name\",moduleTagId=\"x:M\")\npublic class _KSP_ComExample$name\n"
+        val names = (0 until 5000).map { "D$it" }
+
+        fun meta(order: List<String>) =
+            output(mapOf("kotlin/jsMain/KoinMeta-1.kt" to "import org.koin.meta.annotations.*\n" + order.joinToString("") { def(it) }))
+        same(meta(names), meta(names.reversed())) shouldBe true
+        same(meta(names), meta(names.dropLast(1))) shouldBe false
+    }
 })
