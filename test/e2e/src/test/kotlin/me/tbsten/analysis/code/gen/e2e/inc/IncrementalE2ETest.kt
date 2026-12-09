@@ -354,6 +354,79 @@ class IncrementalE2ETest : E2ESpec({
         lastRound1Files(probe) shouldBe setOf("UsesLib.kt")
     }
 
+    // ⭐️ ID の無い補助テスト（ADR-171）: ファサード（トップレベル関数）の追加は、その名前を書いたファイルだけを再処理する
+    "マルチモジュールで :lib にトップレベル関数を足すと、その名前を書いた :app のファイルだけが再処理される" {
+        val probe = probeFile()
+        val fixture =
+            acg45Project(processors = "Mapper,Probe", probeOut = probe) {
+                includes += listOf(":lib", ":app")
+                val v = Acg45Repo.acgVersion
+                val tp = Acg45Repo.coordinate("test-processors-native")
+                buildScript =
+                    """
+                    plugins {
+                        kotlin("jvm") version "{{kotlinVersion}}" apply false
+                        id("me.tbsten.analysis.code.gen") version "$v" apply false
+                    }
+                    """.trimIndent()
+                file("lib/build.gradle.kts", "plugins { kotlin(\"jvm\") }")
+                file(
+                    "app/build.gradle.kts",
+                    """
+                    plugins {
+                        kotlin("jvm")
+                        id("me.tbsten.analysis.code.gen")
+                    }
+                    dependencies { implementation(project(":lib")) }
+                    analysisCodeGen {
+                        arg("tp.processors", "Mapper,Probe")
+                        arg("tp.probe.out", "${probe.absolutePath.replace("\\", "/")}")
+                        sourceSets { main { processor("$tp") } }
+                    }
+                    """,
+                )
+                projectDir.resolve("src").deleteRecursively()
+                file("app/src/main/kotlin/me/tbsten/analysis/code/gen/tp/TpAnnotations.kt", TpAnnotationsSource.content)
+                kotlin("lib/src/main/kotlin/com/lib/Base.kt", "package com.lib\n\nopen class Base(val id: Int)")
+                kotlin(
+                    "app/src/main/kotlin/com/app/UsesLib.kt",
+                    """
+                    package com.app
+
+                    import me.tbsten.analysis.code.gen.tp.Mapped
+
+                    @Mapped
+                    class UsesLib(val base: com.lib.Base)
+                    """,
+                )
+                kotlin("app/src/main/kotlin/com/app/Independent.kt", mappedClass("Independent", pkg = "com.app"))
+                kotlin(
+                    "app/src/main/kotlin/com/app/CallsHelper.kt",
+                    """
+                    package com.app
+
+                    import me.tbsten.analysis.code.gen.tp.Mapped
+
+                    @Mapped
+                    class CallsHelper(val n: Int = com.lib.libHelper())
+                    """,
+                )
+                kotlin("lib/src/main/kotlin/com/lib/Helpers.kt", "package com.lib\n\nfun libHelper() = 1")
+            }
+        fixture.build(":app:analysisCodeGenMainSourceSet")
+        // だれも書いていない名前の関数をファサードに足したときは、どのファイルも再処理しない
+        fixture.kotlin("lib/src/main/kotlin/com/lib/Helpers.kt", "package com.lib\n\nfun libHelper() = 1\n\nfun libHelperUnused() = 2")
+        fixture.build(":app:analysisCodeGenMainSourceSet").task(":app:analysisCodeGenMainSourceSet")?.outcome shouldBe TaskOutcome.SUCCESS
+        lastRound1Files(probe) shouldBe emptySet()
+        // 名前を書いたファイルがあるときは、そのファイルだけ再処理する
+        fixture.kotlin(
+            "lib/src/main/kotlin/com/lib/Helpers.kt",
+            "package com.lib\n\nfun libHelper() = 1\n\nfun libHelperUnused() = 2\n\nfun libHelper(n: Int) = n",
+        )
+        fixture.build(":app:analysisCodeGenMainSourceSet").task(":app:analysisCodeGenMainSourceSet")?.outcome shouldBe TaskOutcome.SUCCESS
+        lastRound1Files(probe) shouldBe setOf("CallsHelper.kt")
+    }
+
     case("INC-17", "変更がラウンド 2 以降の生成物に波及する場合も、増分で正しく再生成される") {
         fun chain(depth: Int) =
             """

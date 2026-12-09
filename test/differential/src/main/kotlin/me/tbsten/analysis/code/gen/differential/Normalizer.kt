@@ -3,7 +3,7 @@ package me.tbsten.analysis.code.gen.differential
 /**
  * 比べる前に本質的でない差を消す（pbt-differential-design.md 3.3、ADR-023）。
  *
- * 規則は [rules] の順に当てる。既定（[default]）は次の 7 つ（3 と 4 の間に [NormalizationRules.unorderedSets]（ADR-099）が入る）:
+ * 規則は [rules] の順に当てる。既定（[default]）は次の 7 つ（3 と 4 の間に [NormalizationRules.unorderedSets]（ADR-099・172）が入る）:
  * 1. [NormalizationRules.stripRoots]: 実行ごとの絶対パス（作業ディレクトリなど）を `<ROOT>` に、区切りを `/` にする
  * 2. [NormalizationRules.newlines]: 改行を LF に、行末の空白を消し、末尾の空行を 1 つの改行にまとめる
  * 3. [NormalizationRules.embeddedValues]: 生成日時・識別ハッシュ・所要時間などの埋め込み値をプレースホルダにする（生成物と診断の文言。規則を足せる）
@@ -142,8 +142,9 @@ public object NormalizationRules {
 
     /**
      * 集合として使われる Processor 自身のメタデータの並びを揃える（ADR-099）。今は Koin Annotations の
-     * `@MetaApplication(…, configurations=["a","b"])` だけ。KSP2 はソースを OS のディレクトリの並びで列挙するので、
-     * Processor が見つけた順に書くこの一覧の並びは実行する環境で変わる。一覧は集合なので、並びは利用者から見て本質ではない。
+     * `@MetaApplication(…, configurations=["a","b"])` の並びと、`KoinMeta-*.kt` の `@MetaDefinition` の行（と続くクラスの行）の並び（ADR-172）。
+     * KSP2 はソースを OS のディレクトリの並び（KMP は SourceSet の並び。葉が先）で列挙し、Bridge はパス順（ADR-061）で列挙するので、
+     * Processor が見つけた順に書くこの一覧の並びは実行系・環境で変わる。一覧は集合なので、並びは利用者から見て本質ではない。
      * 要素の中身・数は消さない。
      */
     public val unorderedSets: NormalizationRule =
@@ -151,12 +152,50 @@ public object NormalizationRules {
             out.copy(
                 files =
                     out.files.mapValues { (path, v) ->
-                        if (path.endsWith(".kt")) META_APPLICATION.replace(v) { m -> sortedList(m) } else v
+                        if (path.endsWith(".kt")) {
+                            sortMetaDefinitions(META_APPLICATION.replace(v) { m -> sortedList(m) })
+                        } else {
+                            v
+                        }
                     },
             )
         }
 
     private val META_APPLICATION = Regex("""(@MetaApplication\([^\n]*?configurations=\[)([^\]\n]*)(\])""")
+
+    private const val META_DEFINITION_PREFIX = "@MetaDefinition("
+
+    /**
+     * Koin の `KoinMeta-*.kt` で、`@MetaDefinition(…)` の行と続くクラスの行の連なりを「2 行の組」ごとに並べ替える（ADR-172）。組の中身・数は変えない。
+     * 正規表現の繰り返し（`(?:…)+`）で連なりを取ると、定義が数百あるファイル（KOI-T-0007 など）で Java の正規表現が StackOverflowError になる
+     * （毎時 PBT の XD-06・XD-18 が落ちた）ので、行を順に見る。
+     */
+    private fun sortMetaDefinitions(src: String): String {
+        // ⭐️ 行ごとに処理する（正規表現の繰り返しで連なりを取らない: 大きいファイルで StackOverflowError になる）
+        if (!src.contains(META_DEFINITION_PREFIX)) return src
+        val lines = src.split('\n')
+        // 最後の要素は最後の改行より後ろ（改行で終わっていれば空）。クラスの行は改行で終わっているものだけを組にする
+        val terminated = lines.size - 1
+        val out = StringBuilder()
+        var i = 0
+        while (i < lines.size) {
+            if (isMetaDefinition(lines[i]) && i + 1 < terminated) {
+                val blocks = mutableListOf<String>()
+                while (i + 1 < terminated && isMetaDefinition(lines[i])) {
+                    blocks += lines[i] + "\n" + lines[i + 1]
+                    i += 2
+                }
+                blocks.sorted().forEach { out.append(it).append('\n') }
+            } else {
+                out.append(lines[i])
+                if (i < lines.size - 1) out.append('\n')
+                i++
+            }
+        }
+        return out.toString()
+    }
+
+    private fun isMetaDefinition(line: String): Boolean = line.startsWith(META_DEFINITION_PREFIX) && line.endsWith(")")
 
     private fun sortedList(m: MatchResult): String {
         val items =

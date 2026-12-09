@@ -24,12 +24,14 @@ private fun setFor(p: CatalogPattern): ProcessorSet = ProcessorSet(p.processors.
 private fun pattern(
     id: String,
     options: List<Map<String, String>> = emptyList(),
+    processors: Set<ProcessorId> = setOf(ProcessorId.entries.first()),
+    conflicts: Set<ProcessorId> = emptySet(),
 ) = CatalogPattern(
     id = id,
     title = id,
     owner = "cream",
     source = "T",
-    processors = setOf(ProcessorId.entries.first()),
+    processors = processors,
     background = false,
     expect = Expect.OK,
     expectMessage = "",
@@ -39,6 +41,7 @@ private fun pattern(
     shard = -1,
     path = "$id.kt",
     files = listOf("$id.kt"),
+    conflicts = conflicts,
 )
 
 class CatalogArbTest : UnitSpec({
@@ -141,5 +144,26 @@ class CatalogArbTest : UnitSpec({
         val background = pattern("BG")
         UserProject.compose(listOf(own, withOptions), listOf(background), strictOptions = true).ids shouldBe listOf("OWN", "BG")
         UserProject.compose(listOf(withOptions, own), listOf(background), strictOptions = true).ids shouldBe listOf("OPT", "BG")
+    }
+
+    // ADR-172: CONFLICTS に挙げた Processor が組に居るとき、ランダム層（K が通ると期待する入力）はそのパターンを使わない（毎時 PBT の XD-02 の反例 KIN-O-0002 @ KIN+KOI）
+    "ランダム層は CONFLICTS の Processor と同じ組ではそのパターンを選ばず、網羅層の fits は変えない" {
+        val plain = pattern("PLAIN", processors = setOf(ProcessorId.KIN))
+        val conflicting = pattern("CONF", processors = setOf(ProcessorId.KIN), conflicts = setOf(ProcessorId.KOI))
+        val catalog = PatternCatalog(listOf(plain, conflicting), shards = 24, baseDir = null)
+        val kinKoi = ProcessorSet(listOf(ProcessorId.KIN, ProcessorId.KOI))
+        conflicting.fits(kinKoi) shouldBe true
+        conflicting.composesWith(kinKoi) shouldBe false
+        conflicting.composesWith(ProcessorSet(listOf(ProcessorId.KIN))) shouldBe true
+        val rs = RandomSource.seeded(3L)
+        val arb = Arb.userProject(catalog, kinKoi, catalog.verified)
+        repeat(200) {
+            arb
+                .sample(rs)
+                .value.ids
+                .contains("CONF") shouldBe false
+        }
+        // 網羅層の edgecase（XD-06 の入力）は fits のまま
+        userProjectEdgecases(kinKoi, catalog.verified).map { it.ids } shouldContainExactlyInAnyOrder listOf(listOf("PLAIN"), listOf("CONF"))
     }
 })

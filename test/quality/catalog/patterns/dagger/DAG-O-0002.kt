@@ -5,7 +5,8 @@
 // OPTIONS: dagger.formatGeneratedSource=disabled
 // ORIGIN: own
 // STATUS: verified
-// NOTE: オプションが効く入力。formatGeneratedSource=disabled のとき生成された Java の整形をしない
+// CONFLICTS: koin
+// NOTE: オプションが効く入力。formatGeneratedSource=disabled のとき生成された Java の整形をしない。Koin も javax.inject の @Inject を定義の目印として読み、Dagger 向けの入力（Lazy・Component）から Koin の定義を生成して、生成物のコンパイルが落ちる（Cannot infer type for type parameter 'T'。同じ組に入れない）
 // FILE: main/com/example/dag/binds/BindsComponent.kt
 package com.example.dag.binds
 

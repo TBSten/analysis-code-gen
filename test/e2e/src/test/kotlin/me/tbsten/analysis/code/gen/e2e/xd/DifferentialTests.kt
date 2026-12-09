@@ -27,6 +27,7 @@ import me.tbsten.analysis.code.gen.e2e.support.requiresNative
 import me.tbsten.analysis.code.gen.e2e.support.toDiffInput
 import me.tbsten.analysis.code.gen.pbt.catalog.CatalogPattern
 import me.tbsten.analysis.code.gen.pbt.catalog.UserProject
+import me.tbsten.analysis.code.gen.pbt.catalog.composesWith
 import me.tbsten.analysis.code.gen.pbt.catalog.fits
 import me.tbsten.analysis.code.gen.pbt.catalog.userProject
 import me.tbsten.analysis.code.gen.pbt.catalog.userProjectEdgecases
@@ -69,6 +70,33 @@ internal fun beyondPairsInputs(): List<Pair<ProcessorSet, CatalogPattern>> {
     val wide = catalog.usable.filter { !it.background && it.processors.size > 2 }.map { p -> ProcessorSet(p.processors.toList()) to p }
     return backgrounds + wide
 }
+
+/**
+ * 同じプロセス内の K・B・N だけで流せる入力に絞る。複数 SourceSet・Android のパターンは K を Gradle でしか動かせない（ADR-162）。
+ * 同じプロセス内で動かすと、KOI-O-0014（Lazy 注入）のように K がコンパイラごと落ちて、落ち方の stack trace の深さ（`... N more`）が
+ * 実行系ごとに違うだけの差が出る（毎時 PBT の XD-06、2026-12-08）。Logger・ラウンド・N は Gradle の入力では測れないので、
+ * XD-12〜15 はこれで絞る。そのパターンは XD-04・06・07・08 が Gradle のビルドで比べる。
+ */
+internal fun <T> List<T>.inProcessOnly(input: (T) -> DiffInput): List<T> = filter { !input(it).needsGradle() }
+
+/** 単体の組（[singleProcessorInputs]）の差分の入力。 */
+internal fun singleDiffInput(input: Pair<ProcessorSet, CatalogPattern>): DiffInput = input.second.toDiffInput(input.first)
+
+/** [inProcessOnly] の逆。Gradle のビルドで K と B だけを比べる入力（N は同じプロセス内だけなので動かさない）。 */
+internal fun <T> List<T>.gradleOnly(input: (T) -> DiffInput): List<T> = filter { input(it).needsGradle() }
+
+/**
+ * XD-18 の入力: KMP に置ける Processor の単体のパターンを commonMain と jvmMain に置く。
+ * 複数 SourceSet のパターン（KOI-O-0014 など）は、1 つの SourceSet に畳むと K が同じプロセス内の kct（JVM 1.8）でコンパイラごと落ちて、
+ * 落ち方の stack の深さだけが K と B で違う（XD-06 と同じ。毎時 PBT の洗い出しで見つけた。ADR-172）。KMP の配置そのものを持つので、XD-04 が Gradle で比べる
+ */
+internal fun kmpPlacementInputs(): List<Triple<ProcessorSet, CatalogPattern, Placement>> =
+    singleProcessorInputs()
+        .filter { (set, _) -> set.order.all { it.kmp } }
+        .inProcessOnly(::singleDiffInput)
+        .flatMap { (set, p) ->
+            listOf(Placement.KMP_COMMON, Placement.KMP_PLATFORM).map { Triple(set.copy(placement = it), p, it) }
+        }
 
 /** XD-06 の入力: 30 通りの順序付きペア × そのペアに合うパターン 1 つずつ。専用のパターンが無いペアは背景コード */
 internal fun pairInputs(): List<Pair<ProcessorSet, UserProject>> =
@@ -133,8 +161,11 @@ class DifferentialE2ETest : E2ESpec({
                 .processorSet(max = 2)
                 // ⭐️ Room は KMP の配置（Gradle のビルド）でだけ動かす（ADR-072・167）。同じプロセス内で Room の jar を読むと PR の Test の既定のヒープ（512m）を
                 // 超えて K が OOM になる（PR 202 の CI）。組のペアは XD-06 の網羅層が Room も含めて回す
-                .filter { set -> ProcessorId.ROM !in set.order && pool.any { !it.background && it.fits(set) } && !set.placement.isKmp }
-                .flatMap { set -> Arb.userProject(catalog, set, pool).map { set to it } }
+                .filter { set ->
+                    ProcessorId.ROM !in set.order &&
+                        pool.any { !it.background && it.composesWith(set) } &&
+                        !set.placement.isKmp
+                }.flatMap { set -> Arb.userProject(catalog, set, pool).map { set to it } }
         val k = harness()
         acgCheckAll("XD-02 入力の分類が K の結果と合う", inputs, labels = { (set, p) ->
             p.ids.map(CoverageLabels::pattern) +
@@ -167,6 +198,41 @@ class DifferentialE2ETest : E2ESpec({
     }
 })
 
+class DifferentialXd02RegressionTest : E2ESpec({
+    // XD-02 の回帰（毎時の PBT が見つけた。ADR-172）。ほかの Processor と同じ組に入れると、そちらも同じ入力を読んで K が落ちるパターン。
+    // KIN-O-0002 は koin と同じ組だと、Koin も javax.inject の @Singleton を読んで abstract な Component で落ちる。
+    // DAG-O-0001〜0003 は koin と同じ組だと、Koin が @Inject から定義を作ってコンパイルが落ちる（run 174、seed=8116985607169461111）。
+    // CONFLICTS で、ランダム層がその組で選ばないようにしている。Koin が無視するようになってこのテストが落ちたら、そのパターンの CONFLICTS を外す
+    listOf(
+        "KIN-O-0002" to ProcessorSet(listOf(ProcessorId.KIN, ProcessorId.KOI)),
+        "DAG-O-0001" to ProcessorSet(listOf(ProcessorId.DAG, ProcessorId.KOI)),
+        "DAG-O-0002" to ProcessorSet(listOf(ProcessorId.KOI, ProcessorId.DAG)),
+        "DAG-O-0003" to ProcessorSet(listOf(ProcessorId.DAG, ProcessorId.KOI)),
+    ).forEach { (id, set) ->
+        "XD-02 の回帰: $id は koin と同じ組では K で通らないので、ランダム層は選ばない" {
+            val pattern = catalog.verified.first { it.id == id }
+            pattern.conflicts shouldBe setOf(ProcessorId.KOI)
+            pattern.fits(set) shouldBe true
+            pattern.composesWith(set) shouldBe false
+            val run = harness().runEngine(EngineKind.K, pattern.toDiffInput(set))
+            run.shouldBeInstanceOf<EngineRun.Completed>().output.success shouldBe false
+            val alone = harness().runEngine(EngineKind.K, pattern.toDiffInput(ProcessorSet(set.order.filter { it != ProcessorId.KOI })))
+            alone.shouldBeInstanceOf<EngineRun.Completed>().output.success shouldBe true
+        }
+    }
+})
+
+class DifferentialInputRoutingTest : E2ESpec({
+    // ADR-172。同じプロセス内の K で流せない入力（複数 SourceSet）は、XD-18 の入力に入れない
+    "XD-18 の入力に、複数 SourceSet のパターンは入らず、単一 SourceSet のパターンは入る" {
+        val multi = catalog.usable.first { it.id == "KOI-O-0014" }
+        singleDiffInput(ProcessorSet(listOf(ProcessorId.KOI)) to multi).needsGradle() shouldBe true
+        val ids = kmpPlacementInputs().map { it.second.id }.toSet()
+        ids.contains("KOI-O-0014") shouldBe false
+        ids.contains("CRM-O-0001") shouldBe true
+    }
+})
+
 class DifferentialDiffTest : DiffSpec({
     case(
         "XD-04",
@@ -195,14 +261,28 @@ class DifferentialDiffTest : DiffSpec({
         "XD-06",
         "Processor 2 個の全ペア（順番の入れ替えを含む）で、K / B / N の出力が XD-04・XD-05 と同じ基準で一致する",
     ) {
-        val h = harness(ComparisonPolicy.forBridge(DiffMilestone.M2), ComparisonPolicy.forNative(DiffMilestone.M2))
+        val h = harness(ComparisonPolicy.forBridge(DiffMilestone.M2), ComparisonPolicy.forNative(DiffMilestone.M2), gradle = true)
         // 30 通りの順序付きペア × そのペアに合うパターン 1 つずつ（userProjectEdgecases）。
         // カタログに専用のパターンが無いペア（kotlin-inject・dagger・room どうし。専用パターンは未収録）は、
         // どの Processor の組にも合う背景コードだけで比べる。ペアを黙って落とさず、30 通りすべてを比べる
         val inputs = pairInputs()
         inputs.map { it.first }.distinct().size shouldBe 30
-        acgCheckExhaustive("XD-06 全ペアで K / B / N が一致", inputs, id = { (set, p) -> pairCoverageId(set, p) }) { (set, project) ->
+        val diffInput = { (set, project): Pair<ProcessorSet, UserProject> -> project.toDiffInput(set) }
+        acgCheckExhaustive(
+            "XD-06 全ペアで K / B / N が一致",
+            inputs.inProcessOnly(diffInput),
+            id = { (set, p) -> pairCoverageId(set, p) },
+        ) { (set, project) ->
             h.run(project.toDiffInput(set)).shouldMatch(set)
+        }
+        // ⭐️ 複数 SourceSet のパターン（KOI-O-0014 など）を含むペアは Gradle のビルドで K と B を比べる（ADR-162。XD-04・07 と同じ）
+        acgCheckExhaustive(
+            "XD-06 複数 SourceSet のペアを Gradle のビルドで比べて K と B が一致",
+            inputs.gradleOnly(diffInput),
+            id = { (set, p) -> pairCoverageId(set, p) },
+            prSample = 1,
+        ) { (set, project) ->
+            h.run(project.toDiffInput(set)).shouldMatch(set, requireNative = false)
         }
     }
 
@@ -243,18 +323,50 @@ class DifferentialDiffTest : DiffSpec({
         "ビルドの成否とコンパイラ診断（誤った入力を含む）が K / B / N で一致する",
     ) {
         val strict = ComparisonPolicy(required = setOf(Aspect.BuildResult, Aspect.Diagnostics))
-        val h = harness(strict, strict)
+        val h = harness(strict, strict, gradle = true)
         // わざと誤った入力をすべて + 有効な入力の網羅層
         val invalid = singleProcessorInputs().filter { (_, p) -> p.isError }
         invalid.shouldNotBeEmptyList()
-        acgCheckExhaustive("XD-08 成否と診断が一致（誤った入力）", invalid, id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
-            val result = h.run(p.toDiffInput(set))
-            result.shouldMatch(set)
+
+        // ⭐️ 複数 SourceSet のパターンは K を Gradle でしか動かせないので、Gradle のビルドで K と B の成否・診断を比べる（N は動かさない。ADR-162）
+        suspend fun check(
+            set: ProcessorSet,
+            p: CatalogPattern,
+            gradle: Boolean,
+        ): DiffResult = h.run(p.toDiffInput(set)).also { it.shouldMatch(set, requireNative = if (gradle) false else set.requiresNative()) }
+        acgCheckExhaustive(
+            "XD-08 成否と診断が一致（誤った入力）",
+            invalid.inProcessOnly(::singleDiffInput),
+            id = { (set, p) -> coverageId(set, p) },
+        ) { (set, p) ->
+            val result = check(set, p, gradle = false)
             // K で本当に失敗している（誤った入力が誤りとして扱われている）
             (result.runs.getValue(EngineKind.K) as EngineRun.Completed).output.success shouldBe false
         }
-        acgCheckExhaustive("XD-08 成否と診断が一致（全パターン）", singleProcessorInputs(), id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
-            h.run(p.toDiffInput(set)).shouldMatch(set)
+        acgCheckExhaustive(
+            "XD-08 成否と診断が一致（誤った入力・複数 SourceSet を Gradle で）",
+            invalid.gradleOnly(::singleDiffInput),
+            id = { (set, p) -> coverageId(set, p) },
+            prSample = 1,
+        ) { (set, p) ->
+            val result = check(set, p, gradle = true)
+            (result.runs.getValue(EngineKind.K) as EngineRun.Completed).output.success shouldBe false
+        }
+        val all = singleProcessorInputs()
+        acgCheckExhaustive(
+            "XD-08 成否と診断が一致（全パターン）",
+            all.inProcessOnly(::singleDiffInput),
+            id = { (set, p) -> coverageId(set, p) },
+        ) { (set, p) ->
+            check(set, p, gradle = false)
+        }
+        acgCheckExhaustive(
+            "XD-08 成否と診断が一致（全パターン・複数 SourceSet を Gradle で）",
+            all.gradleOnly(::singleDiffInput),
+            id = { (set, p) -> coverageId(set, p) },
+            prSample = 1,
+        ) { (set, p) ->
+            check(set, p, gradle = true)
         }
     }
 
@@ -264,7 +376,8 @@ class DifferentialDiffTest : DiffSpec({
     ) {
         // 段階 2 の強さ（forNative(M3)）。許容リストは Normalizer の規則として持つ（ADR-023）ので、ここでは足さない
         val h = harness(native = ComparisonPolicy.forNative(DiffMilestone.M3))
-        val inputs = singleProcessorInputs().filter { (set, _) -> set.requiresNative() }
+        // ⭐️ N は同じプロセス内だけなので、Gradle で流す入力（複数 SourceSet）は XD-04・07・08 に任せる
+        val inputs = singleProcessorInputs().filter { (set, _) -> set.requiresNative() }.inProcessOnly(::singleDiffInput)
         acgCheckExhaustive("XD-12 K と N の生成コードが一致（段階 2）", inputs, id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
             val result = h.run(p.toDiffInput(set))
             withClue(result.report()) {
@@ -276,7 +389,9 @@ class DifferentialDiffTest : DiffSpec({
 
     case("XD-13", "Logger 出力（レベル・位置・文言）が K と B で一致する") {
         val h = harness(bridge = ComparisonPolicy(required = setOf(Aspect.Logs)), withNative = false)
-        acgCheckExhaustive("XD-13 Logger 出力が K と B で一致", singleProcessorInputs(), id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
+        acgCheckExhaustive("XD-13 Logger 出力が K と B で一致", singleProcessorInputs().inProcessOnly(::singleDiffInput), id = { (set, p) ->
+            coverageId(set, p)
+        }) { (set, p) ->
             val result = h.run(p.toDiffInput(set))
             withClue(result.report()) {
                 result.requireCompared(EngineKind.B)
@@ -290,7 +405,7 @@ class DifferentialDiffTest : DiffSpec({
         "Logger 出力のレベルと位置が K と N で一致する（文言は努力目標として計測・表示）",
     ) {
         val h = harness(native = ComparisonPolicy(required = setOf(Aspect.LogLevelsAndLocations), measured = setOf(Aspect.Logs)))
-        val inputs = singleProcessorInputs().filter { (set, _) -> set.requiresNative() }
+        val inputs = singleProcessorInputs().filter { (set, _) -> set.requiresNative() }.inProcessOnly(::singleDiffInput)
         acgCheckExhaustive("XD-14 Logger のレベルと位置が K と N で一致", inputs, id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
             val result = h.run(p.toDiffInput(set))
             withClue(result.report()) {
@@ -302,7 +417,9 @@ class DifferentialDiffTest : DiffSpec({
 
     case("XD-15", "ラウンド数と各ラウンドの生成ファイルが K と B で一致する") {
         val h = harness(bridge = ComparisonPolicy(required = setOf(Aspect.Rounds)), withNative = false)
-        acgCheckExhaustive("XD-15 ラウンドが K と B で一致", singleProcessorInputs(), id = { (set, p) -> coverageId(set, p) }) { (set, p) ->
+        acgCheckExhaustive("XD-15 ラウンドが K と B で一致", singleProcessorInputs().inProcessOnly(::singleDiffInput), id = { (set, p) ->
+            coverageId(set, p)
+        }) { (set, p) ->
             val result = h.run(p.toDiffInput(set))
             withClue(result.report()) {
                 result.requireCompared(EngineKind.B)
@@ -326,12 +443,7 @@ class DifferentialDiffTest : DiffSpec({
     ) {
         // KMP に置ける Processor のパターンを commonMain と jvmMain に置く。K は Gradle フィクスチャのランナーで動かす（ADR-023）
         val h = harness(bridge = ComparisonPolicy.forBridge(DiffMilestone.M3), withNative = false)
-        val inputs =
-            singleProcessorInputs()
-                .filter { (set, _) -> set.order.all { it.kmp } }
-                .flatMap { (set, p) ->
-                    listOf(Placement.KMP_COMMON, Placement.KMP_PLATFORM).map { Triple(set.copy(placement = it), p, it) }
-                }
+        val inputs = kmpPlacementInputs()
         acgCheckExhaustive("XD-18 KMP の配置で K と B が一致", inputs, id = { (set, p, _) ->
             coverageId(set, p) + " placement:${set.placement}"
         }) { (set, p, placement) ->

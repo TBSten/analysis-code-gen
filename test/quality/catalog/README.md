@@ -45,6 +45,7 @@ package com.example.app
 | `TAGS` | 自動タグで拾えない次元の値（`dimensions.toml` の `tag_only` の値など） |
 | `ORIGIN` | `own`、または `test:` / `real:` + `<owner/repo>@<コミット>/<パス>` |
 | `STATUS` | `candidate`（未確認）/ `verified`（K で EXPECT どおり）/ `rejected`（K で EXPECT と違った。`NOTE` に理由） |
+| `CONFLICTS` | 任意。同じ組に入れると結果が変わる Processor（例: `koin`）。ランダム層（XD-02）はその組でこのパターンを使わない（ADR-172）。`STATUS` は `PROCESSORS` だけで K に通した結果なので、混ぜた組の成否は保証しない |
 
 `FILE` の値は `<Gradle モジュール>/<ソースセット>/<パス>`、`<ソースセット>/<パス>`、ファイル名だけ、のどれか。モジュールを省くと単一モジュール、ソースセットを省くと `main`。
 

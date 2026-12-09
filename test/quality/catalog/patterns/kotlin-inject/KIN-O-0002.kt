@@ -5,7 +5,8 @@
 // OPTIONS: me.tatarka.inject.enableJavaxAnnotations=true
 // ORIGIN: own
 // STATUS: verified
-// NOTE: オプションが効く入力。false のとき @javax.inject.Inject を注入の目印として読まない
+// CONFLICTS: koin
+// NOTE: オプションが効く入力。false のとき @javax.inject.Inject を注入の目印として読まない。Koin も javax.inject の @Singleton を定義の目印として読むので、abstract な Component に付けると Koin が "Cannot create an instance of an abstract class" で落ちる（同じ組に入れない）
 // FILE: main/com/example/kin/javax/JavaxComponent.kt
 package com.example.kin.javax
 

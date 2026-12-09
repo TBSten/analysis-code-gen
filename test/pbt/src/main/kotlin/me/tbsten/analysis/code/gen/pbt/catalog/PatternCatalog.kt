@@ -35,13 +35,18 @@ public data class CatalogPattern(
     /** test/quality/catalog からの相対パス */
     val path: String,
     val files: List<String>,
+    /**
+     * 同じ組に入れると、その Processor が入力を読んで結果が変わる Processor（`CONFLICTS`、ADR-172）。
+     * K での確認（[status]）は [processors] だけで行うので、混ぜた組で K が通るかは保証しない。
+     */
+    val conflicts: Set<ProcessorId> = emptySet(),
 ) {
     val isError: Boolean get() = expect == Expect.ERROR || expect == Expect.COMPILE_ERROR
 }
 
 /**
  * index.json の読み込み口（ADR-020・ADR-022）。パターン本体のソースは [sources] で読む。
- * 形: `{"schema":1,"shards":24,"patterns":[{id,title,owner,source,processors,expect,expectMessage,options,tags,status,origin,shard,path,files}]}`
+ * 形: `{"schema":1,"shards":24,"patterns":[{id,title,owner,source,processors,[conflicts],expect,expectMessage,options,tags,status,origin,shard,path,files}]}`
  */
 public class PatternCatalog(
     public val patterns: List<CatalogPattern>,
@@ -142,6 +147,7 @@ public class PatternCatalog(
                 shard = (o["shard"] as? JsonPrimitive)?.intOrNull ?: -1,
                 path = str("path"),
                 files = strs("files"),
+                conflicts = strs("conflicts").mapNotNull { ProcessorId.fromCatalogName(it) }.toSet(),
             )
         }
 

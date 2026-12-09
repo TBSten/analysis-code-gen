@@ -14,7 +14,9 @@ import me.tbsten.analysis.code.gen.model.UnitKind
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedArtifactResult
 import org.gradle.api.attributes.Attribute
 import org.gradle.api.file.Directory
 import org.gradle.api.file.FileCollection
@@ -444,6 +446,14 @@ internal class AnalysisCodegenKotlinWiring(
             },
         )
         t.runtimeClasspath.from(runtime.runtime)
+        // ⭐️ AA 一式の jar は座標を入力にし、自前の jar だけ中身を fingerprint する（ADR-173）
+        val runtimeArtifacts = runtime.runtime.incoming.artifacts.resolvedArtifacts
+        t.ownRuntimeClasspath.from(runtimeArtifacts.map { artifacts -> artifacts.filter { it.isOwnArtifact() }.map { it.file } })
+        t.runtimeThirdPartyKey.set(
+            runtimeArtifacts.map { artifacts ->
+                artifacts.filterNot { it.isOwnArtifact() }.map { "${it.id.componentIdentifier.displayName}/${it.file.name}" }.sorted()
+            },
+        )
         // Configuration そのものを lambda に捕まえると Configuration Cache に載らない（上流が cache を有効にしている場合）。ファイルの集まりだけを持つ
         val bridgeFiles = runtime.kspBridgeRuntime.incoming.files
         t.kspBridgeClasspath.from(
@@ -870,3 +880,14 @@ internal class AnalysisCodegenKotlinWiring(
         }
     }
 }
+
+/**
+ * このリポジトリで作る jar か（エンジンなど。ビルドの別プロジェクト、または plugin と同じ group の公開物）。
+ * それ以外（AA・IntelliJ・kotlin-stdlib など）は、座標が同じなら中身も同じ公開済みの jar（ADR-173）。
+ */
+private fun ResolvedArtifactResult.isOwnArtifact(): Boolean =
+    when (val component = id.componentIdentifier) {
+        is ProjectComponentIdentifier -> true
+        is ModuleComponentIdentifier -> component.group == AnalysisCodegenRuntime.GROUP
+        else -> true
+    }

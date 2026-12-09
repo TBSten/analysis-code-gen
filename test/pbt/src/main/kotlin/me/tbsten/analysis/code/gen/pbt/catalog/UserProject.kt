@@ -87,6 +87,12 @@ public data class UserProject(
 public fun CatalogPattern.fits(set: ProcessorSet): Boolean = background || (processors.isNotEmpty() && set.members.containsAll(processors))
 
 /**
+ * ランダム層（K が通ると期待する入力）に使えるか。[fits] に加えて、パターンが `CONFLICTS` に挙げた Processor が組に居ないこと（ADR-172）。
+ * 網羅層（XD-04・06）は K / B / N を比べるだけなので、[fits] のままで混ぜた組でも流す。
+ */
+public fun CatalogPattern.composesWith(set: ProcessorSet): Boolean = fits(set) && conflicts.none { it in set.members }
+
+/**
  * Processor の組に対する入力プロジェクトの Arb（ランダム層）。
  *
  * - 主のパターン 1〜3 個 + 背景コード 0〜2 個
@@ -100,10 +106,10 @@ public fun Arb.Companion.userProject(
     set: ProcessorSet,
     pool: List<CatalogPattern> = catalog.verified,
 ): Arb<UserProject> {
-    val fitting = pool.filter { !it.background && it.fits(set) }
+    val fitting = pool.filter { !it.background && it.composesWith(set) }
     val backgrounds = pool.filter { it.background }
     require(fitting.isNotEmpty()) { "Processor の組 $set に合うパターンが無い（pool ${pool.size} 件）" }
-    return arbitrary(edgecases = userProjectEdgecases(set, pool), shrinker = UserProjectShrinker) { rs ->
+    return arbitrary(edgecases = fitting.map { UserProject.of(it) }, shrinker = UserProjectShrinker) { rs ->
         val r = rs.random
         val primary = List(1 + r.nextInt(3)) { fitting[r.nextInt(fitting.size)] }
         val bg = if (backgrounds.isEmpty()) emptyList() else List(r.nextInt(3)) { backgrounds[r.nextInt(backgrounds.size)] }
