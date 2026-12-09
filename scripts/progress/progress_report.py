@@ -60,8 +60,9 @@ DELIVERABLES: list[tuple[str, list[str]]] = [
     ("解析・コード生成エンジン", [r"ANA", r"INC", r"RND", r"CCH", r"MOD", r"OUT", r"FAIL", r"TRM", r"DET", r"MEM", r"PERF"]),
     ("Gradle plugin", [r"GRD", r"KMP", r"GCC", r"CLI", r"VER"]),
     ("KSP Bridge", [r"BRG", r"BINC", r"BKMP", r"BIN", r"MIX", r"LIC", r"KSPT-[A-Za-z0-9_]+"]),
-    ("既存 Processor 移植 (Bridge)", [r"RW-[A-Z]+-B\d+", r"RW-CMB-0[13]", r"RW-ALL-[A-Z]\d+"]),
-    ("既存 Processor 移植 (Rewrite)", [r"RW-[A-Z]+-N\d+", r"RW-CMB-02"]),
+    ("既存 Processor 移植 (Bridge)", [r"RW-[A-Z]+-B\d+", r"RW-CMB-0[13]", r"RW-ALL-(I1|P1)"]),
+    # RW-ALL-P2 は Native 版（cream・Moshi・Koin）の KSP2 比（ADR-175）。Bridge の RW-ALL-P1 と取り違えない
+    ("既存 Processor 移植 (Rewrite)", [r"RW-[A-Z]+-N\d+", r"RW-CMB-02", r"RW-ALL-P2"]),
     ("E2E テストフレームワーク", [r"TST", r"PBT", r"XD"]),
     ("ドキュメントサイト", [r"DOC"]),
 ]
@@ -96,7 +97,9 @@ PERF_SCOPE: dict[str, dict[str, list[str]]] = {
         "gate": ["PERF-03", "PERF-05", "PERF-06", "PERF-09", "PERF-10"],
     },
     "既存 Processor 移植 (Bridge)": {"ratio": ["RW-ALL-P1"], "gate": ["RW-ALL-P1"]},
-    "既存 Processor 移植 (Rewrite)": {"ratio": [], "gate": ["PERF-09"]},
+    # Native 版の KSP2 比（ADR-175）。PERF-11 は TP-* の Native 版（F-LARGE 1,000 ファイル）、RW-ALL-P2 は cream・Moshi・Koin の Native 版。
+    # PERF-09（Native と Bridge の比）は KSP2 比ではないので gate だけに残す
+    "既存 Processor 移植 (Rewrite)": {"ratio": ["PERF-11", "RW-ALL-P2"], "gate": ["PERF-09", "PERF-11", "RW-ALL-P2"]},
 }
 NO_RATIO_PERF_CAP = 8.0  # KSP2 比を測っていない成果物の性能の上限
 
@@ -212,7 +215,7 @@ def collect_junit(dirs: list[Path]) -> dict[str, str]:
 # PERF-09 のように Native と Bridge を比べる行は KSP2 比ではないので数えない（ADR-128）
 KSP2_BASELINES = ("Ksp2", "K")
 # 成果物の「性能」に数えるケース。Bench に載ったことがあるかどうかではなく、一覧の側で決める（測れていないケースを数えないで済ませない）
-BENCH_KSP2_CASES = ("PERF-01", "PERF-02", "PERF-03", "PERF-04", "PERF-05", "PERF-06", "PERF-07", "PERF-08", "RW-ALL-P1")
+BENCH_KSP2_CASES = ("PERF-01", "PERF-02", "PERF-03", "PERF-04", "PERF-05", "PERF-06", "PERF-07", "PERF-08", "RW-ALL-P1", "PERF-11", "RW-ALL-P2")
 # ケースごとの比は、その比を載せた直近の実行この回数の中央値にする（1 回ぶれても点が揺れない。CI の 3 回の規則と揃える）
 BENCH_WINDOW = 3
 
