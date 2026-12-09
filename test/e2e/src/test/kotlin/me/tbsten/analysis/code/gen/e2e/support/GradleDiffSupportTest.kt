@@ -96,6 +96,27 @@ class GradleDiffSupportTest : FreeSpec({
             "named(\"jvmMain\") { processor(rw.cream.ksp); processor(rw.koin.compiler) }"
     }
 
+    // ADR-172: KSP2 の Processor の順は Gradle の classpath の順で、書いた順にならない（koin と room は room が先）。B は K と同じ順で動かして比べる
+    "K のログから Processor の実行順を読み、B は同じ順で流す" {
+        val log =
+            "i: [ksp] loaded provider(s): [androidx.room.RoomKspProcessor\$Provider, org.koin.compiler.BuilderProcessorProvider]\n" +
+                "i: [ksp] Processor 'x' has not opted in"
+        GradleProcessorOrder.parseKspProviderOrder(log) shouldContainExactly listOf(ProcessorId.ROM, ProcessorId.KOI)
+        GradleProcessorOrder.parseKspProviderOrder("何も無い") shouldContainExactly emptyList()
+
+        val written = listOf(ProcessorId.KOI, ProcessorId.ROM)
+        GradleProcessorOrder.orderFor(written) shouldContainExactly written
+        GradleProcessorOrder.record(written, GradleProcessorOrder.parseKspProviderOrder(log))
+        GradleProcessorOrder.orderFor(written) shouldContainExactly listOf(ProcessorId.ROM, ProcessorId.KOI)
+        // 書いた順が逆の組でも、同じ ID の組なら K の順になる
+        GradleProcessorOrder.orderFor(listOf(ProcessorId.ROM, ProcessorId.KOI)) shouldContainExactly
+            listOf(ProcessorId.ROM, ProcessorId.KOI)
+        // 組が合わない記録は覚えない
+        GradleProcessorOrder.record(listOf(ProcessorId.CRM, ProcessorId.KIN), listOf(ProcessorId.CRM))
+        GradleProcessorOrder.orderFor(listOf(ProcessorId.CRM, ProcessorId.KIN)) shouldContainExactly
+            listOf(ProcessorId.CRM, ProcessorId.KIN)
+    }
+
     "Gradle の出力からコンパイラのエラーと警告を位置つきで集める" {
         val out =
             """
