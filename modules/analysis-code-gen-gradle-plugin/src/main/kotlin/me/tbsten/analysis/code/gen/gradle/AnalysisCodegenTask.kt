@@ -97,9 +97,26 @@ public abstract class AnalysisCodegenTask : DefaultTask() {
     @get:SkipWhenEmpty
     public abstract val processorClasspath: ConfigurableFileCollection
 
-    /** analysis-code-gen-processing-engine と AA 一式（`analysisCodeGenRuntime`）。 */
-    @get:Classpath
+    /**
+     * analysis-code-gen-processing-engine と AA 一式（`analysisCodeGenRuntime`）の全部。Worker のクラスパスに使うだけで、入力には数えない。
+     * 入力は [ownRuntimeClasspath]（自前の jar の中身）と [runtimeThirdPartyKey]（それ以外の座標）に分ける（ADR-173）。
+     */
+    @get:Internal
     public abstract val runtimeClasspath: ConfigurableFileCollection
+
+    /**
+     * [runtimeClasspath] のうち、このリポジトリで作る jar（エンジンなど。座標が同じでも中身が変わりうる）。
+     * AA 一式の約 50 個を毎回 fingerprint していると、何も変わらない no-op でも UP-TO-DATE の判定が重い（PERF-08）。
+     */
+    @get:Classpath
+    public abstract val ownRuntimeClasspath: ConfigurableFileCollection
+
+    /**
+     * [runtimeClasspath] のうち、公開済みの第三者の jar（AA・IntelliJ・kotlin-stdlib など）の `座標/ファイル名` の一覧。
+     * 同じ座標なら中身は同じなので、jar の中身ではなく座標を入力にする。
+     */
+    @get:Input
+    public abstract val runtimeThirdPartyKey: ListProperty<String>
 
     /**
      * KSP Bridge の実行時 JAR。KSP の Processor が [processorClasspath] にあるときだけ中身が入る（ADR-050）。

@@ -162,6 +162,7 @@ public abstract class me/tbsten/analysis/code/gen/gradle/AnalysisCodegenTask : o
 	public abstract fun getMaxRounds ()Lorg/gradle/api/provider/Property;
 	public abstract fun getModelSkeleton ()Lorg/gradle/api/provider/Property;
 	public abstract fun getOptions ()Lorg/gradle/api/provider/MapProperty;
+	public abstract fun getOwnRuntimeClasspath ()Lorg/gradle/api/file/ConfigurableFileCollection;
 	public abstract fun getProcessorArtifacts ()Lorg/gradle/api/provider/ListProperty;
 	public abstract fun getProcessorClasspath ()Lorg/gradle/api/file/ConfigurableFileCollection;
 	public abstract fun getProcessorGraph ()Lorg/gradle/api/provider/Property;
@@ -171,6 +172,7 @@ public abstract class me/tbsten/analysis/code/gen/gradle/AnalysisCodegenTask : o
 	public abstract fun getResourceInputs ()Lorg/gradle/api/file/ConfigurableFileCollection;
 	public abstract fun getResourcesOutputDir ()Lorg/gradle/api/file/DirectoryProperty;
 	public abstract fun getRuntimeClasspath ()Lorg/gradle/api/file/ConfigurableFileCollection;
+	public abstract fun getRuntimeThirdPartyKey ()Lorg/gradle/api/provider/ListProperty;
 	public abstract fun getSources ()Lorg/gradle/api/file/ConfigurableFileCollection;
 	public abstract fun getUnitName ()Lorg/gradle/api/provider/Property;
 	public abstract fun getUnresolvedDeferred ()Lorg/gradle/api/provider/Property;
