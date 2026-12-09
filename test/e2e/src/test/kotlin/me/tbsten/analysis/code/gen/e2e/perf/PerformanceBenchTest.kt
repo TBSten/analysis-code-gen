@@ -6,8 +6,8 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import me.tbsten.analysis.code.gen.e2e.support.BenchSide
 import me.tbsten.analysis.code.gen.e2e.support.MEASURED_RUNS
-import me.tbsten.analysis.code.gen.e2e.support.WARMUP_RUNS
 import me.tbsten.analysis.code.gen.e2e.support.SampleEngine
+import me.tbsten.analysis.code.gen.e2e.support.WARMUP_RUNS
 import me.tbsten.analysis.code.gen.e2e.support.benchRunner
 import me.tbsten.analysis.code.gen.e2e.support.copyFixtureDir
 import me.tbsten.analysis.code.gen.e2e.support.dedicatedDaemon
@@ -115,6 +115,9 @@ private class PerEngine(private val make: () -> File) {
     /** 初めて取り出すときに作り、そのディレクトリ専用の daemon を割り当てる（K と B は別の daemon で動かす）。 */
     operator fun get(engine: SampleEngine): File = values.getOrPut(engine) { make().also(::dedicatedDaemon) }
 }
+
+/** PERF-08 のウォームアップ（片側のビルド回数）。daemon と TestKit が定常状態（床）になるまで約 140 ビルドかかるので余裕を持たせる（ADR-175）。 */
+private const val PERF08_WARMUP_RUNS = 200
 
 class PerformanceBenchTest : BenchSpec({
     case("PERF-01", "Cold start（プロセス・ClassLoader・AA 環境の初期化）が KSP2 以下") {
@@ -257,21 +260,20 @@ class PerformanceBenchTest : BenchSpec({
     }
 
     case("PERF-08", "no-op ビルドのオーバーヘッドが KSP2 以下") {
-        // EXPERIMENT（commit しない）: warmup 3 と 40 を交互に 4 回ずつ
         val dirs = PerEngine { copyFixtureDir("jvm") }
-        val fails = mutableListOf<Throwable>()
-        for (w in listOf(100, 100, 100, 100, 100, 100)) {
-            runCatching {
-                bridgeShouldNotBeSlowerThanKsp2("PERF-08", runs = w, blockRuns = 5, warmup = 200) { engine ->
-                    BenchSide(
-                        "F-JVM no-op n$w/$engine",
-                        prepare = { benchRunner(dirs[engine], engine, "clean", "acgCodegen").build() },
-                    ) {
-                        val result = benchRunner(dirs[engine], engine, "acgCodegen").build()
-                        result.output shouldContain "UP-TO-DATE"
-                    }
-                }
-            }.onFailure { fails += it }
+        // ⭐️ no-op は 1 回が 50ms 前後で、別の daemon に移った直後の 1 回が約 +120ms 遅い（ADR-160）。ブロックで流して移った直後を数えない
+        // ⭐️ 計測は定常状態（床）だけにする（ADR-175）: 最初の約 140 ビルドは床より約 20% 遅く、60 サンプルだと中央値がそこに乗って B と K の 0.5ms 差で 1.0 を超える
+        bridgeShouldNotBeSlowerThanKsp2("PERF-08", runs = 100, blockRuns = 5, warmup = PERF08_WARMUP_RUNS) { engine ->
+            BenchSide(
+                "F-JVM no-op/$engine",
+                prepare = { benchRunner(dirs[engine], engine, "clean", "acgCodegen").build() },
+                // 計測のあとで、no-op ビルドの内訳を gradle-ops.txt に残す（B と K のどちらが何に時間を使っているか見る。判定には使わない）
+                finish = { repeat(3) { traceGradleOperations("no-op/$engine #$it", benchRunner(dirs[engine], engine, "acgCodegen")) } },
+            ) {
+                val result = benchRunner(dirs[engine], engine, "acgCodegen").build()
+                // 何も変えていないので、生成タスクは UP-TO-DATE のはず
+                result.output shouldContain "UP-TO-DATE"
+            }
         }
     }
 
