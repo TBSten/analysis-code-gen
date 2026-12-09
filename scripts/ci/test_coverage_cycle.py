@@ -104,6 +104,41 @@ class CycleTest(unittest.TestCase):
                     record(root, v, 130 if s == 7 else 5, s)
             self.assertEqual(c.pick_next(root, ["2.4.0"], 24, 120, NOW, 1), [("2.4.0", [7])])
 
+    def test_needs_are_picked_first_in_their_order_and_complete_requires_empty_needs(self):
+        # ADR-176: 区画の記録が 24 そろっても、足りないラベルがあれば未完。次はそのラベルを出せる区画から回す
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            for v in VERSIONS:
+                for s in range(24):
+                    record(root, v, 10 + s, s)  # 区画 23 がいちばん古い
+            needs = {"2.4.0": [], "2.4.21": [6, 2]}
+            self.assertEqual(c.pick_next(root, VERSIONS, 24, 120, NOW, 2, needs), [("2.4.21", [6, 2])])
+            # needs が 1 区画なら、2 つ目は同じ版でいちばん古い区画
+            self.assertEqual(c.pick_next(root, VERSIONS, 24, 120, NOW, 2, {"2.4.0": [5]}), [("2.4.0", [5, 23])])
+            # needs が無ければ今までどおり
+            self.assertEqual(c.pick_next(root, VERSIONS, 24, 120, NOW, 2, None), [("2.4.0", [23, 22])])
+            complete, lines = c.report(root, VERSIONS, 24, 120, NOW, needs)
+            self.assertFalse(complete)
+            self.assertTrue(any(l.startswith("2.4.21: 区画はそろったが、足りないラベルがある") for l in lines))
+            self.assertIn("2.4.0: 一巡した（24/24）", lines)
+            self.assertTrue(c.report(root, VERSIONS, 24, 120, NOW, {"2.4.0": [], "2.4.21": []}, require_needs=True)[0])
+
+    def test_missing_needs_file_is_unknown_not_empty(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            for v in VERSIONS:
+                for s in range(24):
+                    record(root, v, 1, s)
+            self.assertIsNone(c.read_needs(root))
+            self.assertTrue(c.report(root, VERSIONS, 24, 120, NOW, None)[0])  # 記録だけで判定（今までどおり）
+            self.assertFalse(c.report(root, VERSIONS, 24, 120, NOW, None, require_needs=True)[0])  # 毎時の job では未完にする
+            (root / c.NEEDS_FILE).write_text('{"2.4.0":[6],"2.4.21":[]}\n')
+            self.assertEqual(c.read_needs(root), {"2.4.0": [6], "2.4.21": []})
+            # 記録のディレクトリではないファイルがあっても、記録の整理や名前の直しは壊れない
+            self.assertEqual(c.migrate(root), [])
+            self.assertEqual(c.prune(root, 120, NOW), [])
+            self.assertTrue((root / c.NEEDS_FILE).is_file())
+
     def test_migrate_renames_old_names_to_midnight(self):
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)

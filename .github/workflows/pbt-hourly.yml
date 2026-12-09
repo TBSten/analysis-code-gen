@@ -299,6 +299,28 @@ jobs:
           # 同じ（版, 区画）のもっと新しい記録がある記録と、窓（版の数 × 24 時間）より 24 時間以上古い記録を、名前の時刻で消す。
           # branch から取り出したファイルの mtime は今なので -mtime では消えない（ADR-142・158）
           python3 scripts/ci/coverage_cycle.py .pbt-state/coverage --prune
+      - name: Keep XD results before the XD-11 run
+        # 次の XD-11 の Gradle 実行がテスト結果（JUnit XML）を作り直すので、先に網羅層・ランダム層の結果を取っておく。進捗レポートの材料（kind=pbt）が両方を読む
+        if: success()
+        run: |
+          mkdir -p build/xd-main-results
+          find . -path '*/build/test-results/test/*.xml' -not -path './build/xd-main-results/*' -exec cp {} build/xd-main-results/ \;
+      - name: Work out which labels XD-11 still lacks
+        # 記録を足したあとに、版ごとに「窓の中でまだ出ていないラベル」と、それを出せる網羅層の区画を求めて .pbt-state/coverage/xd11-needs.json に書く（ADR-176）。
+        # 区画の記録が「そろっている」だけでは、入力が変わる前の古いコードの記録がラベルを持たないまま「一巡した」と数えられ、XD-11 が落ちた（2026-12-09）。
+        # 次の回の区画選び（--next）はこの区画を先に回し、下の「一巡したか」はこれが空であることを要る。ファイルは記録と一緒に pbt-coverage へ持ち回る
+        if: success()
+        env:
+          # 下の「一巡したか」の --margin-hours と同じ（窓を 1 時間狭めて数える）
+          XD_COVERAGE_MARGIN_HOURS: "1"
+          ACG_MAVEN_MIRROR: ${{ env.MAVEN_MIRROR }}
+        run: |
+          # 前の回のファイルを当てにしない（このテストが落ちたときは、ファイルが無い = 「足りないラベルが分からない」= 一巡していない扱いにする）
+          rm -f .pbt-state/coverage/xd11-needs.json
+          ./gradlew :e2e-tests:test --tests '*XdCoverageNeedsTest*' --console=plain \
+            -Pacg.hourly=true -Pacg.kotlin=${{ steps.plan.outputs.kotlin }} -Pacg.mavenMirror="$MAVEN_MIRROR"
+          echo "XD-11 に足りないラベルを出す区画（版 → 区画）:"
+          cat .pbt-state/coverage/xd11-needs.json
       - name: Save coverage to branch pbt-coverage
         # 履歴は要らないので、毎回 1 コミットだけの orphan で作り直して force push する（concurrency で直列なので競合しない）。失敗しても記録が増えないだけなので retry は 3 回まで
         if: success()
@@ -321,19 +343,13 @@ jobs:
             sleep $((i * 10))
           done
           echo "::warning::pbt-coverage への push に失敗した。この回の記録は残らない"
-      - name: Keep XD results before the XD-11 run
-        # 次の XD-11 の Gradle 実行がテスト結果（JUnit XML）を作り直すので、先に網羅層・ランダム層の結果を取っておく。進捗レポートの材料（kind=pbt）が両方を読む
-        if: success()
-        run: |
-          mkdir -p build/xd-main-results
-          find . -path '*/build/test-results/test/*.xml' -not -path './build/xd-main-results/*' -exec cp {} build/xd-main-results/ \;
       - name: Is the coverage cycle complete
         id: cycle
         if: success()
         run: |
-          # 一巡 = どの版にも、窓（版の数 × 24 時間）の中に 24 区画ぶんの記録がそろった（ADR-055・158）。それまで XD-11 は「足りない」のが当たり前なので流さない。
+          # 一巡 = どの版にも、窓（版の数 × 24 時間）の中に 24 区画ぶんの記録がそろい、XD-11 が見るラベルに足りないものが無い（ADR-055・158・176）。それまで XD-11 は「足りない」のが当たり前なので流さない。
           # 判定から XD-11 が数えるまでに時が進んでも窓の端の記録を当てにしないよう、窓を 1 時間狭めて判定する
-          python3 scripts/ci/coverage_cycle.py .pbt-state/coverage --margin-hours 1 | tee "$RUNNER_TEMP/cycle.txt"
+          python3 scripts/ci/coverage_cycle.py .pbt-state/coverage --margin-hours 1 --require-needs | tee "$RUNNER_TEMP/cycle.txt"
           echo "complete=$(grep -q '^complete$' "$RUNNER_TEMP/cycle.txt" && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - name: XD-11 coverage check
         if: success() && steps.cycle.outputs.complete == 'true'
