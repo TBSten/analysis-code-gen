@@ -87,6 +87,10 @@ tasks.withType<Test>().configureEach {
         inputs.property("acg.pendingShard", it)
         systemProperty("acg.pendingShard", it)
     }
+    if (runHourly.get().toBoolean()) {
+        // 毎時のケース（XD-11 と、その補助）は .pbt-state/coverage（入力に数えない状態）を読み書きするので、入力が同じでも毎回流す
+        outputs.upToDateWhen { false }
+    }
     if (runPending.get().toBoolean()) {
         // 夜間の強制実行は毎回中身を流す（保留ケースの結果はテスト結果のキャッシュに載せない）。
         // どのケースで時間がかかったかをログで追えるよう、始まり・終わりも出す（ADR-057）

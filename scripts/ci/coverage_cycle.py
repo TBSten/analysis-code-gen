@@ -5,11 +5,17 @@
     coverage_cycle.py <...> --next [--count 2]     # 次に回す「<版> <区画>[,<区画>]」を 1 行で出す
     coverage_cycle.py <...> --migrate              # 古い名前（<yyyyMMdd><区画>）の記録を新しい名前に直す
     coverage_cycle.py <...> --prune                # 同じ（版, 区画）の古い記録と、窓より十分古い記録を消す
+    coverage_cycle.py <...> --require-needs        # 一巡したか。xd11-needs.json（足りないラベルを出す区画）が無い・空でないときも未完とする
 
 記録は `<dir>/<Kotlin の版>/<UTC の yyyyMMddHH>-s<区画>[.<区画>]/*.tsv`。名前の日時は記録した（実行を始めた）時刻、区画は
 その回が網羅層で回した区画（1 回で 2 区画回すので `s03.14` のように並べる。ADR-158）。区画は時刻と無関係に選ぶ（ADR-142）。
 XD-11 は「直近 `window-hours`（= 版の数 × 24）時間の記録」だけを数えるので、ここでも同じ窓で「一巡した」を判定する。
 一巡 = どの版にも、窓の中に記録のある区画が 24 そろった。版の一覧は `scripts/kotlin-versions.py matrix full`。
+
+区画の記録が「そろっている」だけでは、入力が変わる前の古いコードの記録（いまの ID を出していない）も数えてしまい、XD-11 が見るラベルが
+足りないまま「一巡した」になる（2026-12-09）。そこで、毎時の job が記録を足したあとに Kotlin の補助テスト（XdCoverageNeedsTest）で
+「窓の中でまだ出ていないラベル」を求め、それを出せる区画を `<dir>/xd11-needs.json`（`{"<版>": [区画, ...]}`、先頭ほど優先）に書く。
+`--next` はその区画を先に選び、一巡の判定（`--require-needs`）は「足りないラベルが無い」ことも要る（ADR-176）。
 """
 import argparse
 import datetime as dt
@@ -23,6 +29,9 @@ from pathlib import Path
 RECORD = re.compile(r"^(\d{10})-s(\d{2}(?:\.\d{2})*)$")
 # ADR-142〜157 の名前: UTC の yyyyMMdd + 区画 2 桁（時刻は日付までしか分からない）
 LEGACY = re.compile(r"^(\d{8})(\d{2})$")
+
+# 足りないラベルを出す区画の記録（Kotlin の XdCoverageNeedsTest が書く）。coverage の直下に置くので、記録と一緒に branch pbt-coverage へ持ち回る
+NEEDS_FILE = "xd11-needs.json"
 
 DEFAULT_WINDOW_HOURS = 120
 # 窓より十分古い記録だけを消す（窓の端で XD-11 が数える記録を消さない余裕）
@@ -83,7 +92,32 @@ def latest_by_shard(version_dir: Path, window_hours: int, now_h: int) -> dict:
     return latest
 
 
-def report(coverage: Path, versions: list, shards: int, window_hours: int, now_h: int) -> tuple:
+def read_needs(coverage: Path):
+    """版 → 足りないラベルを出す区画（先頭ほど優先）。ファイルが無い・読めないときは None（「分からない」。空とは違う）。"""
+    f = coverage / NEEDS_FILE
+    try:
+        data = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    return {str(v): [int(s) for s in shards] for v, shards in data.items()}
+
+
+def report(
+    coverage: Path,
+    versions: list,
+    shards: int,
+    window_hours: int,
+    now_h: int,
+    needs=None,
+    require_needs: bool = False,
+) -> tuple:
+    """(一巡したか, 版ごとの 1 行の説明)。
+
+    区画の記録が窓の中に 24 そろうことに加えて、needs（版 → 足りないラベルを出す区画）が空であることを `require_needs` のとき要る。
+    needs が None（ファイルが無い）なら、`require_needs` のときは未完、そうでなければ区画の記録だけで判定する。
+    """
     lines = []
     complete = True
     for v in versions:
@@ -92,28 +126,46 @@ def report(coverage: Path, versions: list, shards: int, window_hours: int, now_h
         if missing > 0:
             complete = False
             lines.append(f"{v}: あと {missing} 区画（{shards - missing}/{shards}）")
+        elif needs is not None and needs.get(v):
+            complete = False
+            lines.append(f"{v}: 区画はそろったが、足りないラベルがある（出せる区画 {','.join(str(s) for s in needs[v])} を回し直す）")
+        elif needs is None and require_needs:
+            complete = False
+            lines.append(f"{v}: 区画はそろったが、足りないラベルの記録（{NEEDS_FILE}）が無い")
         else:
             lines.append(f"{v}: 一巡した（{shards}/{shards}）")
     return complete, lines
 
 
-def pick_next(coverage: Path, versions: list, shards: int, window_hours: int, now_h: int, count: int = 1) -> list:
-    """次に回す [(版, [区画, ...])]。記録の無い（窓の外を含む）組を先に、次に窓の中でいちばん古い組から選ぶ。
+def pick_next(
+    coverage: Path,
+    versions: list,
+    shards: int,
+    window_hours: int,
+    now_h: int,
+    count: int = 1,
+    needs=None,
+) -> list:
+    """次に回す [(版, [区画, ...])]。足りないラベルを出す組（needs）を先に、次に記録の無い（窓の外を含む）組、次に窓の中でいちばん古い組から選ぶ。
 
     1 回の実行は 1 つの Kotlin の版しか回せないので、いちばん先の組の版に決め、同じ版の中で次に古い組を足す（合計 count 区画）。
     記録の無い組どうし・同じ時刻の組どうしは、区画の小さい順、版は一覧の順。
     """
     order = {v: i for i, v in enumerate(versions)}
+    needs = needs or {}
     ranked = []
     for v in versions:
         have = latest_by_shard(coverage / v, window_hours, now_h)
+        needed = [s for s in needs.get(v, []) if 0 <= s < shards]
         for s in range(shards):
-            ranked.append((have.get(s, -1), s, order[v], v))
+            # needs の先頭ほど優先（needs に無い組は同じ重さ 1 で、記録の古さ以下の順に並ぶ）
+            priority = (0, needed.index(s)) if s in needed else (1, 0)
+            ranked.append((priority, have.get(s, -1), s, order[v], v))
     ranked.sort()
     if not ranked:
         return []
-    version = ranked[0][3]
-    picked = [s for _, s, _, v in ranked if v == version][:count]
+    version = ranked[0][4]
+    picked = [s for _, _, s, _, v in ranked if v == version][:count]
     return [(version, picked)]
 
 
@@ -185,6 +237,11 @@ def main(argv=None) -> int:
     ap.add_argument("--next", action="store_true", help="次に回す「<版> <区画>[,<区画>]」を 1 行で出す")
     ap.add_argument("--migrate", action="store_true", help="古い名前の記録を新しい名前に直す")
     ap.add_argument("--prune", action="store_true", help="置き換わった記録と古すぎる記録を消す")
+    ap.add_argument(
+        "--require-needs",
+        action="store_true",
+        help=f"一巡の判定で、足りないラベルの記録（{NEEDS_FILE}）が無い・空でないときも未完とする",
+    )
     args = ap.parse_args(argv)
     if args.migrate:
         for line in migrate(args.coverage):
@@ -198,10 +255,13 @@ def main(argv=None) -> int:
             print(f"消した: {line}")
         return 0
     if args.next:
-        for version, shards in pick_next(args.coverage, versions, args.shards, window, now_h, args.count):
+        needs = read_needs(args.coverage)
+        for version, shards in pick_next(args.coverage, versions, args.shards, window, now_h, args.count, needs):
             print(f"{version} {','.join(str(s) for s in shards)}")
         return 0
-    complete, lines = report(args.coverage, versions, args.shards, window, now_h)
+    complete, lines = report(
+        args.coverage, versions, args.shards, window, now_h, read_needs(args.coverage), require_needs=args.require_needs
+    )
     print("\n".join(lines))
     print("complete" if complete else "incomplete")
     return 0
