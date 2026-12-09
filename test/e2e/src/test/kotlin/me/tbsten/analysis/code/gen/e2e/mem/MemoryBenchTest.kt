@@ -26,6 +26,10 @@ private fun dumpArguments(engine: SampleEngine): List<String> =
         ?.trim()
         ?.let { listOf("-Pacg.heap.dump=$it/mem03-${engine.name}.hprof") } ?: emptyList()
 
+// MEM-03 の daemon に K・B 同じに付ける。G1 は若い世代の大きさを GC の所要時間から自動で決めるので、何も付けないとピークが
+// 200〜450MB の幅で運に左右される。固定すると「ピーク ≒ 古い世代の最大 + 200MB」になり、生存量の差がそのまま出る（ADR-170）
+private const val YOUNG_GEN_FIXED = "-Xmn200m"
+
 class MemoryBenchTest : BenchSpec({
     case("MEM-02", "同じ Gradle daemon で 20 回続けてビルドしても、ヒープが増え続けない") {
         val dir = copyFixtureDir("jvm")
@@ -48,7 +52,8 @@ class MemoryBenchTest : BenchSpec({
 
         // ピーク（最小の回）と、そのビルドの GC 後の使用量（持ち越しているもの）。内訳は build/acg/bench/mem03-<engine>.txt に残す
         fun peak(engine: SampleEngine): Pair<Long, Long> {
-            stopDaemons(dir)
+            // ⭐️ 若い世代を固定し、K と B で同じ条件にする（ピークを G1 の自動調整の運でなく生存量で決める）
+            stopDaemons(dir, YOUNG_GEN_FIXED)
             benchRunner(dir, engine, "clean").build()
             // ⭐️ 内訳（クラス別）は ForceGC を伴うので、ピークを測る 3 回には付けず、測り終えたあとの 1 回だけに付ける
             val runs =
