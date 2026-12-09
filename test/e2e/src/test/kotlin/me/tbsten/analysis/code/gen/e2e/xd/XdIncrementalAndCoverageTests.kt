@@ -18,10 +18,7 @@ import me.tbsten.analysis.code.gen.pbt.processor.ProcessorId
 import me.tbsten.analysis.code.gen.pbt.processor.ProcessorSet
 import me.tbsten.analysis.code.gen.pbt.run.acgCheckAll
 import me.tbsten.analysis.code.gen.pbt.source.render
-import me.tbsten.analysis.code.gen.testfoundation.Milestone
 import me.tbsten.analysis.code.gen.testfoundation.PbtSpec
-import me.tbsten.analysis.code.gen.testfoundation.PendingCase
-import me.tbsten.analysis.code.gen.testfoundation.PendingReason
 import me.tbsten.analysis.code.gen.testfoundation.UnitSpec
 import me.tbsten.analysis.code.gen.testing.CodegenTestSpec
 import me.tbsten.analysis.code.gen.testing.TestEngine
@@ -124,7 +121,6 @@ class XdCoverageTest : UnitSpec({
     case(
         "XD-11",
         "Kotlin の版ごとに、その版の一巡（版の数 × 24 時間）の定期実行で、カタログのパターン・オプション値・オプション値の組・Processor のペアの網羅率がすべて 100%",
-        pending = PendingCase(Milestone.M2, PendingReason.Adr(99)),
         // ⭐️ 毎時の xd job（-Pacg.hourly=true）だけが流す。PR の CI には 24 時間ぶんの記録が無い（ADR-126）
         hourly = true,
     ) {

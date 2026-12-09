@@ -293,7 +293,7 @@ XD-07,D,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.xd.DifferentialDiffTest
 XD-08,D,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.xd.DifferentialDiffTest
 XD-09,P,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.xd.XdIncrementalPbtTest
 XD-10,P,M2,enabled,,1,me.tbsten.analysis.code.gen.enginetests.xd.XdStage1IncrementalPbtTest
-XD-11,U,M2,pending,ADR-099,1,me.tbsten.analysis.code.gen.e2e.xd.XdCoverageTest
+XD-11,U,M2,enabled,,1,me.tbsten.analysis.code.gen.e2e.xd.XdCoverageTest
 XD-12,D,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.xd.DifferentialDiffTest
 XD-13,D,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.xd.DifferentialDiffTest
 XD-14,D,M3,enabled,,1,me.tbsten.analysis.code.gen.e2e.xd.DifferentialDiffTest
