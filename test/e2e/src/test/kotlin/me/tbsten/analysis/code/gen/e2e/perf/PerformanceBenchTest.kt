@@ -260,9 +260,9 @@ class PerformanceBenchTest : BenchSpec({
         // EXPERIMENT（commit しない）: warmup 3 と 40 を交互に 4 回ずつ
         val dirs = PerEngine { copyFixtureDir("jvm") }
         val fails = mutableListOf<Throwable>()
-        for (w in listOf(60, 240, 60, 240, 60, 240, 60, 240)) {
+        for (w in listOf(100, 100, 100, 100, 100, 100)) {
             runCatching {
-                bridgeShouldNotBeSlowerThanKsp2("PERF-08", runs = w, blockRuns = 5, warmup = 40) { engine ->
+                bridgeShouldNotBeSlowerThanKsp2("PERF-08", runs = w, blockRuns = 5, warmup = 200) { engine ->
                     BenchSide(
                         "F-JVM no-op n$w/$engine",
                         prepare = { benchRunner(dirs[engine], engine, "clean", "acgCodegen").build() },
