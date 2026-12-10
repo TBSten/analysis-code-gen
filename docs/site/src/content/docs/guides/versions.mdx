@@ -14,11 +14,12 @@ analysisCodeGen は Kotlin 2.4.0 以降の stable と、最新のプレリリー
 
 Processor が使う Analysis API（AA）は、プロジェクトの Kotlin Gradle Plugin と同じ版です。
 
-```kotlin title="versions-app/build.gradle.kts"
+```kotlin title="build.gradle.kts"
 plugins {
-    // 利用者の Kotlin。analysisCodeGen は同じ版の Analysis API を読み込む
-    kotlin("jvm") version "2.4.21"
-    id("me.tbsten.analysis.code.gen") version "0.1.0"
+    // 利用者の Kotlin。analysisCodeGen は同じ版の Analysis API を読み込む。複数モジュールでは版をルートで 1 回だけ指定する
+    kotlin("jvm") version "2.5.0" apply false
+    kotlin("multiplatform") version "2.5.0" apply false
+    id("me.tbsten.analysis.code.gen") version "0.1.0" apply false
 }
 ```
 

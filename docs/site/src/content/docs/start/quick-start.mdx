@@ -97,12 +97,22 @@ Processor のモジュールは `analysis-code-gen-processor-api` に `compileOn
 
 ## アプリに適用する
 
-アプリ側で Gradle plugin を適用し、`analysisCodeGen` の依存に Processor を足します。
+plugin の版は、ルートの `build.gradle.kts` に 1 回だけ書きます。
+
+```kotlin title="build.gradle.kts"
+plugins {
+    // 複数モジュールでは、plugin の版をルートで 1 回だけ指定し、各モジュールでは版を書かずに適用する
+    kotlin("jvm") version "2.5.0" apply false
+    id("me.tbsten.analysis.code.gen") version "0.1.0" apply false
+}
+```
+
+アプリ側では、その plugin を版なしで適用し、`analysisCodeGen` の依存に Processor を足します。
 
 ```kotlin title="app/build.gradle.kts"
 plugins {
-    kotlin("jvm") version "2.4.21"
-    id("me.tbsten.analysis.code.gen") version "0.1.0"
+    kotlin("jvm")
+    id("me.tbsten.analysis.code.gen")
     application
 }
 

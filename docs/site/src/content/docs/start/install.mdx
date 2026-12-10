@@ -36,12 +36,23 @@ AA は利用者の Kotlin と同じ版を、実行時にここから取ります
 
 ## plugin を適用する
 
-Kotlin の plugin と一緒に `me.tbsten.analysis.code.gen` を適用し、`analysisCodeGen` の依存に Processor を足します。
+複数モジュールのビルドでは、plugin の版をルートの `build.gradle.kts` に 1 回だけ書きます。
+
+```kotlin title="build.gradle.kts"
+plugins {
+    // 複数モジュールでは、plugin の版をルートで 1 回だけ指定し、各モジュールでは版を書かずに適用する
+    kotlin("jvm") version "2.5.0" apply false
+    kotlin("multiplatform") version "2.5.0" apply false
+    id("me.tbsten.analysis.code.gen") version "0.1.0" apply false
+}
+```
+
+各モジュールでは、Kotlin の plugin と一緒に `me.tbsten.analysis.code.gen` を版なしで適用し、`analysisCodeGen` の依存に Processor を足します。
 
 ```kotlin title="jvm-app/build.gradle.kts"
 plugins {
-    kotlin("jvm") version "2.4.21"
-    id("me.tbsten.analysis.code.gen") version "0.1.0"
+    kotlin("jvm")
+    id("me.tbsten.analysis.code.gen")
 }
 
 dependencies {
@@ -78,8 +89,8 @@ KSP の Processor があれば、KSP Bridge が自動で有効になります。
 
 ```kotlin title="bridge-app/build.gradle.kts"
 plugins {
-    kotlin("jvm") version "2.4.21"
-    id("me.tbsten.analysis.code.gen") version "0.1.0"
+    kotlin("jvm")
+    id("me.tbsten.analysis.code.gen")
 }
 
 dependencies {
@@ -96,7 +107,7 @@ Processor を作るモジュールは、`analysis-code-gen-processor-api` に `c
 
 ```kotlin title="hello-processor/build.gradle.kts"
 plugins {
-    kotlin("jvm") version "2.4.21"
+    kotlin("jvm")
 }
 
 dependencies {
