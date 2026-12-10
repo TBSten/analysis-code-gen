@@ -76,6 +76,30 @@ private fun kotlinVersionsScript(
 private fun copyOfKotlinVersions(): File =
     Files.createTempFile("kotlin-versions", ".txt").toFile().apply { writeText(repoRoot.resolve("gradle/kotlin-versions.txt").readText()) }
 
+/** stable になって一覧から外れたプレリリースのうち、VER-06 が診断を試す版。KGP の公開版として残っている。 */
+private const val RETIRED_PRERELEASE = "2.5.0-RC2"
+
+private fun versionTriple(version: String): List<Int> = version.substringBefore('-').split('.').map { it.toInt() }
+
+private fun isOlder(
+    a: List<Int>,
+    b: List<Int>,
+): Boolean = a.zip(b).firstOrNull { (x, y) -> x != y }?.let { (x, y) -> x < y } ?: false
+
+/** [stable] の 1 つ前の一覧: [stable] より古い baseline・stable に、プレリリースの [prerelease] を足した形。 */
+private fun versionListBeforeStable(
+    stable: String,
+    prerelease: String,
+): String {
+    val older =
+        kotlinVersions
+            .filter { it.role != "prerelease" && isOlder(versionTriple(it.version), versionTriple(stable)) }
+    val latest = older.last().version
+    val rows =
+        older.map { Triple(it.version, it.role, it.version == "2.4.0" || it.version == latest) } + Triple(prerelease, "prerelease", false)
+    return rows.joinToString("\n", postfix = "\n") { (v, r, p) -> "$v $r" + if (p) " pr" else "" }
+}
+
 class VersionCompatibilityE2ETest : E2ESpec({
     case(
         "VER-01",
@@ -112,15 +136,24 @@ class VersionCompatibilityE2ETest : E2ESpec({
         "VER-06",
         "プレリリースが stable になったら、プレリリース枠が次の最新に移り、古いプレリリースには対応外の診断が出る",
     ) {
-        val prerelease = kotlinVersions.single { it.role == "prerelease" }.version
+        // 一覧にプレリリースの行があるときは、それがいつか stable になる場面を試す。stable が出た直後で枠が空いているときは、
+        // 最後に実際に起きた 2.5.0-RC2 → 2.5.0（ADR-177）の「前」の一覧を作って同じ場面を試す
+        val listedPrerelease = kotlinVersions.singleOrNull { it.role == "prerelease" }?.version
+        val prerelease = listedPrerelease ?: RETIRED_PRERELEASE
         val stable = prerelease.substringBefore('-')
         // 一覧の更新: プレリリースの stable 版を足すと、プレリリースの行が消える（次のプレリリースは出たときに足す）
         val list = copyOfKotlinVersions()
+        if (listedPrerelease == null) {
+            kotlinVersions.map { it.version } shouldNotContain prerelease
+            list.writeText(versionListBeforeStable(stable, prerelease))
+        }
         kotlinVersionsScript(list, "add", stable) shouldBe 0
         val updated = readVersionList(list)
         updated.map { it.version } shouldContain stable
         updated.map { it.version } shouldNotContain prerelease
         updated.single { it.version == stable }.pr shouldBe true
+        // 枠が空いているときは、本物の一覧がすでに stable 後の形。plugin に埋め込むのはそちらにする（後の stable が足されても診断の一覧が合う）
+        val published = if (listedPrerelease == null) copyOfKotlinVersions() else list
         // 古いプレリリース（一覧から外れた版）でビルドすると対応外の診断が出る。plugin は一覧を埋め込むので、
         // 一覧を書き換えた版の plugin を publishFixtureDeps し直してから流す。公開先は共有の build/fixture-repo ではなく専用の場所にする
         // （共有のものを書き換えると、同じ plugin を使う他のケース（VER-05 など）が一覧の違う plugin で動いてしまう）
@@ -134,7 +167,7 @@ class VersionCompatibilityE2ETest : E2ESpec({
                 .withArguments(
                     listOf(
                         "publishFixtureDeps",
-                        "-Pacg.kotlinVersionsFile=${list.absolutePath}",
+                        "-Pacg.kotlinVersionsFile=${published.absolutePath}",
                         "-Pacg.fixture.publishRepo=${repo.absolutePath}",
                     ) + E2EEnvironment.repoBuildArgs,
                 ).forwardOutput()
