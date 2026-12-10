@@ -1,6 +1,6 @@
 // 移行前: 本家の kotlin-compile-testing（kctfork）で KSP の Processor をテストする
 plugins {
-    kotlin("jvm") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
 }
 
 dependencies {

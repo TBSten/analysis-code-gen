@@ -40,7 +40,7 @@ Kotlin の plugin と一緒に `me.tbsten.analysis.code.gen` を適用し、`ana
 
 ```kotlin title="jvm-app/build.gradle.kts"
 plugins {
-    kotlin("jvm") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
     id("me.tbsten.analysis.code.gen") version "0.1.0"
 }
 
@@ -78,7 +78,7 @@ KSP の Processor があれば、KSP Bridge が自動で有効になります。
 
 ```kotlin title="bridge-app/build.gradle.kts"
 plugins {
-    kotlin("jvm") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
     id("me.tbsten.analysis.code.gen") version "0.1.0"
 }
 
@@ -96,7 +96,7 @@ Processor を作るモジュールは、`analysis-code-gen-processor-api` に `c
 
 ```kotlin title="hello-processor/build.gradle.kts"
 plugins {
-    kotlin("jvm") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
 }
 
 dependencies {

@@ -1,6 +1,6 @@
 // 移行前: 公式 KSP2 で koin を動かす
 plugins {
-    kotlin("jvm") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
     id("com.google.devtools.ksp") version "2.3.15"
 }
 

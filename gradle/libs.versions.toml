@@ -1,6 +1,6 @@
 [versions]
-# Kotlin: 最新 stable。対応範囲（2.4.0 以降の全 stable + 最新プレリリース）の切り替えは ADR-011 で決める
-kotlin = "2.4.21"
+# Kotlin: 最新 stable（2.5.0。ADR-177）。対応範囲（2.4.0 以降の全 stable + 最新プレリリース）の切り替えは ADR-011 で決める
+kotlin = "2.5.0"
 ksp = "2.3.15"
 kotest = "6.2.7"
 ktlint-gradle = "14.2.0"

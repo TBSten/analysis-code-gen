@@ -1,5 +1,5 @@
 plugins {
-    kotlin("multiplatform") version "2.4.21"
+    kotlin("multiplatform") version "2.5.0"
     id("me.tbsten.analysis.code.gen") version "0.1.0"
 }
 
