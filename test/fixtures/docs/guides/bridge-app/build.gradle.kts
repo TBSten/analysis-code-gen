@@ -1,7 +1,7 @@
 import me.tbsten.analysis.code.gen.gradle.KspProcessingMode
 
 plugins {
-    kotlin("jvm") version "2.5.0"
+    kotlin("jvm") version "2.4.21"
     // plugin は 1 つ。KSP の Processor があれば Bridge が自動で有効になる
     id("me.tbsten.analysis.code.gen") version "0.1.0"
 }
