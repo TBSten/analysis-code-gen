@@ -41,3 +41,8 @@ flowchart LR
 | 2.4.0 未満 | エラーで止め、互換表を案内 |
 | 試した最新より新しい | 警告 1 回、最も近い compat 実装で続行 |
 | 同じ版の AA が無い | `analysisApiVersion` の指定を促して止める |
+
+## コンパイル用の AA は 2.4.21 のまま（ADR-177）
+
+- エンジン・Bridge のコンパイル用 AA（`analysis-api`）は 2.4.21。2.5.0 の AA は API が変わっており（`perfManager`・`mapToJvmTypeDescriptor`・`contextParameters`・`useSiteTarget` など）、2.5.0 でコンパイルし直すと 2.4.x の実行時が壊れる
+- 実行時に 2.5.0 の AA を載せても通る（PR の CI の 2.5.0 版で確認）。実行時に落ちたときだけ compat を足し、ADR-177 の一覧から始める
