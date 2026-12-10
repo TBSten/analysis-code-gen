@@ -13,12 +13,23 @@ Processor のコードは変えず、使う側のビルドスクリプトだけ�
 
 ## plugin を替える
 
-KSP の plugin を外し、KSP Bridge の plugin を適用します。移行前はこうです。
+KSP の plugin を外し、KSP Bridge の plugin を適用します。plugin の版は、ルートの `build.gradle.kts` で指定します。
+
+```kotlin title="build.gradle.kts"
+plugins {
+    // 複数モジュールでは、plugin の版をルートで 1 回だけ指定し、各モジュールでは版を書かずに適用する
+    kotlin("jvm") version "2.5.0" apply false
+    id("com.google.devtools.ksp") version "2.3.15" apply false
+    id("me.tbsten.analysis.code.gen") version "0.1.0" apply false
+}
+```
+
+移行前はこうです。
 
 ```kotlin title="ksp-app/build.gradle.kts"
 plugins {
-    kotlin("jvm") version "2.4.21"
-    id("com.google.devtools.ksp") version "2.3.15"
+    kotlin("jvm")
+    id("com.google.devtools.ksp")
     application
 }
 
@@ -31,8 +42,8 @@ dependencies {
 
 ```kotlin title="app/build.gradle.kts"
 plugins {
-    kotlin("jvm") version "2.4.21"
-    id("me.tbsten.analysis.code.gen") version "0.1.0"
+    kotlin("jvm")
+    id("me.tbsten.analysis.code.gen")
     application
 }
 
