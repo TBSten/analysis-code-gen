@@ -23,6 +23,26 @@ internal class KoinDeclaration(
 ) {
     // KSP の KSDeclaration.toString() は simpleName
     override fun toString(): String = simpleName
+
+    // ⭐️ 同じ宣言は同じ値: groupBy { scope } で同じ scope が 1 ブロックになる
+    // KSP の KSClassDeclaration は同じシンボルなら同じ実体（等価）。AA の読み取りは毎回作り直すので、名前と親で比べる
+    override fun equals(other: Any?): Boolean =
+        this === other ||
+            (
+                other is KoinDeclaration &&
+                    packageName == other.packageName &&
+                    simpleName == other.simpleName &&
+                    qualifiedName == other.qualifiedName &&
+                    parentDeclaration == other.parentDeclaration
+            )
+
+    override fun hashCode(): Int {
+        var result = packageName.hashCode()
+        result = 31 * result + simpleName.hashCode()
+        result = 31 * result + (qualifiedName?.hashCode() ?: 0)
+        result = 31 * result + (parentDeclaration?.hashCode() ?: 0)
+        return result
+    }
 }
 
 internal class KoinTypeArgument(
