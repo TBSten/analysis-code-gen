@@ -40,12 +40,13 @@ private fun bridgeShouldNotBeSlowerThanKsp2(
     runs: Int = MEASURED_RUNS,
     blockRuns: Int = 1,
     warmup: Int = WARMUP_RUNS,
+    tieMillis: Double = 0.0,
     subject: SampleEngine = SampleEngine.Bridge,
     side: (SampleEngine) -> BenchSide,
 ) {
     try {
         val (b, k) = measurePaired(side(subject), side(SampleEngine.Ksp2), warmup = warmup, runs = runs, blockRuns = blockRuns)
-        shouldNotBeSlowerThan(caseId, b, k)
+        shouldNotBeSlowerThan(caseId, b, k, tieMillis)
     } finally {
         stopAllMarkedDaemons()
     }
@@ -118,6 +119,12 @@ private class PerEngine(private val make: () -> File) {
 
 /** PERF-08 のウォームアップ（片側のビルド回数）。daemon と TestKit が定常状態（床）になるまで約 140 ビルドかかるので余裕を持たせる（ADR-175）。 */
 private const val PERF08_WARMUP_RUNS = 200
+
+/**
+ * PERF-08 の引き分けの幅（ms）。B と K の no-op は実力が同じ（Gradle の固定費が大半）で、中央値が 0.5ms ずれるだけで 1.0 を超える。
+ * 回ごとの値の刻み（1ms）以内の差は引き分けとして合格にする（てべすてん、2026-12-11。ADR-181）。B が 1ms を超えて遅いときは今までどおり比で落とす
+ */
+private const val PERF08_TIE_MILLIS = 1.0
 
 class PerformanceBenchTest : BenchSpec({
     case("PERF-01", "Cold start（プロセス・ClassLoader・AA 環境の初期化）が KSP2 以下") {
@@ -262,8 +269,14 @@ class PerformanceBenchTest : BenchSpec({
     case("PERF-08", "no-op ビルドのオーバーヘッドが KSP2 以下") {
         val dirs = PerEngine { copyFixtureDir("jvm") }
         // ⭐️ no-op は 1 回が 50ms 前後で、別の daemon に移った直後の 1 回が約 +120ms 遅い（ADR-160）。ブロックで流して移った直後を数えない
-        // ⭐️ 計測は定常状態（床）だけにする（ADR-175）: 最初の約 140 ビルドは床より約 20% 遅く、60 サンプルだと中央値がそこに乗って B と K の 0.5ms 差で 1.0 を超える
-        bridgeShouldNotBeSlowerThanKsp2("PERF-08", runs = 100, blockRuns = 5, warmup = PERF08_WARMUP_RUNS) { engine ->
+        // ⭐️ 計測は定常状態（床）だけにする（ADR-175）。床でも B と K は同じなので、差が 1ms 以内は引き分けで合格（ADR-181）
+        bridgeShouldNotBeSlowerThanKsp2(
+            "PERF-08",
+            runs = 100,
+            blockRuns = 5,
+            warmup = PERF08_WARMUP_RUNS,
+            tieMillis = PERF08_TIE_MILLIS,
+        ) { engine ->
             BenchSide(
                 "F-JVM no-op/$engine",
                 prepare = { benchRunner(dirs[engine], engine, "clean", "acgCodegen").build() },

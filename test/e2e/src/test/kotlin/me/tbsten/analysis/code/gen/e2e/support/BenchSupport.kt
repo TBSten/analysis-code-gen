@@ -347,13 +347,17 @@ internal fun shouldNotBeSlowerThan(
     caseId: String,
     subject: Timing,
     baseline: Timing,
+    tieMillis: Double = 0.0,
 ) {
     val ratio = subject.medianMillis / baseline.medianMillis
     recordBench(caseId, subject, baseline, ratio)
+    // ⭐️ 中央値の差が [tieMillis] 以内なら引き分けとして合格（ADR-181。PERF-08 だけ 1ms = 回ごとの値の刻み）。比は記録どおり
+    val diff = subject.medianMillis - baseline.medianMillis
     withClue(
-        "$caseId: ${subject.label} ${subject.medianMillis}ms / ${baseline.label} ${baseline.medianMillis}ms = ${"%.3f".format(ratio)}",
+        "$caseId: ${subject.label} ${subject.medianMillis}ms / ${baseline.label} ${baseline.medianMillis}ms = ${"%.3f".format(ratio)}" +
+            if (tieMillis > 0) "（差 ${"%.1f".format(diff)}ms、引き分けは ${tieMillis}ms 以内）" else "",
     ) {
-        ratio shouldBeLessThanOrEqual 1.0
+        if (diff > tieMillis) ratio shouldBeLessThanOrEqual 1.0
     }
 }
 
