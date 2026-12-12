@@ -101,7 +101,7 @@ private fun incrementalSide(
                     val out = benchRunner(projectDir, engine, task).withArguments(benchRunner(projectDir, engine, task).arguments + "--info").build().output
                     repoRoot.resolve("build/acg/bench/gradle-ops.txt").appendText(
                         "## compile info $label apply/$engine\n" +
-                            out.lines().dropWhile { !it.contains("Task :lib:compileKotlin") }.takeWhile { !it.contains("Task :lib:jar") }.joinToString("\n") { it.take(300) } + "\n",
+                            out.lines().filter { "sourceChanges" in it || "Kotlin source files" in it || "has changed" in it || "Kotlin compilation" in it }.joinToString("\n") { it.replace(Regex("/tmp/acg-fixture-[a-z-]+[0-9]+/"), "<d>/").take(2500) } + "\n",
                     )
                     revert()
                     benchRunner(projectDir, engine, task).build()
@@ -109,7 +109,7 @@ private fun incrementalSide(
                 // 診断（一時）: 25 回の中央値
                 traceGradleOperationMedians(
                     "$label apply/$engine",
-                    runs = 5,
+                    runs = 1,
                     before = { apply() },
                     after = { revert() },
                     runner = { benchRunner(projectDir, engine, task) },
