@@ -468,54 +468,62 @@ private fun runTracedBuild(runner: GradleRunner): List<Triple<Long, Long, String
     return durations
 }
 
+/** [traceGradleOperationMediansInterleaved] の片側。[apply] で変更を当て、[revert] で戻す。 */
+internal class OpTraceSide(
+    val label: String,
+    val apply: () -> Unit,
+    val revert: () -> Unit,
+    val runner: () -> GradleRunner,
+)
+
 /**
- * [runs] 回のビルドを操作トレース付きで流し、操作ごとの所要時間の中央値を `build/acg/bench/gradle-ops.txt` に残す（診断。判定には使わない）。
- * 3 回だけの内訳（[traceGradleOperations]）では B と K の定常状態の差が揺れに埋もれるので、回数を増やして中央値で見る。
- * [before] は毎回のビルドの前に流す（変更を当てる）、[after] は毎回のあとに流す（戻す）。
+ * 診断（判定には使わない）: [sides] を交互に、操作トレース付きで [runs] 回ずつ流し、操作ごとの所要時間の中央値を
+ * `build/acg/bench/gradle-ops.txt` に並べる。K と B を別々の時間帯に流すと、ランナーの状態の違いが内訳の差に混ざるので、同じ時間帯で交互に流す。
  */
-internal fun traceGradleOperationMedians(
-    label: String,
+internal fun traceGradleOperationMediansInterleaved(
     runs: Int,
-    before: () -> Unit,
-    after: () -> Unit,
-    runner: () -> GradleRunner,
+    warmup: Int,
+    sides: List<OpTraceSide>,
 ) {
-    val byName = linkedMapOf<String, MutableList<Long>>()
-    val startsByName = HashMap<String, MutableList<Long>>()
-    repeat(runs) {
-        before()
-        val durations = runTracedBuild(runner())
-        after()
-        runner().build()
-        val origin = durations.minOfOrNull { it.first } ?: return@repeat
-        durations.forEach { (s, d, n) ->
-            val key = n.take(100)
-            byName.getOrPut(key) { mutableListOf() } += d
-            startsByName.getOrPut(key) { mutableListOf() } += s - origin
+    fun one(
+        side: OpTraceSide,
+        traced: Boolean,
+    ): List<Triple<Long, Long, String>> {
+        side.apply()
+        val durations = if (traced) runTracedBuild(side.runner()) else emptyList<Triple<Long, Long, String>>().also { side.runner().build() }
+        side.revert()
+        side.runner().build()
+        return durations
+    }
+    repeat(warmup) { sides.forEach { one(it, traced = false) } }
+    val byName = sides.associate { it.label to linkedMapOf<String, MutableList<Long>>() }
+    val startsByName = sides.associate { it.label to HashMap<String, MutableList<Long>>() }
+    repeat(runs) { i ->
+        for (side in if (i % 2 == 0) sides else sides.reversed()) {
+            val durations = one(side, traced = true)
+            val origin = durations.minOfOrNull { it.first } ?: continue
+            durations.forEach { (s, d, n) ->
+                val key = n.take(100)
+                byName.getValue(side.label).getOrPut(key) { mutableListOf() } += d
+                startsByName.getValue(side.label).getOrPut(key) { mutableListOf() } += s - origin
+            }
         }
     }
 
-    fun median(v: List<Long>) =
-        v.sorted().let {
-            if (it.size % 2 ==
-                1
-            ) {
-                it[it.size / 2].toDouble()
-            } else {
-                (it[it.size / 2 - 1] + it[it.size / 2]) / 2.0
-            }
-        }
+    fun median(v: List<Long>) = v.sorted().let { if (it.size % 2 == 1) it[it.size / 2].toDouble() else (it[it.size / 2 - 1] + it[it.size / 2]) / 2.0 }
     val file = repoRoot.resolve("build/acg/bench/gradle-ops.txt")
     file.parentFile.mkdirs()
-    file.appendText(
-        "## $label median of $runs\n" +
-            byName.entries
-                .filter { median(it.value) >= 3 }
-                .sortedBy { median(startsByName.getValue(it.key)) }
-                .joinToString("\n", postfix = "\n") { (n, v) ->
-                    "%5.0f +%5.1f (n=%d) %s".format(median(startsByName.getValue(n)), median(v), v.size, n)
-                },
-    )
+    for (side in sides) {
+        val names = byName.getValue(side.label)
+        val starts = startsByName.getValue(side.label)
+        file.appendText(
+            "## ${side.label} median of $runs（交互）\n" +
+                names.entries
+                    .filter { median(it.value) >= 3 }
+                    .sortedBy { median(starts.getValue(it.key)) }
+                    .joinToString("\n", postfix = "\n") { (n, v) -> "%5.0f +%5.1f (n=%d) %s".format(median(starts.getValue(n)), median(v), v.size, n) },
+        )
+    }
 }
 
 /** `acgHeap` の出力から（使用中, ピーク）のバイト数を読む。 */
