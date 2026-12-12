@@ -21,8 +21,6 @@ import me.tbsten.analysis.code.gen.e2e.support.shouldNotBeSlowerThan
 import me.tbsten.analysis.code.gen.e2e.support.stopAllMarkedDaemons
 import me.tbsten.analysis.code.gen.e2e.support.stopDaemons
 import me.tbsten.analysis.code.gen.e2e.support.traceEnvironmentReuse
-import me.tbsten.analysis.code.gen.e2e.support.dumpCollectedOps
-import me.tbsten.analysis.code.gen.e2e.support.tracedBuildCollected
 import me.tbsten.analysis.code.gen.e2e.support.traceGradleOperations
 import me.tbsten.analysis.code.gen.testfoundation.BenchSpec
 import java.io.File
@@ -89,7 +87,6 @@ private fun incrementalSide(
                 benchRunner(projectDir, engine, task).build()
             }
             if (traceOperations) {
-                dumpCollectedOps("$label/")
                 // ⭐️ Gradle 側の固定費の内訳（ADR-147）。変更を当てた 1 回を K・B どちらも残す。比の判定には使わない
                 repeat(3) {
                     apply()
@@ -102,12 +99,7 @@ private fun incrementalSide(
     ) {
         if (applied) revert() else apply()
         applied = !applied
-        // 診断（一時）: 本番の計測も 1 回ずつトレースして、戻すビルドと当てるビルドの内訳を比べる
-        if (traceOperations) {
-            tracedBuildCollected("$label/$engine ${if (applied) "apply" else "revert"}", benchRunner(projectDir, engine, task))
-        } else {
-            benchRunner(projectDir, engine, task).build()
-        }
+        benchRunner(projectDir, engine, task).build()
     }
 }
 
@@ -221,19 +213,26 @@ class PerformanceBenchTest : BenchSpec({
         }
         // 依存先変更: F-JVM-MULTI の :lib を変え、:app の生成を計測する
         val multis = PerEngine { copyFixtureDir("jvm-multi") }
-        bridgeShouldNotBeSlowerThanKsp2("PERF-05") { engine ->
+        fun dependencySide(engine: SampleEngine): BenchSide {
             val libFile = multis[engine].resolve("lib/src/main/kotlin").walkTopDown().first { it.isFile && it.extension == "kt" }
             val libOriginal = libFile.readText()
-            incrementalSide(
+            return incrementalSide(
                 multis[engine],
                 engine,
                 "dependency",
                 task = ":app:acgCodegen",
-                traceOperations = true,
+                traceOperations = false,
                 apply = { libFile.appendText("\nfun perfLibChanged() = 1\n") },
                 revert = { libFile.writeText(libOriginal) },
             )
         }
+        // 実験（一時）: 計測の回数・並べ方を変えて B と K の比を並べる（判定には使わない）
+        for ((runs, block, warm) in listOf(Triple(10, 1, 3), Triple(40, 1, 3), Triple(40, 1, 20), Triple(40, 2, 3), Triple(40, 4, 3))) {
+            val (b, k) = measurePaired(dependencySide(SampleEngine.Bridge), dependencySide(SampleEngine.Ksp2), warmup = warm, runs = runs, blockRuns = block)
+            recordBench("PERF-05x runs=$runs block=$block warm=$warm", b, k, b.medianMillis / k.medianMillis)
+        }
+        stopAllMarkedDaemons()
+        bridgeShouldNotBeSlowerThanKsp2("PERF-05") { engine -> dependencySide(engine) }
     }
 
     case("PERF-06", "大規模（5,000 ファイル・依存 300 個）の全件処理が KSP2 以下") {
