@@ -485,39 +485,51 @@ internal fun traceGradleOperationMediansInterleaved(
     warmup: Int,
     sides: List<OpTraceSide>,
 ) {
+    /** 変更を当てるビルドと戻すビルドの両方をトレースする（片方だけだと、Bench の中央値と合わない。戻す側が遅いことがある）。 */
     fun one(
         side: OpTraceSide,
         traced: Boolean,
-    ): List<Triple<Long, Long, String>> {
+    ): Pair<List<Triple<Long, Long, String>>, List<Triple<Long, Long, String>>> {
         side.apply()
-        val durations = if (traced) runTracedBuild(side.runner()) else emptyList<Triple<Long, Long, String>>().also { side.runner().build() }
+        val applied = if (traced) runTracedBuild(side.runner()) else emptyList<Triple<Long, Long, String>>().also { side.runner().build() }
         side.revert()
-        side.runner().build()
-        return durations
+        val reverted = if (traced) runTracedBuild(side.runner()) else emptyList<Triple<Long, Long, String>>().also { side.runner().build() }
+        return applied to reverted
     }
     repeat(warmup) { sides.forEach { one(it, traced = false) } }
-    val byName = sides.associate { it.label to linkedMapOf<String, MutableList<Long>>() }
-    val startsByName = sides.associate { it.label to HashMap<String, MutableList<Long>>() }
+    val labels = sides.flatMap { listOf("${it.label} apply", "${it.label} revert") }
+    val byName = labels.associateWith { linkedMapOf<String, MutableList<Long>>() }
+    val startsByName = labels.associateWith { HashMap<String, MutableList<Long>>() }
+    val totals = labels.associateWith { mutableListOf<Long>() }
+
+    fun record(
+        label: String,
+        durations: List<Triple<Long, Long, String>>,
+    ) {
+        val origin = durations.minOfOrNull { it.first } ?: return
+        durations.forEach { (s, d, n) ->
+            val key = n.take(100)
+            byName.getValue(label).getOrPut(key) { mutableListOf() } += d
+            startsByName.getValue(label).getOrPut(key) { mutableListOf() } += s - origin
+        }
+        durations.firstOrNull { it.third == "Run build" }?.let { totals.getValue(label) += it.second }
+    }
     repeat(runs) { i ->
         for (side in if (i % 2 == 0) sides else sides.reversed()) {
-            val durations = one(side, traced = true)
-            val origin = durations.minOfOrNull { it.first } ?: continue
-            durations.forEach { (s, d, n) ->
-                val key = n.take(100)
-                byName.getValue(side.label).getOrPut(key) { mutableListOf() } += d
-                startsByName.getValue(side.label).getOrPut(key) { mutableListOf() } += s - origin
-            }
+            val (applied, reverted) = one(side, traced = true)
+            record("${side.label} apply", applied)
+            record("${side.label} revert", reverted)
         }
     }
 
     fun median(v: List<Long>) = v.sorted().let { if (it.size % 2 == 1) it[it.size / 2].toDouble() else (it[it.size / 2 - 1] + it[it.size / 2]) / 2.0 }
     val file = repoRoot.resolve("build/acg/bench/gradle-ops.txt")
     file.parentFile.mkdirs()
-    for (side in sides) {
-        val names = byName.getValue(side.label)
-        val starts = startsByName.getValue(side.label)
+    for (label in labels) {
+        val names = byName.getValue(label)
+        val starts = startsByName.getValue(label)
         file.appendText(
-            "## ${side.label} median of $runs（交互）\n" +
+            "## $label median of $runs（交互）\n" +
                 names.entries
                     .filter { median(it.value) >= 3 }
                     .sortedBy { median(starts.getValue(it.key)) }

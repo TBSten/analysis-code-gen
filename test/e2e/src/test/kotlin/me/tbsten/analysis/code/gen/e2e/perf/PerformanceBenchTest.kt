@@ -229,7 +229,7 @@ class PerformanceBenchTest : BenchSpec({
                     sides =
                         engines.map { e ->
                             OpTraceSide(
-                                "dependency apply/$e",
+                                "dependency/$e",
                                 apply = { libFileOf(e).appendText("\nfun perfLibChanged() = 1\n") },
                                 revert = { libFileOf(e).writeText(originals.getValue(e)) },
                                 runner = { benchRunner(multis[e], e, ":app:acgCodegen") },
