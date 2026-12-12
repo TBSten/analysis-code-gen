@@ -126,6 +126,20 @@ private const val PERF08_WARMUP_RUNS = 200
  */
 private const val PERF08_TIE_MILLIS = 1.0
 
+/**
+ * PERF-05 の片側を続けて流す回数（ADR-182）。直前のビルドが別の daemon だった回は、B だけ約 +100ms 遅い（Gradle のユーザーホームのキャッシュのロックの取り合い。
+ * 交互に流すと B の「戻すビルド」が必ずこれに当たり、約 300ms の dependency では B の約 20% の優位が消えて 1.0 前後の運になっていた）。
+ * 片側を続けて流して移った直後を数えなければ、B は K より約 20% 速い。ADR-160 と同じ直し
+ */
+private const val PERF05_BLOCK_RUNS = 2
+
+/** PERF-05 dependency の計測回数と、片側を続けて流す回数（ADR-182）。1 回約 250〜300ms なので、中央値が 1 回の揺れで反転しないよう回数を増やす（片側 40 回で約 30 秒）。 */
+private const val PERF05_DEPENDENCY_RUNS = 40
+private const val PERF05_DEPENDENCY_BLOCK_RUNS = 4
+
+/** PERF-05 dependency のウォームアップ（片側のビルド回数）。最初の約 15 回は B・K とも遅い（JIT の立ち上がり）ので、計測に混ざらないよう先に流す（ADR-182）。 */
+private const val PERF05_DEPENDENCY_WARMUP_RUNS = 12
+
 class PerformanceBenchTest : BenchSpec({
     case("PERF-01", "Cold start（プロセス・ClassLoader・AA 環境の初期化）が KSP2 以下") {
         val dirs = PerEngine { copyFixtureDir("jvm") }
@@ -198,22 +212,27 @@ class PerformanceBenchTest : BenchSpec({
             )
         }
 
-        bridgeShouldNotBeSlowerThanKsp2("PERF-05") { engine ->
+        bridgeShouldNotBeSlowerThanKsp2("PERF-05", blockRuns = PERF05_BLOCK_RUNS) { engine ->
             largeSide(engine, "modify", apply = { t, _ -> t.appendText("\nfun perfModified() = 1\n") }, revert = { t, o -> t.writeText(o) })
         }
-        bridgeShouldNotBeSlowerThanKsp2("PERF-05") { engine ->
+        bridgeShouldNotBeSlowerThanKsp2("PERF-05", blockRuns = PERF05_BLOCK_RUNS) { engine ->
             val added = larges[engine].someSource().resolveSibling("PerfAdded.kt")
             largeSide(engine, "add", apply = { _, o ->
                 val pkg = o.lineSequence().first { it.startsWith("package ") }.removePrefix("package ")
                 added.writeText("package $pkg\n\nclass PerfAdded\n")
             }, revert = { _, _ -> added.delete() })
         }
-        bridgeShouldNotBeSlowerThanKsp2("PERF-05") { engine ->
+        bridgeShouldNotBeSlowerThanKsp2("PERF-05", blockRuns = PERF05_BLOCK_RUNS) { engine ->
             largeSide(engine, "delete", apply = { t, _ -> t.delete() }, revert = { t, o -> t.writeText(o) })
         }
         // 依存先変更: F-JVM-MULTI の :lib を変え、:app の生成を計測する
         val multis = PerEngine { copyFixtureDir("jvm-multi") }
-        bridgeShouldNotBeSlowerThanKsp2("PERF-05") { engine ->
+        bridgeShouldNotBeSlowerThanKsp2(
+            "PERF-05",
+            runs = PERF05_DEPENDENCY_RUNS,
+            blockRuns = PERF05_DEPENDENCY_BLOCK_RUNS,
+            warmup = PERF05_DEPENDENCY_WARMUP_RUNS,
+        ) { engine ->
             val libFile = multis[engine].resolve("lib/src/main/kotlin").walkTopDown().first { it.isFile && it.extension == "kt" }
             val libOriginal = libFile.readText()
             incrementalSide(
