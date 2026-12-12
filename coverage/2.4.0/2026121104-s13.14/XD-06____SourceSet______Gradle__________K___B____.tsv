@@ -1,0 +1,5 @@
+pattern:CRM-O-0002 processors:CRM+MSH	1
+pattern:KOI-O-0011 processors:CRM+KOI	1
+pattern:KOI-O-0011 processors:KOI+MSH	1
+pattern:ROM-O-0001 processors:ROM+DAG	1
+pattern:ROM-O-0002 processors:KIN+ROM	1
