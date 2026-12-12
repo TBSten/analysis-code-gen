@@ -421,38 +421,13 @@ internal fun traceGradleOperations(
     label: String,
     runner: GradleRunner,
 ) {
-    val durations = runTracedBuild(runner)
-    if (durations.isEmpty()) return
-    val origin = durations.minOf { it.first }
-    val file = repoRoot.resolve("build/acg/bench/gradle-ops.txt")
-    file.parentFile.mkdirs()
-    file.appendText(
-        "## $label\n" +
-            durations
-                .filter { it.second >= 3 }
-                .sortedBy { it.first }
-                .joinToString("\n", postfix = "\n") { (s, d, n) -> "%5d +%4d %s".format(s - origin, d, n.take(120)) },
-    )
-}
-
-/** 操作トレース付きで 1 回流し、（開始, 所要 ms, 名前）の一覧を返す。 */
-private fun runTracedBuild(runner: GradleRunner): List<Triple<Long, Long, String>> {
-    return runTracedBuildInner(runner)
-}
-
-/** 直近の [runTracedBuild] の壁時計（ミリ秒。診断用）。 */
-private var lastTracedWallMillis = 0L
-
-private fun runTracedBuildInner(runner: GradleRunner): List<Triple<Long, Long, String>> {
     val marker = Files.createTempFile("acg-ops", "").toFile()
     marker.delete()
     val prefix = marker.absolutePath
     val traced = runner.arguments + "-Dorg.gradle.internal.operations.trace=$prefix"
-    val wallStart = System.nanoTime()
     runner.withArguments(traced).build()
-    lastTracedWallMillis = (System.nanoTime() - wallStart) / 1_000_000
     val logFile = File("$prefix-log.txt")
-    if (!logFile.isFile) return emptyList()
+    if (!logFile.isFile) return
     val names = HashMap<Long, String>()
     val starts = HashMap<Long, Long>()
     val durations = mutableListOf<Triple<Long, Long, String>>()
@@ -474,116 +449,16 @@ private fun runTracedBuildInner(runner: GradleRunner): List<Triple<Long, Long, S
         }
     }
     logFile.delete()
-    return durations
-}
-
-/** 診断（判定には使わない）: 計測の本番のビルドを 1 回ずつトレースして集め、[dumpCollectedOps] で操作ごとの中央値を書く。 */
-private val collectedOps = linkedMapOf<String, LinkedHashMap<String, MutableList<Long>>>()
-private val collectedWalls = linkedMapOf<String, MutableList<Long>>()
-
-internal fun tracedBuildCollected(
-    key: String,
-    runner: GradleRunner,
-) {
-    val durations = runTracedBuild(runner)
-    collectedWalls.getOrPut(key) { mutableListOf() } += lastTracedWallMillis
-    val byName = collectedOps.getOrPut(key) { linkedMapOf() }
-    durations.forEach { (_, d, n) -> byName.getOrPut(n.take(100)) { mutableListOf() } += d }
-}
-
-internal fun dumpCollectedOps(prefix: String) {
-    fun median(v: List<Long>) = v.sorted().let { if (it.size % 2 == 1) it[it.size / 2].toDouble() else (it[it.size / 2 - 1] + it[it.size / 2]) / 2.0 }
+    val origin = durations.minOfOrNull { it.first } ?: return
     val file = repoRoot.resolve("build/acg/bench/gradle-ops.txt")
     file.parentFile.mkdirs()
-    for ((key, names) in collectedOps.filterKeys { it.startsWith(prefix) }) {
-        file.appendText(
-            "## 計測の本番 $key n=${collectedWalls.getValue(key).size} 壁時計の中央値=${median(collectedWalls.getValue(key))} 壁時計=${collectedWalls.getValue(key)}\n" +
-                names.entries
-                    .filter { median(it.value) >= 3 && it.key.let { n -> n.startsWith("Task :") || n == "Run build" || n.startsWith("Load configuration") || n.startsWith("Check configuration") || "WorkAction" in n || "KspAAWorker" in n || "BuildToolsApi" in n } }
-                    .joinToString("\n", postfix = "\n") { (n, v) -> "  +%5.1f (n=%d) %s".format(median(v), v.size, n) },
-        )
-    }
-}
-
-/** [traceGradleOperationMediansInterleaved] の片側。[apply] で変更を当て、[revert] で戻す。 */
-internal class OpTraceSide(
-    val label: String,
-    val apply: () -> Unit,
-    val revert: () -> Unit,
-    val runner: () -> GradleRunner,
-)
-
-/**
- * 診断（判定には使わない）: [sides] を交互に、操作トレース付きで [runs] 回ずつ流し、操作ごとの所要時間の中央値を
- * `build/acg/bench/gradle-ops.txt` に並べる。K と B を別々の時間帯に流すと、ランナーの状態の違いが内訳の差に混ざるので、同じ時間帯で交互に流す。
- */
-internal fun traceGradleOperationMediansInterleaved(
-    runs: Int,
-    warmup: Int,
-    sides: List<OpTraceSide>,
-) {
-    /** 変更を当てるビルドと戻すビルドの両方をトレースする（片方だけだと、Bench の中央値と合わない。戻す側が遅いことがある）。 */
-    fun one(
-        side: OpTraceSide,
-        traced: Boolean,
-    ): Pair<List<Triple<Long, Long, String>>, List<Triple<Long, Long, String>>> {
-        side.apply()
-        val applied = if (traced) runTracedBuild(side.runner()) else emptyList<Triple<Long, Long, String>>().also { side.runner().build() }
-        side.revert()
-        val reverted = if (traced) runTracedBuild(side.runner()) else emptyList<Triple<Long, Long, String>>().also { side.runner().build() }
-        return applied to reverted
-    }
-    repeat(warmup) { sides.forEach { one(it, traced = false) } }
-    val labels = sides.flatMap { listOf("${it.label} apply", "${it.label} revert") }
-    val byName = labels.associateWith { linkedMapOf<String, MutableList<Long>>() }
-    val startsByName = labels.associateWith { HashMap<String, MutableList<Long>>() }
-    val walls = labels.associateWith { mutableListOf<Long>() }
-    val plainWalls = labels.associateWith { mutableListOf<Long>() }
-
-    fun record(
-        label: String,
-        durations: List<Triple<Long, Long, String>>,
-    ) {
-        val origin = durations.minOfOrNull { it.first } ?: return
-        durations.forEach { (s, d, n) ->
-            val key = n.take(100)
-            byName.getValue(label).getOrPut(key) { mutableListOf() } += d
-            startsByName.getValue(label).getOrPut(key) { mutableListOf() } += s - origin
-        }
-        walls.getValue(label) += lastTracedWallMillis
-    }
-    repeat(runs) { i ->
-        for (side in if (i % 2 == 0) sides else sides.reversed()) {
-            // 計測と同じ形の（トレース無しの）壁時計も取る: 変更を当てる・戻すを 1 回ずつ
-            val t0 = System.nanoTime()
-            side.apply()
-            side.runner().build()
-            val t1 = System.nanoTime()
-            side.revert()
-            side.runner().build()
-            val t2 = System.nanoTime()
-            plainWalls.getValue("${side.label} apply") += (t1 - t0) / 1_000_000
-            plainWalls.getValue("${side.label} revert") += (t2 - t1) / 1_000_000
-            val (applied, reverted) = one(side, traced = true)
-            record("${side.label} apply", applied)
-            record("${side.label} revert", reverted)
-        }
-    }
-
-    fun median(v: List<Long>) = v.sorted().let { if (it.size % 2 == 1) it[it.size / 2].toDouble() else (it[it.size / 2 - 1] + it[it.size / 2]) / 2.0 }
-    val file = repoRoot.resolve("build/acg/bench/gradle-ops.txt")
-    file.parentFile.mkdirs()
-    for (label in labels) {
-        val names = byName.getValue(label)
-        val starts = startsByName.getValue(label)
-        file.appendText(
-            "## $label median of $runs（交互）壁時計（トレース有り）=${median(walls.getValue(label))} 壁時計（トレース無し）=${median(plainWalls.getValue(label))}\n" +
-                names.entries
-                    .filter { median(it.value) >= 3 }
-                    .sortedBy { median(starts.getValue(it.key)) }
-                    .joinToString("\n", postfix = "\n") { (n, v) -> "%5.0f +%5.1f (n=%d) %s".format(median(starts.getValue(n)), median(v), v.size, n) },
-        )
-    }
+    file.appendText(
+        "## $label\n" +
+            durations
+                .filter { it.second >= 3 }
+                .sortedBy { it.first }
+                .joinToString("\n", postfix = "\n") { (s, d, n) -> "%5d +%4d %s".format(s - origin, d, n.take(120)) },
+    )
 }
 
 /** `acgHeap` の出力から（使用中, ピーク）のバイト数を読む。 */
