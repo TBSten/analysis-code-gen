@@ -21,6 +21,7 @@ import me.tbsten.analysis.code.gen.e2e.support.shouldNotBeSlowerThan
 import me.tbsten.analysis.code.gen.e2e.support.stopAllMarkedDaemons
 import me.tbsten.analysis.code.gen.e2e.support.stopDaemons
 import me.tbsten.analysis.code.gen.e2e.support.traceEnvironmentReuse
+import me.tbsten.analysis.code.gen.e2e.support.traceGradleOperationMedians
 import me.tbsten.analysis.code.gen.e2e.support.traceGradleOperations
 import me.tbsten.analysis.code.gen.testfoundation.BenchSpec
 import java.io.File
@@ -94,6 +95,14 @@ private fun incrementalSide(
                     revert()
                     benchRunner(projectDir, engine, task).build()
                 }
+                // 診断（一時）: 25 回の中央値
+                traceGradleOperationMedians(
+                    "$label apply/$engine",
+                    runs = 25,
+                    before = { apply() },
+                    after = { revert() },
+                    runner = { benchRunner(projectDir, engine, task) },
+                )
             }
         },
     ) {

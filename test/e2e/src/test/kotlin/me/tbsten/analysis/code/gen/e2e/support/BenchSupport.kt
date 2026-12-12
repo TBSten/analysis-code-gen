@@ -421,13 +421,29 @@ internal fun traceGradleOperations(
     label: String,
     runner: GradleRunner,
 ) {
+    val durations = runTracedBuild(runner)
+    if (durations.isEmpty()) return
+    val origin = durations.minOf { it.first }
+    val file = repoRoot.resolve("build/acg/bench/gradle-ops.txt")
+    file.parentFile.mkdirs()
+    file.appendText(
+        "## $label\n" +
+            durations
+                .filter { it.second >= 3 }
+                .sortedBy { it.first }
+                .joinToString("\n", postfix = "\n") { (s, d, n) -> "%5d +%4d %s".format(s - origin, d, n.take(120)) },
+    )
+}
+
+/** 操作トレース付きで 1 回流し、（開始, 所要 ms, 名前）の一覧を返す。 */
+private fun runTracedBuild(runner: GradleRunner): List<Triple<Long, Long, String>> {
     val marker = Files.createTempFile("acg-ops", "").toFile()
     marker.delete()
     val prefix = marker.absolutePath
     val traced = runner.arguments + "-Dorg.gradle.internal.operations.trace=$prefix"
     runner.withArguments(traced).build()
     val logFile = File("$prefix-log.txt")
-    if (!logFile.isFile) return
+    if (!logFile.isFile) return emptyList()
     val names = HashMap<Long, String>()
     val starts = HashMap<Long, Long>()
     val durations = mutableListOf<Triple<Long, Long, String>>()
@@ -449,15 +465,46 @@ internal fun traceGradleOperations(
         }
     }
     logFile.delete()
-    val origin = durations.minOfOrNull { it.first } ?: return
+    return durations
+}
+
+/**
+ * [runs] 回のビルドを操作トレース付きで流し、操作ごとの所要時間の中央値を `build/acg/bench/gradle-ops.txt` に残す（診断。判定には使わない）。
+ * 3 回だけの内訳（[traceGradleOperations]）では B と K の定常状態の差が揺れに埋もれるので、回数を増やして中央値で見る。
+ * [before] は毎回のビルドの前に流す（変更を当てる）、[after] は毎回のあとに流す（戻す）。
+ */
+internal fun traceGradleOperationMedians(
+    label: String,
+    runs: Int,
+    before: () -> Unit,
+    after: () -> Unit,
+    runner: () -> GradleRunner,
+) {
+    val byName = linkedMapOf<String, MutableList<Long>>()
+    val startsByName = HashMap<String, MutableList<Long>>()
+    repeat(runs) {
+        before()
+        val durations = runTracedBuild(runner())
+        after()
+        runner().build()
+        val origin = durations.minOfOrNull { it.first } ?: return@repeat
+        durations.forEach { (s, d, n) ->
+            val key = n.take(100)
+            byName.getOrPut(key) { mutableListOf() } += d
+            startsByName.getOrPut(key) { mutableListOf() } += s - origin
+        }
+    }
+    fun median(v: List<Long>) = v.sorted().let { if (it.size % 2 == 1) it[it.size / 2].toDouble() else (it[it.size / 2 - 1] + it[it.size / 2]) / 2.0 }
     val file = repoRoot.resolve("build/acg/bench/gradle-ops.txt")
     file.parentFile.mkdirs()
     file.appendText(
-        "## $label\n" +
-            durations
-                .filter { it.second >= 3 }
-                .sortedBy { it.first }
-                .joinToString("\n", postfix = "\n") { (s, d, n) -> "%5d +%4d %s".format(s - origin, d, n.take(120)) },
+        "## $label median of $runs\n" +
+            byName.entries
+                .filter { median(it.value) >= 3 }
+                .sortedBy { median(startsByName.getValue(it.key)) }
+                .joinToString("\n", postfix = "\n") { (n, v) ->
+                    "%5.0f +%5.1f (n=%d) %s".format(median(startsByName.getValue(n)), median(v), v.size, n)
+                },
     )
 }
 
