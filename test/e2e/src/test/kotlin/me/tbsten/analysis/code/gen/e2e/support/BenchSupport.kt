@@ -494,7 +494,17 @@ internal fun traceGradleOperationMedians(
             startsByName.getOrPut(key) { mutableListOf() } += s - origin
         }
     }
-    fun median(v: List<Long>) = v.sorted().let { if (it.size % 2 == 1) it[it.size / 2].toDouble() else (it[it.size / 2 - 1] + it[it.size / 2]) / 2.0 }
+
+    fun median(v: List<Long>) =
+        v.sorted().let {
+            if (it.size % 2 ==
+                1
+            ) {
+                it[it.size / 2].toDouble()
+            } else {
+                (it[it.size / 2 - 1] + it[it.size / 2]) / 2.0
+            }
+        }
     val file = repoRoot.resolve("build/acg/bench/gradle-ops.txt")
     file.parentFile.mkdirs()
     file.appendText(
