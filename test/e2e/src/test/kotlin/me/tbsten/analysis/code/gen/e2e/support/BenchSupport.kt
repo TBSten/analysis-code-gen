@@ -437,11 +437,20 @@ internal fun traceGradleOperations(
 
 /** 操作トレース付きで 1 回流し、（開始, 所要 ms, 名前）の一覧を返す。 */
 private fun runTracedBuild(runner: GradleRunner): List<Triple<Long, Long, String>> {
+    return runTracedBuildInner(runner)
+}
+
+/** 直近の [runTracedBuild] の壁時計（ミリ秒。診断用）。 */
+private var lastTracedWallMillis = 0L
+
+private fun runTracedBuildInner(runner: GradleRunner): List<Triple<Long, Long, String>> {
     val marker = Files.createTempFile("acg-ops", "").toFile()
     marker.delete()
     val prefix = marker.absolutePath
     val traced = runner.arguments + "-Dorg.gradle.internal.operations.trace=$prefix"
+    val wallStart = System.nanoTime()
     runner.withArguments(traced).build()
+    lastTracedWallMillis = (System.nanoTime() - wallStart) / 1_000_000
     val logFile = File("$prefix-log.txt")
     if (!logFile.isFile) return emptyList()
     val names = HashMap<Long, String>()
@@ -500,7 +509,8 @@ internal fun traceGradleOperationMediansInterleaved(
     val labels = sides.flatMap { listOf("${it.label} apply", "${it.label} revert") }
     val byName = labels.associateWith { linkedMapOf<String, MutableList<Long>>() }
     val startsByName = labels.associateWith { HashMap<String, MutableList<Long>>() }
-    val totals = labels.associateWith { mutableListOf<Long>() }
+    val walls = labels.associateWith { mutableListOf<Long>() }
+    val plainWalls = labels.associateWith { mutableListOf<Long>() }
 
     fun record(
         label: String,
@@ -512,10 +522,20 @@ internal fun traceGradleOperationMediansInterleaved(
             byName.getValue(label).getOrPut(key) { mutableListOf() } += d
             startsByName.getValue(label).getOrPut(key) { mutableListOf() } += s - origin
         }
-        durations.firstOrNull { it.third == "Run build" }?.let { totals.getValue(label) += it.second }
+        walls.getValue(label) += lastTracedWallMillis
     }
     repeat(runs) { i ->
         for (side in if (i % 2 == 0) sides else sides.reversed()) {
+            // 計測と同じ形の（トレース無しの）壁時計も取る: 変更を当てる・戻すを 1 回ずつ
+            val t0 = System.nanoTime()
+            side.apply()
+            side.runner().build()
+            val t1 = System.nanoTime()
+            side.revert()
+            side.runner().build()
+            val t2 = System.nanoTime()
+            plainWalls.getValue("${side.label} apply") += (t1 - t0) / 1_000_000
+            plainWalls.getValue("${side.label} revert") += (t2 - t1) / 1_000_000
             val (applied, reverted) = one(side, traced = true)
             record("${side.label} apply", applied)
             record("${side.label} revert", reverted)
@@ -529,7 +549,7 @@ internal fun traceGradleOperationMediansInterleaved(
         val names = byName.getValue(label)
         val starts = startsByName.getValue(label)
         file.appendText(
-            "## $label median of $runs（交互）\n" +
+            "## $label median of $runs（交互）壁時計（トレース有り）=${median(walls.getValue(label))} 壁時計（トレース無し）=${median(plainWalls.getValue(label))}\n" +
                 names.entries
                     .filter { median(it.value) >= 3 }
                     .sortedBy { median(starts.getValue(it.key)) }
