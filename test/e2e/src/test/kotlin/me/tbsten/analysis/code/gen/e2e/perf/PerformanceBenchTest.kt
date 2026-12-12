@@ -21,8 +21,8 @@ import me.tbsten.analysis.code.gen.e2e.support.shouldNotBeSlowerThan
 import me.tbsten.analysis.code.gen.e2e.support.stopAllMarkedDaemons
 import me.tbsten.analysis.code.gen.e2e.support.stopDaemons
 import me.tbsten.analysis.code.gen.e2e.support.traceEnvironmentReuse
-import me.tbsten.analysis.code.gen.e2e.support.OpTraceSide
-import me.tbsten.analysis.code.gen.e2e.support.traceGradleOperationMediansInterleaved
+import me.tbsten.analysis.code.gen.e2e.support.dumpCollectedOps
+import me.tbsten.analysis.code.gen.e2e.support.tracedBuildCollected
 import me.tbsten.analysis.code.gen.e2e.support.traceGradleOperations
 import me.tbsten.analysis.code.gen.testfoundation.BenchSpec
 import java.io.File
@@ -89,6 +89,7 @@ private fun incrementalSide(
                 benchRunner(projectDir, engine, task).build()
             }
             if (traceOperations) {
+                dumpCollectedOps("$label/")
                 // ⭐️ Gradle 側の固定費の内訳（ADR-147）。変更を当てた 1 回を K・B どちらも残す。比の判定には使わない
                 repeat(3) {
                     apply()
@@ -101,7 +102,12 @@ private fun incrementalSide(
     ) {
         if (applied) revert() else apply()
         applied = !applied
-        benchRunner(projectDir, engine, task).build()
+        // 診断（一時）: 本番の計測も 1 回ずつトレースして、戻すビルドと当てるビルドの内訳を比べる
+        if (traceOperations) {
+            tracedBuildCollected("$label/$engine ${if (applied) "apply" else "revert"}", benchRunner(projectDir, engine, task))
+        } else {
+            benchRunner(projectDir, engine, task).build()
+        }
     }
 }
 
@@ -215,31 +221,6 @@ class PerformanceBenchTest : BenchSpec({
         }
         // 依存先変更: F-JVM-MULTI の :lib を変え、:app の生成を計測する
         val multis = PerEngine { copyFixtureDir("jvm-multi") }
-        // 診断（一時）: K と B を交互に、操作トレース付きで 30 回ずつ流し、操作ごとの中央値を並べる
-        run {
-            val engines = listOf(SampleEngine.Bridge, SampleEngine.Ksp2)
-
-            fun libFileOf(e: SampleEngine) = multis[e].resolve("lib/src/main/kotlin").walkTopDown().first { it.isFile && it.extension == "kt" }
-            val originals = engines.associateWith { libFileOf(it).readText() }
-            try {
-                for (e in engines) benchRunner(multis[e], e, "clean", ":app:acgCodegen").build()
-                traceGradleOperationMediansInterleaved(
-                    runs = 30,
-                    warmup = 8,
-                    sides =
-                        engines.map { e ->
-                            OpTraceSide(
-                                "dependency/$e",
-                                apply = { libFileOf(e).appendText("\nfun perfLibChanged() = 1\n") },
-                                revert = { libFileOf(e).writeText(originals.getValue(e)) },
-                                runner = { benchRunner(multis[e], e, ":app:acgCodegen") },
-                            )
-                        },
-                )
-            } finally {
-                for ((e, o) in originals) libFileOf(e).writeText(o)
-            }
-        }
         bridgeShouldNotBeSlowerThanKsp2("PERF-05") { engine ->
             val libFile = multis[engine].resolve("lib/src/main/kotlin").walkTopDown().first { it.isFile && it.extension == "kt" }
             val libOriginal = libFile.readText()

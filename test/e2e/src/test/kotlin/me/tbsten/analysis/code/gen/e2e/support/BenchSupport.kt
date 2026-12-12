@@ -477,6 +477,34 @@ private fun runTracedBuildInner(runner: GradleRunner): List<Triple<Long, Long, S
     return durations
 }
 
+/** 診断（判定には使わない）: 計測の本番のビルドを 1 回ずつトレースして集め、[dumpCollectedOps] で操作ごとの中央値を書く。 */
+private val collectedOps = linkedMapOf<String, LinkedHashMap<String, MutableList<Long>>>()
+private val collectedWalls = linkedMapOf<String, MutableList<Long>>()
+
+internal fun tracedBuildCollected(
+    key: String,
+    runner: GradleRunner,
+) {
+    val durations = runTracedBuild(runner)
+    collectedWalls.getOrPut(key) { mutableListOf() } += lastTracedWallMillis
+    val byName = collectedOps.getOrPut(key) { linkedMapOf() }
+    durations.forEach { (_, d, n) -> byName.getOrPut(n.take(100)) { mutableListOf() } += d }
+}
+
+internal fun dumpCollectedOps(prefix: String) {
+    fun median(v: List<Long>) = v.sorted().let { if (it.size % 2 == 1) it[it.size / 2].toDouble() else (it[it.size / 2 - 1] + it[it.size / 2]) / 2.0 }
+    val file = repoRoot.resolve("build/acg/bench/gradle-ops.txt")
+    file.parentFile.mkdirs()
+    for ((key, names) in collectedOps.filterKeys { it.startsWith(prefix) }) {
+        file.appendText(
+            "## 計測の本番 $key n=${collectedWalls.getValue(key).size} 壁時計の中央値=${median(collectedWalls.getValue(key))} 壁時計=${collectedWalls.getValue(key)}\n" +
+                names.entries
+                    .filter { median(it.value) >= 3 && it.key.let { n -> n.startsWith("Task :") || n == "Run build" || n.startsWith("Load configuration") || n.startsWith("Check configuration") || "WorkAction" in n || "KspAAWorker" in n || "BuildToolsApi" in n } }
+                    .joinToString("\n", postfix = "\n") { (n, v) -> "  +%5.1f (n=%d) %s".format(median(v), v.size, n) },
+        )
+    }
+}
+
 /** [traceGradleOperationMediansInterleaved] の片側。[apply] で変更を当て、[revert] で戻す。 */
 internal class OpTraceSide(
     val label: String,
