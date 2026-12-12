@@ -137,6 +137,9 @@ private const val PERF05_BLOCK_RUNS = 2
 private const val PERF05_DEPENDENCY_RUNS = 40
 private const val PERF05_DEPENDENCY_BLOCK_RUNS = 4
 
+/** PERF-05 dependency のウォームアップ（片側のビルド回数）。最初の約 15 回は B・K とも遅い（JIT の立ち上がり）ので、計測に混ざらないよう先に流す（ADR-182）。 */
+private const val PERF05_DEPENDENCY_WARMUP_RUNS = 12
+
 class PerformanceBenchTest : BenchSpec({
     case("PERF-01", "Cold start（プロセス・ClassLoader・AA 環境の初期化）が KSP2 以下") {
         val dirs = PerEngine { copyFixtureDir("jvm") }
@@ -228,6 +231,7 @@ class PerformanceBenchTest : BenchSpec({
             "PERF-05",
             runs = PERF05_DEPENDENCY_RUNS,
             blockRuns = PERF05_DEPENDENCY_BLOCK_RUNS,
+            warmup = PERF05_DEPENDENCY_WARMUP_RUNS,
         ) { engine ->
             val libFile = multis[engine].resolve("lib/src/main/kotlin").walkTopDown().first { it.isFile && it.extension == "kt" }
             val libOriginal = libFile.readText()
