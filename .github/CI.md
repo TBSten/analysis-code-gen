@@ -61,6 +61,8 @@ Agent の環境からはリポジトリ設定を変えられないため、て�
 
 **毎時 PBT だけは ticker が回す（ADR-152）**: 定期タスクは JST 03〜08 時に止まるので、毎時 PBT の 24 時間の回数（進捗レポートの基準は 20 回以上）が足りなくなった。`pbt-hourly-ticker.yml` の job が 5 時間生きて毎時 :30 UTC に `pbt-hourly.yml` を dispatch し、終わるとき次の ticker を dispatch する（連鎖）。直近 45 分に実行があれば飛ばすので、schedule・定期タスクと 2 度流さない。連鎖が切れたら毎時 :50 の schedule か `gh workflow run pbt-hourly-ticker.yml` で再開する。
 
+**毎日の Bench も同じ ticker が起こす（ADR-184）**: bench.yml の schedule（06:30 JST）は 5〜15 時間遅れる日が続くので、ticker が UTC 21〜23 時台の :30 に、直近 20 時間に全件の実行（絞り込み・保留なしを除く）が無ければ `bench.yml` を dispatch する。遅れて起きた schedule は gate が飛ばす。
+
 1. `gh api 'repos/tbsten/analysis-code-gen/actions/runs?event=schedule' --jq .total_count` で schedule の run を数える
 2. 0 件なら、まず `workflow_dispatch` で手動起動して中身が動くか確かめる
 3. 中身が動くのに schedule だけ起きないときは、GitHub 側の schedule 登録の問題。Actions 画面で対象のワークフローを Disable → Enable するか、cron のあるファイルを触る PR を main に入れて登録し直す
