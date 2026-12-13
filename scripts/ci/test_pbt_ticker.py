@@ -63,5 +63,39 @@ class DueTest(unittest.TestCase):
         self.assertTrue(t.due(runs, utc(1, 30)))
 
 
+def bench_run(i, event, created, title="Bench", conclusion="success"):
+    return {"id": i, "event": event, "created_at": created, "conclusion": conclusion, "display_title": title}
+
+
+class DueDailyTest(unittest.TestCase):
+    H = [21, 22, 23]
+    IGN = "絞り込み|保留なし"
+
+    def test_not_due_outside_the_hours(self):
+        self.assertFalse(t.due_daily([], utc(12, 30), self.H, 20, self.IGN))
+
+    def test_due_in_the_hours_when_nothing_ran(self):
+        self.assertTrue(t.due_daily([], utc(21, 30), self.H, 20, self.IGN))
+
+    def test_not_due_when_a_full_run_is_within_the_window(self):
+        runs = [bench_run(1, "workflow_dispatch", "2026-12-06T04:12:00Z")]
+        self.assertFalse(t.due_daily(runs, utc(21, 30), self.H, 20, self.IGN))
+
+    def test_due_when_the_last_full_run_is_older_than_the_window(self):
+        runs = [bench_run(1, "schedule", "2026-12-05T11:24:00Z")]
+        self.assertTrue(t.due_daily(runs, utc(21, 30), self.H, 20, self.IGN))
+
+    def test_filtered_and_no_pending_runs_do_not_count(self):
+        runs = [
+            bench_run(1, "workflow_dispatch", "2026-12-06T20:00:00Z", "Bench（絞り込み: PERF-05）"),
+            bench_run(2, "workflow_dispatch", "2026-12-06T20:30:00Z", "Bench（保留なし）"),
+        ]
+        self.assertTrue(t.due_daily(runs, utc(21, 30), self.H, 20, self.IGN))
+
+    def test_cancelled_does_not_count(self):
+        runs = [bench_run(1, "workflow_dispatch", "2026-12-06T20:00:00Z", conclusion="cancelled")]
+        self.assertTrue(t.due_daily(runs, utc(21, 30), self.H, 20, self.IGN))
+
+
 if __name__ == "__main__":
     unittest.main()
