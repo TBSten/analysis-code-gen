@@ -1,0 +1,3 @@
+pattern:ROM-O-0001 processors:ROM+MSH	1
+pattern:ROM-O-0002 processors:DAG+ROM	1
+pattern:ROM-O-0003 processors:ROM+KIN	1

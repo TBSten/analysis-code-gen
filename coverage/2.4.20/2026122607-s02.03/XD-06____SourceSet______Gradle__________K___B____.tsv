@@ -1,0 +1,3 @@
+pattern:KOI-O-0014 processors:DAG+KOI	1
+pattern:ROM-O-0002 processors:CRM+ROM	1
+pattern:ROM-O-0003 processors:KIN+ROM	1
