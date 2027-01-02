@@ -1,0 +1,5 @@
+pattern:KOI-O-0006 processors:KIN+KOI	1
+pattern:KOI-O-0006 processors:KOI+DAG	1
+pattern:KOI-O-0011 processors:DAG+KOI	1
+pattern:KOI-O-0014 processors:KOI+ROM	1
+pattern:ROM-O-0001 processors:ROM+KIN	1
